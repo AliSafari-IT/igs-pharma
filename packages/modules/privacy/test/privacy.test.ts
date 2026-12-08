@@ -345,11 +345,16 @@ describe("privacy.dsr.transition", () => {
 
 describe("privacy.dsr.list", () => {
   it("puts overdue requests first, then open ones by deadline, then closed ones", async () => {
-    const overdueReceived = new Date(Date.now() - 35 * DAY);
+    // one clock for the commands, the query and the expected days left: with the wall clock a few
+    // milliseconds past the kernel's, a deadline exactly N days back rounds to -N on one and -N+1 on
+    // the other (it failed on 2026-12-08, where 35 days back plus one month is exactly 5 days)
+    const now = new Date();
+    kernel.clock.set(now);
+    const overdueReceived = new Date(now.getTime() - 35 * DAY);
     const overdue = await newRequest({ receivedAt: overdueReceived.toISOString() });
-    const soon = await newRequest({ receivedAt: new Date(Date.now() - 20 * DAY).toISOString() });
+    const soon = await newRequest({ receivedAt: new Date(now.getTime() - 20 * DAY).toISOString() });
     const closed = await newRequest({
-      receivedAt: new Date(Date.now() - 40 * DAY).toISOString(),
+      receivedAt: new Date(now.getTime() - 40 * DAY).toISOString(),
     });
     await transitionDsr({ requestId: closed, to: "rejected", note: "Duplicate" }, owner);
 
@@ -360,11 +365,9 @@ describe("privacy.dsr.list", () => {
     const first = page.items.find((i) => i.id === overdue);
     expect(first?.overdue).toBe(true);
     // past the deadline by 35 days less one calendar month in Brussels (D-038): 4 or 5 days with the
-    // month's length, an hour more or less across a DST change; a little slack for the clock between
-    // the test and the request
-    const late = Math.ceil((addBrusselsMonths(overdueReceived, 1).getTime() - Date.now()) / DAY);
-    expect(first?.daysLeft).toBeGreaterThanOrEqual(late - 1);
-    expect(first?.daysLeft).toBeLessThanOrEqual(late);
+    // month's length, an hour more or less across a DST change
+    const late = Math.ceil((addBrusselsMonths(overdueReceived, 1).getTime() - now.getTime()) / DAY);
+    expect(first?.daysLeft).toBe(late);
     expect(first?.daysLeft).toBeLessThan(0);
     expect(page.items.find((i) => i.id === closed)).toMatchObject({
       overdue: false,
