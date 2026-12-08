@@ -255,7 +255,11 @@
     "resultFreshRequired": "Sign in again first, then repeat your request.",
     "resultFailed": "That didn't work. Try again.",
     "legalPlaceholder": "Placeholder text until the pharmacy's counsel supplies the final wording.",
-    "earlyAccessTitle": "Early access"
+    "earlyAccessTitle": "Early access",
+    "signInIntroCode": "Enter your e-mail address: you get a 6-digit code. Or sign in with a passkey.",
+    "securityIntroCode": "Manage your passkeys and sign out on all your devices. You sign in with a code by e-mail or a passkey: there is no password.",
+    "signOutEverywhereTitle": "Sign out everywhere",
+    "signOutEverywhereBody": "Signed in somewhere you no longer use? Sign out on all your devices, this one included."
   },
   "cart": {
     "title": "Cart",

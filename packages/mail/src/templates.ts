@@ -18,6 +18,9 @@ export const MAIL_TEMPLATES = [
   "early_access_staff_notice",
   // an owner invited this address (igs-pharma#211); it may have no account yet
   "early_access_invited",
+  // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address, in a language
+  "sign_in_code",
+  "register_code",
 ] as const;
 export type MailTemplateName = (typeof MAIL_TEMPLATES)[number];
 
@@ -28,6 +31,8 @@ export interface MailData {
   readonly url?: string | undefined;
   /** The end of an early-access approval; absent = until the shop opens to everyone. */
   readonly validUntil?: Date | undefined;
+  /** The 6-digit sign-in code; required by `sign_in_code` and `register_code`, never in the subject. */
+  readonly code?: string | undefined;
 }
 
 export interface RenderedMail {
@@ -45,6 +50,8 @@ interface Copy {
   readonly action?: string;
   /** The link is shown when given, but the mail may go without it (early access). */
   readonly linkOptional?: true;
+  /** The mail carries a 6-digit code (shown on its own line, after `lines`); it never goes without one. */
+  readonly code?: true;
   readonly ignore: string;
   readonly signOff: string;
 }
@@ -349,8 +356,98 @@ const EARLY_ACCESS_COPY = {
   ),
 } satisfies Record<string, Record<MailLocale, Copy>>;
 
+/**
+ * The sign-in code mails (customer sign-in with `@asafarim/app-auth`). The code is the only secret in
+ * them; it is never in the subject (a lock-screen preview shows subjects). No name: the address may
+ * have no account yet (`register_code`), and a sign-in mail greets nobody either.
+ */
+const codeMail = (
+  copy: Record<MailLocale, Pick<Copy, "subject" | "lines" | "ignore">>,
+): Record<MailLocale, Copy> => {
+  const out = {} as Record<MailLocale, Copy>;
+  for (const locale of MAIL_LOCALES) {
+    out[locale] = { ...copy[locale], greeting: GREET[locale], signOff: SIGN[locale], code: true };
+  }
+  return out;
+};
+
+const CODE_COPY = {
+  sign_in_code: codeMail({
+    nl: {
+      subject: "Uw aanmeldcode voor IGS-Pharma",
+      lines: [
+        "U meldt zich aan bij de webwinkel van IGS-Pharma. Uw code is:",
+        "De code werkt 10 minuten en één keer. Geef hem aan niemand: IGS-Pharma vraagt er nooit om.",
+      ],
+      ignore:
+        "Was u dit niet? Dan kunt u deze e-mail negeren: zonder de code kan niemand zich aanmelden.",
+    },
+    fr: {
+      subject: "Votre code de connexion IGS-Pharma",
+      lines: [
+        "Vous vous connectez à la boutique en ligne d'IGS-Pharma. Votre code est :",
+        "Il est valable 10 minutes et une seule fois. Ne le communiquez à personne : IGS-Pharma ne vous le demandera jamais.",
+      ],
+      ignore:
+        "Ce n'était pas vous ? Ignorez cet e-mail : sans le code, personne ne peut se connecter.",
+    },
+    de: {
+      subject: "Ihr Anmeldecode für IGS-Pharma",
+      lines: [
+        "Sie melden sich im Webshop von IGS-Pharma an. Ihr Code lautet:",
+        "Er gilt 10 Minuten und nur einmal. Geben Sie ihn niemandem weiter: IGS-Pharma fragt nie danach.",
+      ],
+      ignore:
+        "Waren Sie das nicht? Dann ignorieren Sie diese E-Mail: Ohne den Code kann sich niemand anmelden.",
+    },
+    en: {
+      subject: "Your IGS-Pharma sign-in code",
+      lines: [
+        "You are signing in to the IGS-Pharma webshop. Your code is:",
+        "It works for 10 minutes and only once. Never share it: IGS-Pharma will never ask you for it.",
+      ],
+      ignore: "Was it not you? Ignore this e-mail: nobody can sign in without the code.",
+    },
+  }),
+  register_code: codeMail({
+    nl: {
+      subject: "Bevestig uw e-mailadres voor IGS-Pharma",
+      lines: [
+        "U maakt een account aan bij de webwinkel van IGS-Pharma. Uw code is:",
+        "De code werkt 10 minuten en één keer. Geef hem aan niemand: IGS-Pharma vraagt er nooit om.",
+      ],
+      ignore: "Was u dit niet? Dan kunt u deze e-mail negeren: er wordt geen account aangemaakt.",
+    },
+    fr: {
+      subject: "Confirmez votre adresse e-mail pour IGS-Pharma",
+      lines: [
+        "Vous créez un compte sur la boutique en ligne d'IGS-Pharma. Votre code est :",
+        "Il est valable 10 minutes et une seule fois. Ne le communiquez à personne : IGS-Pharma ne vous le demandera jamais.",
+      ],
+      ignore: "Ce n'était pas vous ? Ignorez cet e-mail : aucun compte ne sera créé.",
+    },
+    de: {
+      subject: "Bestätigen Sie Ihre E-Mail-Adresse für IGS-Pharma",
+      lines: [
+        "Sie erstellen ein Konto im Webshop von IGS-Pharma. Ihr Code lautet:",
+        "Er gilt 10 Minuten und nur einmal. Geben Sie ihn niemandem weiter: IGS-Pharma fragt nie danach.",
+      ],
+      ignore: "Waren Sie das nicht? Dann ignorieren Sie diese E-Mail: Es wird kein Konto erstellt.",
+    },
+    en: {
+      subject: "Confirm your e-mail address for IGS-Pharma",
+      lines: [
+        "You are creating an account on the IGS-Pharma webshop. Your code is:",
+        "It works for 10 minutes and only once. Never share it: IGS-Pharma will never ask you for it.",
+      ],
+      ignore: "Was it not you? Ignore this e-mail: no account will be created.",
+    },
+  }),
+} satisfies Record<"sign_in_code" | "register_code", Record<MailLocale, Copy>>;
+
 const COPY: Record<MailTemplateName, Record<MailLocale, Copy>> = {
   ...EARLY_ACCESS_COPY,
+  ...CODE_COPY,
   verify_email: {
     nl: {
       subject: "Bevestig uw e-mailadres",
@@ -528,6 +625,11 @@ export function renderMail(
   if (copy.action && !copy.linkOptional && !data.url) {
     throw new Error(`mail.link_missing: template ${template}`);
   }
+  // a code mail without a well-formed code must never go out
+  const code = copy.code ? data.code : undefined;
+  if (copy.code && !(code && /^[0-9]{6}$/.test(code))) {
+    throw new Error(`mail.code_missing: template ${template}`);
+  }
   const lines =
     typeof copy.lines === "function"
       ? copy.lines(data.validUntil ? formatDate(data.validUntil, language) : null)
@@ -538,7 +640,7 @@ export function renderMail(
   const text = [
     greeting,
     "",
-    ...lines.flatMap((line) => [line, ""]),
+    ...lines.flatMap((line, i) => (code && i === 0 ? [line, "", code, ""] : [line, ""])),
     ...(copy.action && data.url ? [`${copy.action}: ${data.url}`, ""] : []),
     copy.ignore,
     "",
@@ -550,7 +652,12 @@ export function renderMail(
     "<!doctype html>",
     '<html><body style="font-family: Arial, Helvetica, sans-serif; line-height: 1.5; color: #1a1a1a;">',
     `<p>${escapeHtml(greeting)}</p>`,
-    ...lines.map((line) => `<p>${escapeHtml(line)}</p>`),
+    ...lines.flatMap((line, i) => [
+      `<p>${escapeHtml(line)}</p>`,
+      ...(code && i === 0
+        ? [`<p style="font-size: 28px; font-weight: bold; letter-spacing: 6px;">${code}</p>`]
+        : []),
+    ]),
     ...(copy.action && data.url
       ? [`<p><a href="${escapeHtml(data.url)}">${escapeHtml(copy.action)}</a></p>`]
       : []),

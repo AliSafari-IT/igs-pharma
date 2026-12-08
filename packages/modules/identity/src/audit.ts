@@ -27,6 +27,8 @@ export const IDENTITY_AUDIT = {
   earlyAccessInvited: "identity.early_access.invited",
   earlyAccessInvitationCancelled: "identity.early_access.invitation_cancelled",
   earlyAccessInvitationRedeemed: "identity.early_access.invitation_redeemed",
+  // a customer signed in with @asafarim/app-auth got (created) or confirmed their identity row
+  customerLinked: "identity.customer.linked",
 } as const;
 
 const roleChange = z.object({
@@ -74,6 +76,7 @@ const earlyAccessInvited = z.object({
 const earlyAccessInvitationCancelled = z.object({ requestId: z.uuid() });
 const earlyAccessInvitationRedeemed = z.object({ requestId: z.uuid(), userId: z.uuid() });
 const bootstrapped = z.object({ userId: z.uuid(), roleKey: z.string() });
+const customerLinked = z.object({ userId: z.uuid(), created: z.boolean() });
 
 /** The signature of `registerAuditAction` from `@igs/module-audit`. */
 export type RegisterAuditAction = (action: string, data: z.ZodObject<z.ZodRawShape>) => void;
@@ -110,4 +113,5 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.earlyAccessInvited, earlyAccessInvited);
   register(IDENTITY_AUDIT.earlyAccessInvitationCancelled, earlyAccessInvitationCancelled);
   register(IDENTITY_AUDIT.earlyAccessInvitationRedeemed, earlyAccessInvitationRedeemed);
+  register(IDENTITY_AUDIT.customerLinked, customerLinked);
 }

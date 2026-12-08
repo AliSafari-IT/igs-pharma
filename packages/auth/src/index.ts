@@ -9,6 +9,7 @@ import {
   type ResolvedActor,
   STAFF_SESSION_MAX_MS,
   type SessionEnd,
+  customerLinkState,
   disableTotp,
   enforceSessionLimits,
   ensureRbacCatalogue,
@@ -23,6 +24,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 
+import type { AppAuth } from "@asafarim/app-auth/server";
+import { buildDbSsl } from "@igs/config/db-ssl";
 import {
   CUSTOMER_FRESH_MS,
   type CustomerAuth,
@@ -30,6 +33,12 @@ import {
   type RequestMail,
   createCustomerAuth,
 } from "./customer";
+import {
+  type RequestSignInCode,
+  appAuthSessionId,
+  createCustomerAppAuth,
+  readCookie,
+} from "./customer-app-auth";
 import {
   MFA_ERROR_CODES,
   type OnSecurityEvent,
@@ -304,8 +313,35 @@ export {
   createCustomerAuth,
 } from "./customer";
 
+export {
+  CUSTOMER_APP_AUTH_FRESH_MINUTES,
+  type CustomerAppAuthDeps,
+  type RequestSignInCode,
+  type SignInCodeMail,
+  createCustomerAppAuth,
+} from "./customer-app-auth";
+
+/** Which sign-in the storefront's customers use (`CUSTOMER_AUTH_MODE`); staff are never affected. */
+export type CustomerAuthMode = "better-auth" | "app-auth";
+
+export function customerAuthMode(): CustomerAuthMode {
+  return getEnv().CUSTOMER_AUTH_MODE;
+}
+
+/**
+ * Links a customer who signed in with app-auth to their `identity.users` row (the same id): the
+ * `identity.customer.link` command, run by the composition root. `refused` when the row may not be
+ * linked (the address belongs to another account): no session, nothing created.
+ */
+export type LinkCustomer = (input: {
+  readonly userId: string;
+  readonly email: string;
+}) => Promise<"created" | "confirmed" | "existing" | "not_customer" | "refused">;
+
 let requestMail: RequestMail | undefined;
 let onEmailVerified: OnEmailVerified | undefined;
+let requestSignInCode: RequestSignInCode | undefined;
+let linkCustomer: LinkCustomer | undefined;
 
 /**
  * Composition root hook for the storefront (like `configureAuth`): the callback that turns a mail
@@ -316,9 +352,15 @@ let onEmailVerified: OnEmailVerified | undefined;
 export function configureCustomerAuth(options: {
   requestMail: RequestMail;
   onEmailVerified?: OnEmailVerified;
+  /** `CUSTOMER_AUTH_MODE=app-auth`: queues a sign-in code mail (`identity.mail.sign_in_code`). */
+  requestSignInCode?: RequestSignInCode;
+  /** `CUSTOMER_AUTH_MODE=app-auth`: links an app-auth account to its identity row. */
+  linkCustomer?: LinkCustomer;
 }): void {
   requestMail = options.requestMail;
   onEmailVerified = options.onEmailVerified;
+  requestSignInCode = options.requestSignInCode;
+  linkCustomer = options.linkCustomer;
 }
 
 let _customerAuth: CustomerAuth | undefined;
@@ -347,12 +389,59 @@ export function getCustomerAuth(): CustomerAuth {
   return _customerAuth;
 }
 
+let _customerAppAuth: AppAuth | undefined;
+
+/**
+ * Lazy, memoised app-auth installation on the STOREFRONT origin (`CUSTOMER_AUTH_MODE=app-auth`). Never
+ * call at module top level: it reads env and opens its pool on first use. Refuses to start without
+ * `STOREFRONT_URL`, `CUSTOMER_AUTH_SECRET` or the composition root's `requestSignInCode` and
+ * `linkCustomer`: a half-configured sign-in never answers.
+ */
+export function getCustomerAppAuth(): AppAuth {
+  if (!_customerAppAuth) {
+    const env = getEnv();
+    if (env.CUSTOMER_AUTH_MODE !== "app-auth") {
+      throw new Error("auth.not_configured: CUSTOMER_AUTH_MODE is not app-auth");
+    }
+    if (!requestSignInCode || !linkCustomer) {
+      throw new Error(
+        "auth.not_configured: call configureCustomerAuth({ requestSignInCode, linkCustomer }) first",
+      );
+    }
+    if (!env.STOREFRONT_URL) {
+      throw new Error("auth.not_configured: STOREFRONT_URL is not set");
+    }
+    if (!env.CUSTOMER_AUTH_SECRET) {
+      throw new Error("auth.not_configured: CUSTOMER_AUTH_SECRET is not set");
+    }
+    if (env.CUSTOMER_AUTH_SECRET === env.AUTH_SECRET) {
+      throw new Error("auth.not_configured: CUSTOMER_AUTH_SECRET must differ from AUTH_SECRET");
+    }
+    _customerAppAuth = createCustomerAppAuth({
+      connection: {
+        connectionString: env.DATABASE_URL,
+        ssl: buildDbSsl(env).options,
+        max: Math.max(2, Math.floor(env.DATABASE_MAX_CONNECTIONS / 2)),
+      },
+      origin: new URL(env.STOREFRONT_URL).origin,
+      secret: env.CUSTOMER_AUTH_SECRET,
+      requestSignInCode,
+    });
+  }
+  return _customerAppAuth;
+}
+
 /** A signed-in customer, as the storefront's Server Actions need them. */
 export interface CustomerSession {
   readonly actor: ResolvedActor;
   readonly sessionId: string;
-  /** When the person signed in (a refresh does not move it): the base of {@link requireFreshSession}. */
-  readonly signedInAt: Date;
+  /**
+   * When the person signed in (a refresh does not move it): the base of {@link requireFreshSession}.
+   * `null` with app-auth, which says whether the sign-in is fresh instead (`fresh`).
+   */
+  readonly signedInAt: Date | null;
+  /** Signed in within {@link CUSTOMER_FRESH_MS} when the session was resolved. */
+  readonly fresh: boolean;
 }
 
 /**
@@ -361,6 +450,7 @@ export interface CustomerSession {
  * not only at sign-in). Memoise per request in the app, never across requests.
  */
 export async function resolveCustomerSession(headers: Headers): Promise<CustomerSession | null> {
+  if (customerAuthMode() === "app-auth") return resolveAppAuthCustomer(headers);
   const session = await getCustomerAuth().api.getSession({ headers });
   if (!session) return null;
   const db = getDb();
@@ -368,15 +458,54 @@ export async function resolveCustomerSession(headers: Headers): Promise<Customer
   await ensureRbacCatalogue(db);
   const actor = await loadActor(db, session.user.id, { sessionId: session.session.id });
   if (!actor || actor.kind !== "customer") return null;
-  return { actor, sessionId: session.session.id, signedInAt: new Date(session.session.createdAt) };
+  const signedInAt = new Date(session.session.createdAt);
+  return {
+    actor,
+    sessionId: session.session.id,
+    signedInAt,
+    fresh: isFreshSession({ signedInAt }),
+  };
 }
 
-/** Whether the customer signed in at most `maxAgeMs` before `now`. */
+/**
+ * The app-auth half of {@link resolveCustomerSession}: app-auth checks the session (its own bounds,
+ * revocation, a disabled account); IGS then checks, on every request, that the SAME id is an active
+ * `customer` in `identity` and loads the actor from there. A new account (registered with a code) or
+ * one whose address was never confirmed is linked first; a staff row, or an address held by another
+ * account, gets no session.
+ */
+async function resolveAppAuthCustomer(headers: Headers): Promise<CustomerSession | null> {
+  const auth = getCustomerAppAuth();
+  const token = readCookie(headers.get("cookie"), auth.cookieNames.session);
+  if (!token) return null; // no session cookie → no database work at all
+  const user = await auth.userFromToken(token);
+  if (!user) return null;
+  const db = getDb();
+  const state = await customerLinkState(db, user.id);
+  if (state && state.kind !== "customer") return null;
+  if (!state || !state.emailVerified) {
+    const outcome = await linkCustomer?.({ userId: user.id, email: user.email });
+    if (outcome !== "created" && outcome !== "confirmed" && outcome !== "existing") return null;
+    if (outcome !== "existing" && onEmailVerified) await onEmailVerified({ userId: user.id });
+  }
+  await ensureRbacCatalogue(db);
+  // no `sessionId` for loadActor: identity.sessions holds Better Auth sessions only, and the
+  // second-factor state it reads there is staff-only
+  const actor = await loadActor(db, user.id);
+  if (!actor || actor.kind !== "customer") return null;
+  return { actor, sessionId: appAuthSessionId(token), signedInAt: null, fresh: user.fresh };
+}
+
+/**
+ * Whether the customer signed in at most `maxAgeMs` before `now`. A session without a sign-in time
+ * (app-auth) answers with the `fresh` it was resolved with (app-auth's window is the same 10 minutes).
+ */
 export function isFreshSession(
-  session: Pick<CustomerSession, "signedInAt">,
+  session: { readonly signedInAt: Date | null; readonly fresh?: boolean },
   maxAgeMs: number = CUSTOMER_FRESH_MS,
   now: Date = new Date(),
 ): boolean {
+  if (session.signedInAt === null) return session.fresh === true;
   return now.getTime() - session.signedInAt.getTime() <= maxAgeMs;
 }
 
@@ -394,7 +523,7 @@ export class FreshSessionRequiredError extends Error {
  * {@link FreshSessionRequiredError}, which the caller maps to "please sign in again".
  */
 export function requireFreshSession(
-  session: Pick<CustomerSession, "signedInAt">,
+  session: { readonly signedInAt: Date | null; readonly fresh?: boolean },
   maxAgeMs: number = CUSTOMER_FRESH_MS,
   now: Date = new Date(),
 ): void {

@@ -20,5 +20,8 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 overrides:
+  # @asafarim/app-auth (vendor/, customer sign-in) depends on @asafarim/smtp by name; both are packed
+  # artifacts from asafarim-os until a registry release exists (vendor/README.md)
+  "@asafarim/smtp": file:vendor/asafarim-smtp-0.1.0.tgz
   "@tailwindcss/node": 4.0.0
   "@tailwindcss/oxide": 4.0.0

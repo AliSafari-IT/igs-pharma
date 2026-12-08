@@ -1,3 +1,4 @@
+import { installCustomerAppAuth } from "@igs/auth/customer-install";
 import { buildDbSsl } from "@igs/config/db-ssl";
 import type { parseEnvFor, workerEnv } from "@igs/config/env";
 import { closeDatabase, migrateDatabase, withMigrateLock } from "@igs/kernel";
@@ -14,8 +15,9 @@ export interface MigrateLogger {
 /**
  * The body of the migrate entry (see `migrate.ts`), under a session-level advisory lock so that two
  * concurrent starts (a rolling deploy) serialise instead of racing (igs-pharma#77): Drizzle
- * migrations, pg-boss install, queue creation and the pg-boss grants all happen while the lock is
- * held. Released in `finally`, or by Postgres when the process dies.
+ * migrations, pg-boss install, queue creation, the pg-boss grants and the customer_auth schema
+ * (`@asafarim/app-auth`, its grants and, in `app-auth` mode, the copy of the customers) all happen
+ * while the lock is held. Released in `finally`, or by Postgres when the process dies.
  */
 export async function runMigrate(options: {
   readonly folder: string;
@@ -55,6 +57,22 @@ export async function runMigrate(options: {
         await boss.stop({ graceful: false, wait: true });
       }
       logger.info("pg-boss schema up to date");
+
+      // the storefront's customer sign-in tables (@asafarim/app-auth) in their own schema, with
+      // their grants; in CUSTOMER_AUTH_MODE=app-auth also the copy of the customers (same ids)
+      const customerAuth = await installCustomerAppAuth({
+        connectionString: env.DATABASE_URL,
+        ssl: buildDbSsl(env).options,
+        mode: env.CUSTOMER_AUTH_MODE,
+      });
+      logger.info(
+        {
+          migrations: customerAuth.migrations,
+          copiedCustomers: customerAuth.copied,
+          mode: env.CUSTOMER_AUTH_MODE,
+        },
+        "customer_auth schema up to date",
+      );
     },
     {
       ...(options.lockWaitSeconds ? { waitSeconds: options.lockWaitSeconds } : {}),

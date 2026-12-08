@@ -11,9 +11,11 @@ import {
   MailRequested,
   applySecurityEvent,
   ensureRbacCatalogue,
+  linkAppAuthCustomer,
   redeemEarlyAccessInvitation,
   registerAuditActions as registerIdentityAuditActions,
   requestMail,
+  requestSignInCode,
 } from "@igs/module-identity";
 import { registerAuditActions as registerInventoryAuditActions } from "@igs/module-inventory";
 import {
@@ -23,7 +25,10 @@ import {
 import { configureStorefront } from "@igs/module-storefront";
 import { logger } from "@igs/observability/logger";
 
-/** The actor Better Auth's factor changes are audited as (36b); `system_auth` can do nothing else. */
+/**
+ * The actor the sign-in hooks run as (36b): Better Auth's factor changes and mails, and with
+ * CUSTOMER_AUTH_MODE=app-auth the code mails and the customer link. `system_auth` can do nothing else.
+ */
 const AUTH_HOOK_ACTOR = { type: "system", id: "better-auth", roles: ["system_auth"] } as const;
 
 let configured = false;
@@ -82,6 +87,30 @@ export function ensureAuthConfigured(): void {
     requestMail: async (input) => {
       await ensureRbacCatalogue();
       await requestMail(input, AUTH_HOOK_ACTOR);
+    },
+    // CUSTOMER_AUTH_MODE=app-auth: the sign-in code leaves through the outbox like every other
+    // mail (D-019); app-auth counts it as sent once it is queued
+    requestSignInCode: async (mail) => {
+      await ensureRbacCatalogue();
+      await requestSignInCode(
+        { toEmail: mail.to, locale: mail.locale, kind: mail.kind, code: mail.code },
+        AUTH_HOOK_ACTOR,
+      );
+    },
+    // CUSTOMER_AUTH_MODE=app-auth: the account's identity row (same id). An address that belongs to
+    // another account is refused (no session), logged without the address.
+    linkCustomer: async (input) => {
+      await ensureRbacCatalogue();
+      try {
+        return (await linkAppAuthCustomer(input, AUTH_HOOK_ACTOR)).outcome;
+      } catch (error) {
+        if (!isDomainError(error)) throw error;
+        logger.warn(
+          { event: "identity.customer_link_refused", userId: input.userId, code: error.code },
+          "identity.customer_link_refused",
+        );
+        return "refused";
+      }
     },
     // igs-pharma#211: a confirmed address redeems its early-access invitation. The address is
     // confirmed already, so a failure is logged, not thrown: the pass check redeems again.

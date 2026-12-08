@@ -198,3 +198,33 @@ export function renderPgbossGrantsSql(): string[] {
 export function renderPgbossGrantsScript(): string {
   return renderPgbossGrantsSql().join("\n");
 }
+
+/** The schema `@asafarim/app-auth` keeps the storefront's customer sign-in in (`CUSTOMER_AUTH_MODE=app-auth`). */
+export const CUSTOMER_AUTH_SCHEMA = "customer_auth";
+
+/**
+ * The grants of the `customer_auth` schema, as statements to run (not a migration file), like the
+ * `pgboss` ones: the package creates its own tables with its own migrations (`migrate()` from
+ * `@asafarim/app-auth/migrations`), run by the migrate entry as the administrative role right after
+ * the Drizzle migrations, so the tables are discovered from the catalog at that time and a later
+ * package version's tables are covered too. The storefront (`igs_app`, and the worker through its
+ * membership) reads and writes them (sign-in codes, sessions, passkeys, limits, audit, the hourly
+ * purge), never DDL; the package's migration bookkeeping (`app_auth_migrations`) is the
+ * administrator's only.
+ */
+export function renderCustomerAuthGrantsSql(): string[] {
+  const s = qi(CUSTOMER_AUTH_SCHEMA);
+  const app = qi(APP_ROLE);
+  return [
+    ...resetStatements(CUSTOMER_AUTH_SCHEMA),
+    `GRANT USAGE ON SCHEMA ${s} TO ${app};`,
+    `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO ${app};`,
+    `REVOKE ALL ON ${s}.${qi("app_auth_migrations")} FROM ${app};`,
+    `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${s} TO ${app};`,
+  ];
+}
+
+/** The same statements as ONE script: one implicit transaction, like {@link renderPgbossGrantsScript}. */
+export function renderCustomerAuthGrantsScript(): string {
+  return renderCustomerAuthGrantsSql().join("\n");
+}

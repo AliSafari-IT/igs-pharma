@@ -156,6 +156,12 @@ export const PERMISSIONS = {
     securityEventsRecord: "identity.security_events.record",
     /** Ask for a verification, reset or notice mail (igs-pharma#114): the Better Auth callbacks. System actors only. */
     mailRequest: "identity.mail.request",
+    /**
+     * Create or confirm the `identity.users` row of a customer who signed in with
+     * `@asafarim/app-auth` (CUSTOMER_AUTH_MODE=app-auth): the storefront's composition root. System
+     * actors only.
+     */
+    customersProvision: "identity.customers.provision",
   },
 } as const;
 
@@ -196,7 +202,7 @@ export const ROLES = {
   system_auth: {
     kind: "system",
     description:
-      "Better Auth hooks: records sign-in factor changes, requests account mails and redeems early-access invitations",
+      "Sign-in hooks: records sign-in factor changes, requests account mails, links app-auth customers and redeems early-access invitations",
   },
   system_storefront: {
     kind: "system",
@@ -362,6 +368,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
   system_auth: [
     PERMISSIONS.identity.securityEventsRecord,
     PERMISSIONS.identity.mailRequest,
+    PERMISSIONS.identity.customersProvision,
     PERMISSIONS.storefront.earlyAccessRedeem,
   ],
   system_storefront: [

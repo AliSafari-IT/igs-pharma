@@ -53,6 +53,8 @@ export interface MailToSend {
   readonly url: string | undefined;
   /** The end date the mail states (an early-access approval); `undefined` = none. */
   readonly validUntil: Date | undefined;
+  /** The 6-digit code of a sign-in code mail; `undefined` for every other template. */
+  readonly code: string | undefined;
 }
 
 /** Where the mails that go to staff, not to the person, are sent (igs-pharma#199). */
@@ -89,6 +91,7 @@ export async function deliverMail(
       .select({
         template: mailTokens.template,
         url: mailTokens.url,
+        code: mailTokens.code,
         validUntil: mailTokens.validUntil,
         expiresAt: mailTokens.expiresAt,
         userId: mailTokens.userId,
@@ -153,6 +156,7 @@ export async function deliverMail(
         template: row.template,
         url: undefined,
         validUntil: undefined,
+        code: undefined,
       });
     }
   } else {
@@ -163,6 +167,7 @@ export async function deliverMail(
       template: row.template,
       url: row.url ?? undefined,
       validUntil: row.validUntil ?? undefined,
+      code: row.code ?? undefined,
     });
   }
   await runtime.db.transaction(async (tx) => {

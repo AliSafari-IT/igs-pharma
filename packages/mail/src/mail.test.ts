@@ -14,6 +14,7 @@ const URL_TEXT = "http://localhost:3000/api/auth/verify-email?token=T0K3N&callba
 describe("renderMail", () => {
   it("renders every template in every language, with the link in both the text and the HTML", () => {
     for (const template of MAIL_TEMPLATES) {
+      if (template === "sign_in_code" || template === "register_code") continue; // no link: below
       for (const locale of MAIL_LOCALES) {
         const mail = renderMail(template, locale, { name: "An", url: URL_TEXT });
         expect(mail.subject, `${template}/${locale}`).not.toBe("");
@@ -26,6 +27,26 @@ describe("renderMail", () => {
         }
       }
     }
+  });
+
+  it("sign-in codes: the code in the body (text and HTML), never in the subject, no link", () => {
+    for (const template of ["sign_in_code", "register_code"] as const) {
+      for (const locale of MAIL_LOCALES) {
+        const mail = renderMail(template, locale, { name: "", code: "042917", url: URL_TEXT });
+        expect(mail.subject, `${template}/${locale}`).not.toContain("042917");
+        expect(mail.text).toContain("\n042917\n");
+        expect(mail.html).toContain(">042917</p>");
+        expect(mail.text).not.toContain("http");
+        expect(mail.text).toContain("IGS-Pharma");
+      }
+    }
+  });
+
+  it("sign-in codes: refused without a well-formed code (a mail without its code never goes out)", () => {
+    expect(() => renderMail("sign_in_code", "nl", { name: "" })).toThrow(/mail\.code_missing/);
+    expect(() => renderMail("register_code", "en", { name: "", code: "12ab56" })).toThrow(
+      /mail\.code_missing/,
+    );
   });
 
   it("early access: the link is optional, the approval states its end or 'until launch' (#199)", () => {

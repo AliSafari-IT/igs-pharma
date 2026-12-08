@@ -52,6 +52,33 @@ export const authEnv = z.object({
   ),
 });
 
+/**
+ * Which sign-in the storefront's customers use (igs-pharma, customer app-auth): `better-auth` (the
+ * default: e-mail + password, D-044) or `app-auth` (`@asafarim/app-auth`: e-mail codes and passkeys,
+ * accounts in the `customer_auth` schema keyed by the same user ids as `identity.users`). Staff are
+ * not affected. The worker's migrate entry reads it too: in `app-auth` mode it copies the customers
+ * into `customer_auth` (same id, same address), so switching keeps every account, order and role.
+ */
+export const customerAuthModeEnv = z.object({
+  CUSTOMER_AUTH_MODE: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["better-auth", "app-auth"]).default("better-auth"),
+  ),
+});
+
+/**
+ * The customer app-auth installation's own secret (code and rate-limit hashes): at least 32
+ * characters, never `AUTH_SECRET` (one key per system). Required when `CUSTOMER_AUTH_MODE=app-auth`;
+ * the storefront refuses to start customer sign-in without it.
+ */
+export const customerAppAuthEnv = z.object({
+  ...customerAuthModeEnv.shape,
+  CUSTOMER_AUTH_SECRET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32).optional().describe("@asafarim/app-auth secret for customers (≥32 chars)"),
+  ),
+});
+
 export const appEnv = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -302,6 +329,7 @@ export function adoptMigrateDsn(input: NodeJS.ProcessEnv = process.env): void {
 export const envSchema = z.object({
   ...dbEnv.shape,
   ...authEnv.shape,
+  ...customerAppAuthEnv.shape,
   ...appEnv.shape,
   ...cryptoEnv.shape,
   ...observabilityEnv.shape,
@@ -430,6 +458,7 @@ export const samImportEnv = z.object({
 
 /** What the worker needs: no `AUTH_*`, no feature flags. */
 export const workerEnv = z.object({
+  ...customerAuthModeEnv.shape,
   ...mailEnv.shape,
   ...samImportEnv.shape,
   ...paymentsEnv.shape,

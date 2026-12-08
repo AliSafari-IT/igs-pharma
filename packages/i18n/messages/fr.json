@@ -255,7 +255,11 @@
     "resultFreshRequired": "Reconnectez-vous d'abord, puis répétez votre demande.",
     "resultFailed": "Cela n'a pas fonctionné. Réessayez.",
     "legalPlaceholder": "Texte provisoire jusqu'à ce que le conseiller juridique de la pharmacie fournisse la formulation définitive.",
-    "earlyAccessTitle": "Accès anticipé"
+    "earlyAccessTitle": "Accès anticipé",
+    "signInIntroCode": "Saisissez votre adresse e-mail : vous recevrez un code à 6 chiffres. Ou connectez-vous avec une clé d'accès.",
+    "securityIntroCode": "Gérez vos clés d'accès et déconnectez-vous sur tous vos appareils. Vous vous connectez avec un code reçu par e-mail ou une clé d'accès : il n'y a pas de mot de passe.",
+    "signOutEverywhereTitle": "Se déconnecter partout",
+    "signOutEverywhereBody": "Connecté quelque part où vous n'êtes plus ? Déconnectez-vous sur tous vos appareils, y compris ici."
   },
   "cart": {
     "title": "Panier",

@@ -1,3 +1,4 @@
+import { customerAuthMode } from "@igs/auth";
 import {
   EARLY_ACCESS_TEXT_MAX,
   type OwnEarlyAccess,
@@ -118,7 +119,11 @@ export default async function EarlyAccessPage({ params, searchParams }: Props) {
               </form>
             ) : null}
             <div>
-              <SignOutButton locale={locale} label={tAccount("signOut")} />
+              <SignOutButton
+                locale={locale}
+                label={tAccount("signOut")}
+                appAuth={customerAuthMode() === "app-auth"}
+              />
             </div>
           </section>
         )}
