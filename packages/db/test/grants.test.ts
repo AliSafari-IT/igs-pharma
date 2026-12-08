@@ -81,7 +81,7 @@ async function expectDatabaseMatchesManifest(db: RuntimeRoleDatabase, admin: pos
   ).toEqual(functions.map((f) => f.name).sort());
   const userSchemas = await admin<{ nspname: string }[]>`
     SELECT nspname FROM pg_namespace
-    WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public', 'drizzle', 'pgboss')`;
+    WHERE nspname NOT LIKE 'pg\\_%' AND nspname NOT IN ('information_schema', 'public', 'drizzle', 'pgboss', 'customer_auth')`;
   expect(userSchemas.map((s) => s.nspname).sort(), "a schema without a manifest file").toEqual(
     [...schemaNames].sort(),
   );

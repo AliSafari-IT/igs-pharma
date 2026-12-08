@@ -4,7 +4,14 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
-import { MAIL_TEMPLATES, type MailTemplate, type UserLocale, mailTokens, users } from "./schema";
+import {
+  MAIL_TEMPLATES,
+  type MailTemplate,
+  USER_LOCALES,
+  type UserLocale,
+  mailTokens,
+  users,
+} from "./schema";
 
 /**
  * A mail the identity flows want sent (igs-pharma#114, D-044, D-019: no e-mail from a request).
@@ -35,6 +42,9 @@ const MAIL_TTL_MS: Record<MailTemplate, number> = {
   early_access_revoked: DAY_MS,
   early_access_staff_notice: DAY_MS,
   early_access_invited: DAY_MS,
+  // the code itself works 10 minutes: a code mail that waited longer is useless
+  sign_in_code: 10 * 60 * 1000,
+  register_code: 10 * 60 * 1000,
 };
 
 /** Who a mail goes to: a user, or (an invitation) an address in a language. */
@@ -53,6 +63,8 @@ export async function queueMail(
     readonly template: MailTemplate;
     readonly url?: string | undefined;
     readonly validUntil?: Date | null | undefined;
+    /** The 6-digit code of a sign-in code mail. */
+    readonly code?: string | undefined;
   },
 ): Promise<string> {
   const [row] = await ctx.tx
@@ -63,6 +75,7 @@ export async function queueMail(
       locale: mail.locale ?? null,
       template: mail.template,
       url: mail.url ?? null,
+      code: mail.code ?? null,
       validUntil: mail.validUntil ?? null,
       expiresAt: new Date(ctx.now.getTime() + MAIL_TTL_MS[mail.template]),
     })
@@ -106,6 +119,34 @@ export const requestMail = command({
       .where(eq(users.id, input.userId));
     if (!user) throw notFound("identity.user_not_found");
     const tokenRef = await queueMail(ctx, input);
+    return { tokenRef };
+  },
+});
+
+/**
+ * The customer sign-in code mail (`CUSTOMER_AUTH_MODE=app-auth`): `@asafarim/app-auth`'s mailer calls
+ * this (through the storefront's composition root, as `system_auth`) instead of talking to a mail
+ * server, so the code leaves through the outbox like every other mail (D-019). It goes to an ADDRESS:
+ * a registration has no user yet, and app-auth decides who gets a code (an unknown address on sign-in
+ * gets none). The code is stored in the mail row only (deleted once sent); the event and the audit
+ * entry carry the row id and the template, never the address or the code.
+ */
+export const requestSignInCode = command({
+  name: "identity.mail.sign_in_code",
+  input: z.object({
+    toEmail: z.email().max(254),
+    locale: z.enum(USER_LOCALES),
+    kind: z.enum(["signin", "register"]),
+    code: z.string().regex(/^[0-9]{6}$/),
+  }),
+  permission: PERMISSIONS.identity.mailRequest,
+  async handler({ input, ctx }) {
+    const tokenRef = await queueMail(ctx, {
+      toEmail: input.toEmail,
+      locale: input.locale,
+      template: input.kind === "register" ? "register_code" : "sign_in_code",
+      code: input.code,
+    });
     return { tokenRef };
   },
 });

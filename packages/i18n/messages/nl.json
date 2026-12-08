@@ -255,7 +255,11 @@
     "resultFreshRequired": "Meld u eerst opnieuw aan en herhaal dan uw aanvraag.",
     "resultFailed": "Dat is niet gelukt. Probeer het opnieuw.",
     "legalPlaceholder": "Tijdelijke tekst tot de juridische raadgever van de apotheek de definitieve formulering aanlevert.",
-    "earlyAccessTitle": "Vroege toegang"
+    "earlyAccessTitle": "Vroege toegang",
+    "signInIntroCode": "Vul uw e-mailadres in: u krijgt een code van 6 cijfers. Of meld u aan met een passkey.",
+    "securityIntroCode": "Beheer uw passkeys en meld u af op al uw toestellen. U meldt zich aan met een code per e-mail of met een passkey: er is geen wachtwoord.",
+    "signOutEverywhereTitle": "Overal afmelden",
+    "signOutEverywhereBody": "Ergens aangemeld dat u niet meer gebruikt? Meld u af op al uw toestellen, ook hier."
   },
   "cart": {
     "title": "Winkelmandje",

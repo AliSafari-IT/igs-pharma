@@ -8,6 +8,8 @@ import { describe, expect, it } from "vitest";
 import {
   APP_SCHEMAS,
   GRANTS_MIGRATION,
+  renderCustomerAuthGrantsScript,
+  renderCustomerAuthGrantsSql,
   renderGrantsSql,
   renderPgbossGrantsScript,
   renderPgbossGrantsSql,
@@ -73,5 +75,19 @@ describe("the pgboss grants", () => {
     expect(
       renderPgbossGrantsSql().some((s) => s.startsWith("REVOKE") && s.includes("version")),
     ).toBe(true);
+  });
+});
+
+describe("the customer_auth grants", () => {
+  it("give the storefront DML only, never the package's migration bookkeeping, as one script", () => {
+    const sql = renderCustomerAuthGrantsSql();
+    expect(renderCustomerAuthGrantsScript()).toBe(sql.join("\n"));
+    expect(sql[0]).toMatch(/^REVOKE ALL ON SCHEMA "customer_auth" FROM PUBLIC/);
+    expect(sql).toContain(
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA "customer_auth" TO "igs_app";',
+    );
+    expect(sql).toContain('REVOKE ALL ON "customer_auth"."app_auth_migrations" FROM "igs_app";');
+    expect(sql.some((s) => s.startsWith("CREATE") || s.startsWith("ALTER"))).toBe(false);
+    expect(sql.some((s) => s.startsWith("GRANT") && s.includes("igs_worker"))).toBe(false);
   });
 });

@@ -1,0 +1,113 @@
+/*
+ * The `@asafarim/app-auth` sign-in UI (CUSTOMER_AUTH_MODE=app-auth) in the storefront's look: the
+ * package's components are unstyled and carry `app-auth-…` classes. Tokens only, no raw colours.
+ */
+.app-auth {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 28rem;
+}
+.app-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.app-auth-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 500;
+  color: var(--color-text);
+}
+.app-auth-input {
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.375rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+.app-auth-code {
+  font-size: 1.5rem;
+  letter-spacing: 0.4em;
+  font-variant-numeric: tabular-nums;
+}
+.app-auth-input:focus-visible,
+.app-auth-button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.app-auth-button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--color-primary);
+  background: var(--color-bg);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  align-self: flex-start;
+}
+.app-auth-button:hover:not(:disabled) {
+  background: var(--color-primary-subtle);
+}
+.app-auth-button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.app-auth-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.app-auth-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+.app-auth-link {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 0;
+  text-decoration: underline;
+}
+.app-auth-link:hover:not(:disabled) {
+  background: transparent;
+  color: var(--color-primary-hover);
+}
+.app-auth-signout {
+  border-color: var(--color-error);
+  color: var(--color-error-text);
+}
+.app-auth-signout:hover:not(:disabled) {
+  background: var(--color-error-subtle);
+}
+.app-auth-message {
+  padding: 0.75rem 1rem;
+  border-radius: 0.375rem;
+  border-left: 4px solid var(--color-info);
+  background: var(--color-primary-subtle);
+  color: var(--color-text);
+}
+.app-auth-error {
+  border-left-color: var(--color-error);
+  background: var(--color-error-subtle);
+  color: var(--color-error-text);
+}
+.app-auth-switch a {
+  color: var(--color-primary);
+  text-decoration: underline;
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+}
+.app-auth-title {
+  font-family: var(--font-display, inherit);
+  font-size: 1.25rem;
+  font-weight: 500;
+}
+.app-auth-passkeys ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}

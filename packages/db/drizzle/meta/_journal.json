@@ -673,6 +673,20 @@
       "when": 1794050942197,
       "tag": "0095_rbac_seed_sam_import",
       "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1796760202318,
+      "tag": "0096_mail_tokens_sign_in_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1796760209332,
+      "tag": "0097_rbac_seed_customer_provision",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,4 @@
+ALTER TABLE "identity"."mail_tokens" DROP CONSTRAINT "mail_tokens_template_check";--> statement-breakpoint
+ALTER TABLE "identity"."mail_tokens" ADD COLUMN "code" text;--> statement-breakpoint
+ALTER TABLE "identity"."mail_tokens" ADD CONSTRAINT "mail_tokens_code_check" CHECK ((template IN ('sign_in_code', 'register_code')) = (code IS NOT NULL) AND (code IS NULL OR code ~ '^[0-9]{6}$'));--> statement-breakpoint
+ALTER TABLE "identity"."mail_tokens" ADD CONSTRAINT "mail_tokens_template_check" CHECK (template IN ('verify_email', 'reset_password', 'account_exists', 'early_access_received', 'early_access_approved', 'early_access_rejected', 'early_access_revoked', 'early_access_staff_notice', 'early_access_invited', 'sign_in_code', 'register_code'));

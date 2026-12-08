@@ -10,6 +10,7 @@ const mail = {
   template: MAIL_TEMPLATES[0],
   url: "http://localhost:3000/x",
   validUntil: undefined,
+  code: undefined,
 } as const;
 
 describe("createMailSender", () => {
@@ -22,6 +23,18 @@ describe("createMailSender", () => {
       locale: "en",
       template: "verify_email",
       data: { name: "An", url: "http://localhost:3000/x", validUntil: undefined },
+    });
+  });
+
+  it("passes the code of a sign-in code mail", async () => {
+    const send = vi.fn(async () => {});
+    const sender = createMailSender({}, { send, sendOrder: vi.fn() } as Mailer);
+    await sender({ ...mail, name: "", template: "sign_in_code", url: undefined, code: "042917" });
+    expect(send).toHaveBeenCalledWith({
+      to: "an@example.test",
+      locale: "en",
+      template: "sign_in_code",
+      data: { name: "", url: undefined, validUntil: undefined, code: "042917" },
     });
   });
 

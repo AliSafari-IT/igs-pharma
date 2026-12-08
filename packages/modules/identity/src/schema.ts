@@ -323,6 +323,10 @@ export const MAIL_TEMPLATES = [
   "early_access_staff_notice",
   // igs-pharma#211: to an invited address that may have no account yet (`to_email`, `locale`)
   "early_access_invited",
+  // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address (`to_email`,
+  // `locale`), with the code in `code`; the address may have no account yet (registration)
+  "sign_in_code",
+  "register_code",
 ] as const;
 export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
 
@@ -347,6 +351,12 @@ export const mailTokens = identity.table(
     template: text("template").$type<MailTemplate>().notNull(),
     url: text("url"),
     /**
+     * The 6-digit code of a `sign_in_code` / `register_code` mail, as secret as a link in `url`: never
+     * in an event or a log, deleted with the row once sent, and the row expires with the code (10 min).
+     * `@asafarim/app-auth` itself keeps only an HMAC of it.
+     */
+    code: text("code"),
+    /**
      * The end date the mail states (igs-pharma#199: an early-access approval). NULL = none, or, for
      * `early_access_approved`, "until the shop opens".
      */
@@ -364,6 +374,11 @@ export const mailTokens = identity.table(
     ),
     // NULL passes (a user's mail takes the user's language)
     check("mail_tokens_locale_check", oneOf("locale", USER_LOCALES)),
+    // a code mail has its code and nothing else has one
+    check(
+      "mail_tokens_code_check",
+      sql`(template IN ('sign_in_code', 'register_code')) = (code IS NOT NULL) AND (code IS NULL OR code ~ '^[0-9]{6}$')`,
+    ),
   ],
 );
 

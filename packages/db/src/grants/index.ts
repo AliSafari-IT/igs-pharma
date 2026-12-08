@@ -1,6 +1,9 @@
 export * from "./types";
 export {
+  CUSTOMER_AUTH_SCHEMA,
   GRANTS_MIGRATION,
+  renderCustomerAuthGrantsScript,
+  renderCustomerAuthGrantsSql,
   renderGrantsSql,
   renderPgbossGrantsScript,
   renderPgbossGrantsSql,

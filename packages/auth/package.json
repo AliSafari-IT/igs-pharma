@@ -19,6 +19,10 @@
     "./permissions": {
       "types": "./src/permissions.ts",
       "default": "./src/permissions.ts"
+    },
+    "./customer-install": {
+      "types": "./src/customer-install.ts",
+      "default": "./src/customer-install.ts"
     }
   },
   "scripts": {
@@ -26,12 +30,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.4.0.tgz",
     "@better-auth/passkey": "1.7.7",
     "@igs/config": "workspace:*",
     "@igs/db": "workspace:*",
     "@igs/module-identity": "workspace:*",
     "@igs/rbac": "workspace:*",
     "better-auth": "1.7.7",
+    "pg": "8.23.1",
     "server-only": "0.0.1",
     "zod": "4.6.5"
   },
@@ -39,6 +45,7 @@
     "@igs/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "12.2.0",
     "@types/node": "24.19.1",
+    "@types/pg": "8.23.1",
     "drizzle-orm": "0.38.3",
     "postgres": "3.4.5",
     "typescript": "5.7.2",

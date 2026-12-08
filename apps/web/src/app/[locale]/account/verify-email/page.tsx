@@ -1,5 +1,7 @@
+import { customerAuthMode } from "@igs/auth";
 import { Alert, Link, Stack } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
 
 import { AccountPage } from "../../../../components/account/account-page";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
@@ -22,6 +24,8 @@ export async function generateMetadata({ params }: Props) {
  */
 export default async function VerifyEmailPage({ params, searchParams }: Props) {
   const locale = accountLocale((await params).locale);
+  // CUSTOMER_AUTH_MODE=app-auth has no passwords and no confirmation links: sign in with a code
+  if (customerAuthMode() === "app-auth") redirect(`/${locale}/account/sign-in`);
   const t = await getTranslations({ locale, namespace: "account" });
   const outcome = verifyOutcome(await searchParams);
   return (

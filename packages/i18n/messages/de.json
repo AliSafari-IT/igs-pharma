@@ -255,7 +255,11 @@
     "resultFreshRequired": "Melden Sie sich zuerst erneut an und wiederholen Sie dann Ihre Anfrage.",
     "resultFailed": "Das hat nicht geklappt. Versuchen Sie es erneut.",
     "legalPlaceholder": "Platzhaltertext, bis die Rechtsberatung der Apotheke die endgültige Formulierung liefert.",
-    "earlyAccessTitle": "Früher Zugang"
+    "earlyAccessTitle": "Früher Zugang",
+    "signInIntroCode": "Geben Sie Ihre E-Mail-Adresse ein: Sie erhalten einen 6-stelligen Code. Oder melden Sie sich mit einem Passkey an.",
+    "securityIntroCode": "Verwalten Sie Ihre Passkeys und melden Sie sich auf allen Geräten ab. Sie melden sich mit einem Code per E-Mail oder einem Passkey an: Es gibt kein Passwort.",
+    "signOutEverywhereTitle": "Überall abmelden",
+    "signOutEverywhereBody": "Irgendwo angemeldet, das Sie nicht mehr nutzen? Melden Sie sich auf allen Geräten ab, auch hier."
   },
   "cart": {
     "title": "Warenkorb",

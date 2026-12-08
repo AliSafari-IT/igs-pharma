@@ -8,7 +8,10 @@ const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 const config: NextConfig = {
   output: "standalone",
   // pino (via @igs/observability) must stay a Node require, not bundled (thread-stream workers)
-  serverExternalPackages: ["pino", "thread-stream"],
+  // pg and @simplewebauthn/server: customer sign-in with @asafarim/app-auth (CUSTOMER_AUTH_MODE=app-auth).
+  // Bundled, @simplewebauthn/server's @peculiar/x509 loses its `reflect-metadata` side-effect import
+  // ("tsyringe requires a reflect polyfill"); loaded by Node from node_modules it keeps it.
+  serverExternalPackages: ["pino", "thread-stream", "pg", "@simplewebauthn/server"],
 
   // HTML responses get the full policy (CSP nonce, HSTS, …) from src/proxy.ts (T-011). This only
   // covers what the proxy matcher skips (_next/static, files with an extension).

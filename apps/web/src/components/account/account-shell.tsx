@@ -1,3 +1,4 @@
+import { customerAuthMode } from "@igs/auth";
 import type { ContentLocale } from "@igs/module-catalog";
 import { Link } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
@@ -52,7 +53,11 @@ export async function AccountShell({ locale, section, title, intro, children }: 
               </li>
             ))}
             <li>
-              <SignOutButton locale={locale} label={t("signOut")} />
+              <SignOutButton
+                locale={locale}
+                label={t("signOut")}
+                appAuth={customerAuthMode() === "app-auth"}
+              />
             </li>
           </ul>
         </nav>
