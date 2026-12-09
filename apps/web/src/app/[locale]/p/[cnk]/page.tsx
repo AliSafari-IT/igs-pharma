@@ -11,6 +11,7 @@ import { PriceLine, StockBadge } from "../../../../components/product-card";
 import { ProductIllustration } from "../../../../components/product-illustration";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
 import { ensureKernelConfigured } from "../../../../server/kernel";
+import { orderingShown } from "../../../../server/preview-mode";
 import { INTL_LOCALE, STOREFRONT_ACTOR, localeOf } from "../../../../server/storefront";
 import { addToCart } from "../../cart/actions";
 
@@ -29,6 +30,8 @@ export default async function ProductPage({ params }: Props) {
   const locale = localeOf(rawLocale);
   if (!locale || !/^[0-9]{7}$/.test(cnk)) notFound();
   const t = await getTranslations({ locale, namespace: "storefront" });
+  // the cart, its costs and "add to cart": not in a guest preview (#264)
+  const ordering = await orderingShown();
 
   let product: StorefrontProductView | null = null;
   try {
@@ -112,7 +115,7 @@ export default async function ProductPage({ params }: Props) {
                 <PriceLine locale={locale} price={product.price} />
                 <StockBadge locale={locale} status={product.status} />
               </div>
-              {getFeatureFlags().cart ? (
+              {ordering ? (
                 // what getting it costs, before the cart: pickup only, or pickup and home delivery
                 deliveryNote ? (
                   <p
@@ -144,7 +147,7 @@ export default async function ProductPage({ params }: Props) {
                   <p className="mt-1 text-[var(--color-text)]">{t("medicineNotice")}</p>
                 </div>
               ) : null}
-              {getFeatureFlags().cart ? (
+              {ordering ? (
                 // the cart (#116): one more of it per press, the limits are checked on the server
                 <form action={addToCart} className="flex flex-col gap-1">
                   <input type="hidden" name="locale" value={locale} />

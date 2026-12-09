@@ -18,6 +18,7 @@ export {
   observabilityEnv,
   siteGateEnabled,
   siteGateEnv,
+  guestPreviewEnv,
   uiGalleryEnabled,
   uiGalleryEnv,
   workerEnv,

@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import type { ContentLocale } from "@igs/module-catalog";
 import { EARLY_ACCESS_HEADER, GATE_HEADER } from "../early-access";
 import { hasCustomerSessionCookie } from "../lib/account-area";
+import { PREVIEW_HEADER } from "../preview";
 import { cartItemCount } from "../server/cart";
 import { categoryTree } from "../server/storefront";
 import { BrandIcon } from "./brand";
@@ -181,7 +182,10 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
   const early = requestHeaders.get(EARLY_ACCESS_HEADER) === "1";
   const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const signedIn = hasCustomerSessionCookie(requestHeaders.get("cookie"));
-  const { customerAccounts, cart } = getFeatureFlags();
+  // a guest preview (#264) browses only: no cart
+  const guest = requestHeaders.get(PREVIEW_HEADER) === "1";
+  const { customerAccounts, cart: cartSwitchedOn } = getFeatureFlags();
+  const cart = cartSwitchedOn && !guest;
   const itemCount = cart ? await cartItemCount(locale) : null;
   const tAccount = customerAccounts
     ? await getTranslations({ locale, namespace: "account" })
@@ -207,6 +211,15 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
       >
         {t("skipToContent")}
       </a>
+      {guest ? (
+        <div
+          role="note"
+          data-testid="preview-banner"
+          className="bg-[var(--color-accent)] px-4 py-2 text-center text-sm font-semibold text-[var(--color-text)]"
+        >
+          {t("previewBanner")}
+        </div>
+      ) : null}
       {early ? (
         <div
           role="note"

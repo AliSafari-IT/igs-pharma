@@ -20,6 +20,8 @@
   "comingSoon": {
     "title": "Opening soon",
     "body": "IGS-Pharma, your online pharmacy in Belgium, is opening soon.",
+    "previewNote": "The webshop is not operational yet: it will be launched in 2027. You can already look around; ordering is not possible yet.",
+    "previewLink": "Look around the shop",
     "earlyAccessLink": "Early access"
   },
   "storefront": {
@@ -127,7 +129,8 @@
     "headerPharmacyLink": "Our pharmacy",
     "askPharmacistHeading": "Ask your pharmacist",
     "headerCart": "Cart",
-    "earlyAccessBanner": "Early access: you are seeing the shop before it opens to everyone.",
+    "previewBanner": "Preview: this webshop is not operational yet and will be launched in 2027. You can look around, but you cannot order yet.",
+    "earlyAccessBanner": "Early access: you are seeing the shop before it opens to everyone. The webshop is not operational yet and will be launched in 2027.",
     "earlyAccessDetails": "Your early access",
     "deliveryNote": "Pickup at the pharmacy is free. Home delivery {price}, free from {amount}. Prices include VAT.",
     "deliveryNoteNever": "Pickup at the pharmacy is free. Home delivery {price}. Prices include VAT."

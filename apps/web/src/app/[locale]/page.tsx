@@ -1,4 +1,3 @@
-import { getFeatureFlags } from "@igs/config/feature-flags";
 import type { ContentLocale } from "@igs/module-catalog";
 import { listStorefrontProducts } from "@igs/module-storefront";
 import type { StorefrontListing } from "@igs/module-storefront";
@@ -16,6 +15,7 @@ import { ProductGrid } from "../../components/product-grid";
 import { StorefrontFrame } from "../../components/storefront-frame";
 import { topLevel } from "../../lib/category-path";
 import { ensureKernelConfigured } from "../../server/kernel";
+import { orderingShown } from "../../server/preview-mode";
 import { STOREFRONT_ACTOR, categoryTree, localeOf } from "../../server/storefront";
 
 /** How many products the home page shows. */
@@ -36,6 +36,8 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
   if (!locale) notFound();
   const t = await getTranslations({ locale, namespace: "storefront" });
   const common = await getTranslations({ locale, namespace: "common" });
+  // the "how it works" ordering steps: not in a guest preview (#264)
+  const ordering = await orderingShown();
 
   return (
     <StorefrontFrame locale={locale} path="">
@@ -55,7 +57,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
         <HomeSections locale={locale} />
       </Suspense>
       {/* outside the streamed sections: it reads no catalogue, so a failed read never hides it */}
-      {getFeatureFlags().cart ? <HowItWorks locale={locale} /> : null}
+      {ordering ? <HowItWorks locale={locale} /> : null}
     </StorefrontFrame>
   );
 }
