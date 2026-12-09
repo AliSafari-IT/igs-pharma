@@ -604,6 +604,61 @@ export const resetStaffSignIn = command({
   },
 });
 
+const addStaffInput = z.object({
+  email: z
+    .email()
+    .max(254)
+    .transform((email) => email.trim().toLowerCase()),
+  name: z.string().trim().min(1).max(200),
+  roleKey: z.enum(ROLE_KEYS as [RoleKey, ...RoleKey[]]),
+});
+
+/**
+ * "Add staff member" on the Staff page (igs-pharma#256): an owner (`staff.invite`, with a passkey
+ * check from the last 10 minutes) creates a staff account with one starting role, for example a second
+ * owner, and gets a single-use 15-minute enrolment token, as with Reset sign-in. Pharmacist roles are
+ * granted afterwards through the titular's own flow. An address that already has an account (customer
+ * or staff, any status) is refused: one address is never both.
+ */
+export const addStaffMember = command({
+  name: "identity.staff.add",
+  input: addStaffInput,
+  output: bootstrapOutput,
+  permission: PERMISSIONS.staff.invite,
+  async handler({ input, ctx }) {
+    // refusals that need no proof come first (#100)
+    if (ctx.actor.type !== "user") throw forbidden("identity.staff_add_requires_user");
+    requireNonPharmacistRole(input.roleKey);
+    if (ROLES[input.roleKey].kind !== "staff") {
+      throw conflict("identity.role_kind_mismatch", { roleKey: input.roleKey });
+    }
+    requireFreshMfa(ctx);
+    const [user] = await ctx.tx
+      .insert(users)
+      .values({ name: input.name, email: input.email, kind: "staff" })
+      .onConflictDoNothing({ target: users.email })
+      .returning({ id: users.id });
+    if (!user) throw conflict("identity.email_taken");
+    await ctx.tx.insert(userRoles).values({
+      userId: user.id,
+      roleKey: input.roleKey,
+      locationId: null,
+      grantedBy: ctx.actor.id,
+      grantedAt: ctx.now,
+    });
+    const token = newEnrolmentToken();
+    const expiresAt = new Date(ctx.now.getTime() + ENROLMENT_TTL_MS);
+    await storeEnrolmentToken(ctx.tx, user.id, token, expiresAt);
+    await ctx.audit.record({
+      action: IDENTITY_AUDIT.staffAdded,
+      entityType: "user",
+      entityId: user.id,
+      data: { userId: user.id, roleKey: input.roleKey },
+    });
+    return { userId: user.id, token, expiresAt };
+  },
+});
+
 /**
  * The last-resort path (#90 C4): `bootstrap-owner --reset-factors --email …`, run on the server
  * when nobody who could use "Reset sign-in" can sign in. Only for an active staff user holding
