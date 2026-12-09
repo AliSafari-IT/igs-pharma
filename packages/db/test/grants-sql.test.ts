@@ -13,6 +13,8 @@ import {
   renderGrantsSql,
   renderPgbossGrantsScript,
   renderPgbossGrantsSql,
+  renderStaffAuthGrantsScript,
+  renderStaffAuthGrantsSql,
 } from "../src/grants";
 import { splitHeader } from "../src/grants/migration-file";
 
@@ -89,5 +91,18 @@ describe("the customer_auth grants", () => {
     expect(sql).toContain('REVOKE ALL ON "customer_auth"."app_auth_migrations" FROM "igs_app";');
     expect(sql.some((s) => s.startsWith("CREATE") || s.startsWith("ALTER"))).toBe(false);
     expect(sql.some((s) => s.startsWith("GRANT") && s.includes("igs_worker"))).toBe(false);
+  });
+});
+
+describe("the staff_auth grants (#254)", () => {
+  it("are the customer_auth grants for the staff schema", () => {
+    const sql = renderStaffAuthGrantsSql();
+    expect(renderStaffAuthGrantsScript()).toBe(sql.join("\n"));
+    expect(sql).toEqual(
+      renderCustomerAuthGrantsSql().map((line) =>
+        line.replaceAll('"customer_auth"', '"staff_auth"'),
+      ),
+    );
+    expect(sql).toContain('REVOKE ALL ON "staff_auth"."app_auth_migrations" FROM "igs_app";');
   });
 });

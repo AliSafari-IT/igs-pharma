@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 
 import { BackOfficeShell } from "../components/back-office-shell";
 import { IdleGuard } from "../components/idle-guard";
+import { StaffAuthProvider } from "../components/staff-auth";
 import { visibleNav } from "../lib/nav";
 import { staffRoleSummary } from "../lib/role-labels";
-import { currentActor, needsTwoStep } from "../server/actor";
+import { currentActor, currentStaffAuthMode, needsTwoStep } from "../server/actor";
 import { ensureKernelConfigured } from "../server/kernel";
 
 // Tailwind + @igs/ui tokens + global base styles (one entry, T-015)
@@ -53,7 +54,10 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       {...(theme ? { "data-theme": theme } : {})}
     >
       <body className="bg-[var(--color-page)] text-[var(--color-text)] font-sans antialiased">
-        {actor?.kind === "staff" ? <IdleGuard>{framed}</IdleGuard> : children}
+        {/* which staff sign-in the client components talk to (STAFF_AUTH_MODE, #254) */}
+        <StaffAuthProvider mode={currentStaffAuthMode()}>
+          {actor?.kind === "staff" ? <IdleGuard>{framed}</IdleGuard> : children}
+        </StaffAuthProvider>
       </body>
     </html>
   );

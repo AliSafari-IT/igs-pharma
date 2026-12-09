@@ -195,6 +195,9 @@ importers:
 
   apps/platform:
     dependencies:
+      '@asafarim/app-auth':
+        specifier: file:../../vendor/asafarim-app-auth-0.5.1.tgz
+        version: file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
       '@igs/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -298,8 +301,8 @@ importers:
   apps/web:
     dependencies:
       '@asafarim/app-auth':
-        specifier: file:../../vendor/asafarim-app-auth-0.4.0.tgz
-        version: file:vendor/asafarim-app-auth-0.4.0.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
+        specifier: file:../../vendor/asafarim-app-auth-0.5.1.tgz
+        version: file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
       '@igs/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -398,8 +401,8 @@ importers:
   apps/worker:
     dependencies:
       '@asafarim/app-auth':
-        specifier: file:../../vendor/asafarim-app-auth-0.4.0.tgz
-        version: file:vendor/asafarim-app-auth-0.4.0.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
+        specifier: file:../../vendor/asafarim-app-auth-0.5.1.tgz
+        version: file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
       '@igs/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -522,8 +525,8 @@ importers:
   packages/auth:
     dependencies:
       '@asafarim/app-auth':
-        specifier: file:../../vendor/asafarim-app-auth-0.4.0.tgz
-        version: file:vendor/asafarim-app-auth-0.4.0.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
+        specifier: file:../../vendor/asafarim-app-auth-0.5.1.tgz
+        version: file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
       '@better-auth/passkey':
         specifier: 1.7.7
         version: 1.7.7(@better-auth/core@1.7.7(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-call@1.4.0(zod@4.6.5))(jose@6.2.12)(kysely@0.29.6)(nanostores@1.5.5))(@better-auth/utils@0.4.2)(@better-fetch/fetch@1.3.2)(better-auth@1.7.7(drizzle-orm@0.38.3(@types/pg@8.23.1)(@types/react@19.2.18)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.5)(react@19.2.8))(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(pg@8.23.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)(vitest@2.1.8(@types/node@24.19.1)(lightningcss@1.33.0)(supports-color@7.2.0)))(better-call@1.4.0(zod@4.6.5))(nanostores@1.5.5)
@@ -1279,9 +1282,9 @@ packages:
     resolution: {integrity: sha512-U4+70Pc5ZS9osnCBCE5Jha/ciHM+Yp+CNMNC/7HvYbNRk1Ldd+f7qO65W5qfhu/TCv+/ozljlXXe9Nj8419DMA==}
     engines: {node: '>=10'}
 
-  '@asafarim/app-auth@file:vendor/asafarim-app-auth-0.4.0.tgz':
-    resolution: {integrity: sha512-ummFqImjNlo8+7eVbAZ70P2o+g3O4eHGiCe6pncPUx1YqTRj8xt10zUDu8aQM55P4V3+vLjtr19J7rVgaIenmg==, tarball: file:vendor/asafarim-app-auth-0.4.0.tgz}
-    version: 0.4.0
+  '@asafarim/app-auth@file:vendor/asafarim-app-auth-0.5.1.tgz':
+    resolution: {integrity: sha512-9q31FpWCcab/I1bzxgpyQ3pAuwXQBcyLnpXwsjQ2P8I9e3xVid/5/yS44qdosiW8fa4m124VG+EdIZBYtjfugg==, tarball: file:vendor/asafarim-app-auth-0.5.1.tgz}
+    version: 0.5.1
     engines: {node: '>=24'}
     peerDependencies:
       next: '>=16'
@@ -5202,7 +5205,7 @@ snapshots:
 
   '@alloc/quick-lru@5.3.0': {}
 
-  '@asafarim/app-auth@file:vendor/asafarim-app-auth-0.4.0.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)':
+  '@asafarim/app-auth@file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.3(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)':
     dependencies:
       '@asafarim/smtp': file:vendor/asafarim-smtp-0.1.0.tgz
       '@simplewebauthn/browser': 14.0.0
@@ -6198,7 +6201,7 @@ snapshots:
 
   '@peculiar/asn1-android@2.10.0':
     dependencies:
-      '@peculiar/asn1-schema': 2.10.0
+      '@peculiar/asn1-schema': 2.11.1
       asn1js: 3.0.10
       tslib: 2.8.1
 
@@ -6539,10 +6542,10 @@ snapshots:
       '@hexagon/base64': 1.1.28
       '@levischuck/tiny-cbor': 0.2.11
       '@peculiar/asn1-android': 2.10.0
-      '@peculiar/asn1-ecc': 2.10.0
-      '@peculiar/asn1-rsa': 2.10.0
-      '@peculiar/asn1-schema': 2.10.0
-      '@peculiar/asn1-x509': 2.10.0
+      '@peculiar/asn1-ecc': 2.11.1
+      '@peculiar/asn1-rsa': 2.11.1
+      '@peculiar/asn1-schema': 2.11.1
+      '@peculiar/asn1-x509': 2.11.1
       '@peculiar/asn1-x509-post-quantum': 2.11.1
       '@peculiar/x509': 2.2.0
       reflect-metadata: 0.2.2

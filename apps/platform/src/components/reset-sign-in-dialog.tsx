@@ -1,12 +1,11 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Stack } from "@igs/ui";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { type ResetSignInState, resetSignIn } from "../app/staff/actions";
-import { authErrorMessage } from "./auth-errors";
 import { identityErrorMessage } from "./identity-labels";
+import { useStaffAuth } from "./staff-auth";
 
 interface Props {
   readonly userId: string;
@@ -25,6 +24,7 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
  */
 export function ResetSignInDialog({ userId, name }: Props) {
   const [state, action, pending] = useActionState(resetSignIn, {} as ResetSignInState);
+  const auth = useStaffAuth();
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -32,21 +32,20 @@ export function ResetSignInDialog({ userId, name }: Props) {
   const needsFreshProof = state.error === "identity.fresh_mfa_required";
 
   useEffect(() => {
-    if ((state.error || state.link) && !dialog.current?.open) dialog.current?.showModal();
+    if ((state.error || state.link || state.signInUrl) && !dialog.current?.open) {
+      dialog.current?.showModal();
+    }
   }, [state]);
 
   async function confirmAndRetry() {
     setConfirmError(null);
-    try {
-      const result = await authClient.signIn.passkey();
-      if (result?.error) {
-        setConfirmError(authErrorMessage(result.error));
-        return;
-      }
-      form.current?.requestSubmit();
-    } catch {
-      setConfirmError(authErrorMessage(null));
+    // a passkey check on THIS session (#100): Better Auth's sign-in, or app-auth's /passkey/confirm
+    const failed = await auth.confirmPasskey();
+    if (failed) {
+      setConfirmError(failed);
+      return;
     }
+    form.current?.requestSubmit();
   }
 
   return (
@@ -63,7 +62,24 @@ export function ResetSignInDialog({ userId, name }: Props) {
           <h2 id={`${id}-title`} className="font-display text-2xl font-semibold">
             Reset sign-in of {name}
           </h2>
-          {state.link ? (
+          {state.signInUrl ? (
+            // STAFF_AUTH_MODE=app-auth (#254): no link to hand over
+            <>
+              <Alert variant="success" title="Sign-in reset">
+                Their passkeys are deleted and they are signed out everywhere.
+              </Alert>
+              <p>
+                Tell them to open <code className="break-all">{state.signInUrl}</code>, choose "Set
+                one up with an e-mail code" and enter the code they get by e-mail. The code only
+                lets them add a new passkey; they then sign in with it.
+              </p>
+              <div>
+                <Button variant="ghost" onClick={() => dialog.current?.close()}>
+                  Close
+                </Button>
+              </div>
+            </>
+          ) : state.link ? (
             <>
               <Alert variant="success" title="Sign-in reset">
                 Their passkeys and authenticator apps are deleted and they are signed out
@@ -91,8 +107,9 @@ export function ResetSignInDialog({ userId, name }: Props) {
               <Stack gap={4}>
                 <input type="hidden" name="userId" value={userId} />
                 <p>
-                  This deletes all their passkeys and authenticator apps and signs them out
-                  everywhere. You get a new link for them to set up a passkey again.
+                  {auth.mode === "app-auth"
+                    ? "This deletes all their passkeys and signs them out everywhere. They then set up a new passkey with a code sent to their e-mail."
+                    : "This deletes all their passkeys and authenticator apps and signs them out everywhere. You get a new link for them to set up a passkey again."}
                 </p>
                 {needsFreshProof ? (
                   <Alert variant="info" title="Confirm it's you first">

@@ -24,6 +24,8 @@
  */
 import { parseArgs } from "node:util";
 
+import { prepareStaffAppAuthAccount } from "@igs/auth/staff-install";
+import { buildDbSsl } from "@igs/config/db-ssl";
 import { adoptMigrateDsn, parseEnvFor, workerEnv } from "@igs/config/env";
 import { checkDatabase, closeDatabase, configureKernel, isDomainError } from "@igs/kernel";
 import { createAuditPort, registerAuditAction } from "@igs/module-audit";
@@ -91,10 +93,11 @@ async function main() {
     fail(error instanceof Error ? error.message : String(error));
   }
 
+  let env: ReturnType<typeof parseEnvFor<typeof workerEnv>>;
   try {
     // a one-shot operator tool: it runs as the administrative role (igs-pharma#66)
     adoptMigrateDsn();
-    parseEnvFor(workerEnv);
+    env = parseEnvFor(workerEnv);
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error));
   }
@@ -104,7 +107,7 @@ async function main() {
   try {
     await checkDatabase();
     await ensureRbacCatalogue();
-    const { token, expiresAt } = reset
+    const { userId, token, expiresAt } = reset
       ? await resetSignInByOperator({ email: values.email }, BOOTSTRAP_ACTOR)
       : reissue
         ? await reissueEnrolment({ email: values.email }, BOOTSTRAP_ACTOR)
@@ -112,6 +115,27 @@ async function main() {
             { email: values.email, name: values.name, roleKey: values.role },
             BOOTSTRAP_ACTOR,
           );
+    if (env.STAFF_AUTH_MODE === "app-auth") {
+      // #254: no enrolment links. The account is ready in staff_auth (and, for a reset, emptied); the
+      // person sets up a passkey on the sign-in page with an e-mail code.
+      await prepareStaffAppAuthAccount(
+        { connectionString: env.DATABASE_URL, ssl: buildDbSsl(env).options },
+        { userId, email: values.email, reset },
+      );
+      process.stdout.write(
+        [
+          reset
+            ? `Sign-in of ${values.email} reset: their passkeys are deleted and they are signed out everywhere.`
+            : reissue
+              ? `${values.email} can set up their passkey.`
+              : `Created ${values.role} ${values.email}.`,
+          `They open ${new URL("/sign-in", values["base-url"]).toString()}, choose "Set one up with an e-mail code",`,
+          "enter the code sent to their e-mail, add a passkey, then sign in with it.",
+          "",
+        ].join("\n"),
+      );
+      return;
+    }
     process.stdout.write(
       [
         reset

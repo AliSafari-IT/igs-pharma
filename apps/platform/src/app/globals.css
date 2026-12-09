@@ -5,6 +5,8 @@
 @import "@igs/ui/styles/tokens.css";
 @import "@igs/ui/styles/global.css";
 @import "../components/responsive-table.css";
+/* the staff sign-in UI of @asafarim/app-auth (STAFF_AUTH_MODE=app-auth, #254) */
+@import "../components/app-auth.css";
 
 /* Tailwind scans this app automatically; shared components live in packages/ui. */
 @source "../../../../packages/ui/src";

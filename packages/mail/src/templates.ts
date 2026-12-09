@@ -21,6 +21,7 @@ export const MAIL_TEMPLATES = [
   // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address, in a language
   "sign_in_code",
   "register_code",
+  "staff_enrol_code",
 ] as const;
 export type MailTemplateName = (typeof MAIL_TEMPLATES)[number];
 
@@ -31,7 +32,7 @@ export interface MailData {
   readonly url?: string | undefined;
   /** The end of an early-access approval; absent = until the shop opens to everyone. */
   readonly validUntil?: Date | undefined;
-  /** The 6-digit sign-in code; required by `sign_in_code` and `register_code`, never in the subject. */
+  /** The 6-digit code; required by `sign_in_code`, `register_code` and `staff_enrol_code`, never in the subject. */
   readonly code?: string | undefined;
 }
 
@@ -443,7 +444,47 @@ const CODE_COPY = {
       ignore: "Was it not you? Ignore this e-mail: no account will be created.",
     },
   }),
-} satisfies Record<"sign_in_code" | "register_code", Record<MailLocale, Copy>>;
+  // staff without a passkey (new, or after an owner's reset) set one up with this code (#254): the
+  // back-office signs in with passkeys only, so the code can do nothing else
+  staff_enrol_code: codeMail({
+    nl: {
+      subject: "Uw code om een passkey in te stellen voor de IGS-Pharma back-office",
+      lines: [
+        "U stelt een passkey in om u aan te melden bij de back-office van IGS-Pharma. Uw code is:",
+        "De code werkt 10 minuten en één keer, en dient alleen om een passkey toe te voegen. Geef hem aan niemand: IGS-Pharma vraagt er nooit om.",
+      ],
+      ignore:
+        "Was u dit niet? Meld het aan de eigenaar van de apotheek. Zonder de code kan niemand een passkey toevoegen.",
+    },
+    fr: {
+      subject: "Votre code pour configurer une clé d'accès pour le back-office IGS-Pharma",
+      lines: [
+        "Vous configurez une clé d'accès pour vous connecter au back-office d'IGS-Pharma. Votre code est :",
+        "Il est valable 10 minutes et une seule fois, et sert uniquement à ajouter une clé d'accès. Ne le communiquez à personne : IGS-Pharma ne vous le demandera jamais.",
+      ],
+      ignore:
+        "Ce n'était pas vous ? Prévenez le titulaire de la pharmacie. Sans le code, personne ne peut ajouter de clé d'accès.",
+    },
+    de: {
+      subject: "Ihr Code zum Einrichten eines Passkeys für das IGS-Pharma Back-Office",
+      lines: [
+        "Sie richten einen Passkey für die Anmeldung im Back-Office von IGS-Pharma ein. Ihr Code lautet:",
+        "Er gilt 10 Minuten und nur einmal und dient nur zum Hinzufügen eines Passkeys. Geben Sie ihn niemandem weiter: IGS-Pharma fragt nie danach.",
+      ],
+      ignore:
+        "Waren Sie das nicht? Informieren Sie die Inhaberin oder den Inhaber der Apotheke. Ohne den Code kann niemand einen Passkey hinzufügen.",
+    },
+    en: {
+      subject: "Your code to set up a passkey for the IGS-Pharma back-office",
+      lines: [
+        "You are setting up a passkey to sign in to the IGS-Pharma back-office. Your code is:",
+        "It works for 10 minutes and only once, and can only add a passkey. Never share it: IGS-Pharma will never ask you for it.",
+      ],
+      ignore:
+        "Was it not you? Tell the pharmacy's owner. Nobody can add a passkey without the code.",
+    },
+  }),
+} satisfies Record<"sign_in_code" | "register_code" | "staff_enrol_code", Record<MailLocale, Copy>>;
 
 const COPY: Record<MailTemplateName, Record<MailLocale, Copy>> = {
   ...EARLY_ACCESS_COPY,

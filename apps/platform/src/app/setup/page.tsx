@@ -1,8 +1,9 @@
 import { Alert, Link } from "@igs/ui";
+import { redirect } from "next/navigation";
 
 import { AuthFrame } from "../../components/auth-frame";
 import { TwoStepSetup } from "../../components/two-step-setup";
-import { currentActor, needsTwoStep } from "../../server/actor";
+import { currentActor, currentStaffAuthMode, needsTwoStep } from "../../server/actor";
 
 export const metadata = { title: "Set up 2-step login · IGS-Pharma Platform" };
 
@@ -11,6 +12,9 @@ export const metadata = { title: "Set up 2-step login · IGS-Pharma Platform" };
  * back-office (the kernel refuses them every operation until then).
  */
 export default async function SetupPage() {
+  // STAFF_AUTH_MODE=app-auth (#254): every session signed in with a passkey; a first passkey is set up
+  // on the sign-in page (e-mail code, then the passkey)
+  if (currentStaffAuthMode() === "app-auth") redirect("/sign-in");
   const actor = await currentActor();
   return (
     <AuthFrame title="Set up 2-step login">

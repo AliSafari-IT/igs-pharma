@@ -1,7 +1,8 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { useState } from "react";
+
+import { useStaffAuth } from "./staff-auth";
 
 /**
  * Ends this session on the server, then goes to the sign-in page. Drawn for the charcoal top bar
@@ -9,10 +10,11 @@ import { useState } from "react";
  */
 export function SignOutButton() {
   const [busy, setBusy] = useState(false);
+  const auth = useStaffAuth();
   const signOut = async () => {
     setBusy(true);
     // the page follows even if the call fails: the next request resolves the session again
-    await authClient.signOut().catch(() => undefined);
+    await auth.signOut();
     window.location.assign("/sign-in");
   };
   return (

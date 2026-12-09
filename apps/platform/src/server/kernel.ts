@@ -12,7 +12,9 @@ import {
   MailRequested,
   applySecurityEvent,
   ensureRbacCatalogue,
+  recordSecurityEvent,
   registerAuditActions as registerIdentityAuditActions,
+  requestSignInCode,
 } from "@igs/module-identity";
 import {
   configureRecallEndGuard,
@@ -92,6 +94,34 @@ export function ensureAuthConfigured(): void {
       } catch (error) {
         // a refusal (e.g. the last passkey) is an answer, not a failure
         if (isDomainError(error)) throw error;
+        logger.error(
+          {
+            event: "auth.security_event_audit_failed",
+            type: event.type,
+            userId: event.userId,
+            err: error,
+          },
+          "auth.security_event_audit_failed",
+        );
+        throw error;
+      }
+    },
+    // STAFF_AUTH_MODE=app-auth (#254): the enrolment code for staff without a passkey leaves through
+    // the outbox like every other mail (D-019); app-auth counts it as sent once it is queued
+    requestStaffEnrolmentCode: async (mail) => {
+      await ensureRbacCatalogue();
+      await requestSignInCode(
+        { toEmail: mail.to, locale: "en", kind: "staff_enrol", code: mail.code },
+        AUTH_HOOK_ACTOR,
+      );
+    },
+    // STAFF_AUTH_MODE=app-auth: every passkey added or removed is audited, awaited; app-auth removes
+    // an added passkey again, or does not remove one, when this throws (#90 C5)
+    onStaffPasskeyEvent: async (event) => {
+      try {
+        await ensureRbacCatalogue();
+        await recordSecurityEvent(event, AUTH_HOOK_ACTOR);
+      } catch (error) {
         logger.error(
           {
             event: "auth.security_event_audit_failed",

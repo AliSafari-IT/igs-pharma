@@ -1,11 +1,13 @@
 import type { ResolvedActor } from "@igs/auth";
+import { FRESH_MFA_MS } from "@igs/module-identity";
 import { Alert, Badge, Container, Link, Stack } from "@igs/ui";
 import { redirect } from "next/navigation";
 
 import { AddPasskey } from "../../components/add-passkey";
 import { PageHeader } from "../../components/page-header";
+import { StaffAppAuthPasskeys } from "../../components/staff-app-auth";
 import { TotpSetup } from "../../components/totp-setup";
-import { currentActor, needsTwoStep, signInPath } from "../../server/actor";
+import { currentActor, currentStaffAuthMode, needsTwoStep, signInPath } from "../../server/actor";
 
 /**
  * Read-only account page (T-016, 36a): who the signed-in person is and the roles **resolved from
@@ -15,6 +17,14 @@ import { currentActor, needsTwoStep, signInPath } from "../../server/actor";
  */
 export const metadata = { title: "Your account · IGS-Pharma Platform" };
 
+/** The person's own passkey confirmed it's them in the last 10 minutes (#100). */
+function isFresh(actor: ResolvedActor): boolean {
+  const checkedAt = actor.passkeyCheckedAt;
+  return (
+    checkedAt !== null && checkedAt !== undefined && Date.now() - checkedAt.getTime() < FRESH_MFA_MS
+  );
+}
+
 function SignedOut() {
   return (
     <Alert variant="info" title="You are not signed in">
@@ -23,7 +33,7 @@ function SignedOut() {
   );
 }
 
-function Account({ actor }: { actor: ResolvedActor }) {
+function Account({ actor, appAuth }: { actor: ResolvedActor; appAuth: boolean }) {
   const { profile } = actor;
   return (
     <Stack gap={6}>
@@ -63,10 +73,15 @@ function Account({ actor }: { actor: ResolvedActor }) {
             losing one device does not lock you out. If you lose them all, the owner can reset your
             sign-in.
           </p>
-          <AddPasskey
-            label={profile.factors.passkeys > 0 ? "Add another passkey" : "Add a passkey"}
-          />
-          {profile.factors.passkeys > 0 && !profile.factors.totp ? (
+          {appAuth ? (
+            // STAFF_AUTH_MODE=app-auth (#254): passkeys only, no authenticator app
+            <StaffAppAuthPasskeys fresh={isFresh(actor)} />
+          ) : (
+            <AddPasskey
+              label={profile.factors.passkeys > 0 ? "Add another passkey" : "Add a passkey"}
+            />
+          )}
+          {!appAuth && profile.factors.passkeys > 0 && !profile.factors.totp ? (
             <>
               <h3 className="font-semibold">Authenticator app (optional)</h3>
               <p className="max-w-prose text-[var(--color-text-subtle)]">
@@ -132,7 +147,11 @@ export default async function AccountPage() {
       <main className="py-10">
         <Stack gap={6}>
           <PageHeader title="Your account" />
-          {actor ? <Account actor={actor} /> : <SignedOut />}
+          {actor ? (
+            <Account actor={actor} appAuth={currentStaffAuthMode() === "app-auth"} />
+          ) : (
+            <SignedOut />
+          )}
         </Stack>
       </main>
     </Container>

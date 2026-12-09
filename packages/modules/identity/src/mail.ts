@@ -45,6 +45,7 @@ const MAIL_TTL_MS: Record<MailTemplate, number> = {
   // the code itself works 10 minutes: a code mail that waited longer is useless
   sign_in_code: 10 * 60 * 1000,
   register_code: 10 * 60 * 1000,
+  staff_enrol_code: 10 * 60 * 1000,
 };
 
 /** Who a mail goes to: a user, or (an invitation) an address in a language. */
@@ -136,7 +137,8 @@ export const requestSignInCode = command({
   input: z.object({
     toEmail: z.email().max(254),
     locale: z.enum(USER_LOCALES),
-    kind: z.enum(["signin", "register"]),
+    // `staff_enrol`: the back-office's enrolment code (STAFF_AUTH_MODE=app-auth, #254)
+    kind: z.enum(["signin", "register", "staff_enrol"]),
     code: z.string().regex(/^[0-9]{6}$/),
   }),
   permission: PERMISSIONS.identity.mailRequest,
@@ -144,7 +146,12 @@ export const requestSignInCode = command({
     const tokenRef = await queueMail(ctx, {
       toEmail: input.toEmail,
       locale: input.locale,
-      template: input.kind === "register" ? "register_code" : "sign_in_code",
+      template:
+        input.kind === "register"
+          ? "register_code"
+          : input.kind === "staff_enrol"
+            ? "staff_enrol_code"
+            : "sign_in_code",
       code: input.code,
     });
     return { tokenRef };

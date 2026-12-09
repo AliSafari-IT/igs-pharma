@@ -20,6 +20,8 @@ export const ENV_SENSITIVITY = {
   AUTH_URL: "not-sensitive", // the public address of the app
   CUSTOMER_AUTH_MODE: "not-sensitive",
   CUSTOMER_AUTH_SECRET: "sensitive", // hashes sign-in codes and rate-limit keys
+  STAFF_AUTH_MODE: "not-sensitive",
+  STAFF_AUTH_SECRET: "sensitive", // hashes the staff enrolment codes and rate-limit keys
   AUDIT_HMAC_KEY: "sensitive",
   // outgoing mail (igs-pharma#114)
   SMTP_URL: "sensitive", // can carry the mail server password

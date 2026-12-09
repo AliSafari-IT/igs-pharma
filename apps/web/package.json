@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.4.0.tgz",
+    "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.5.1.tgz",
     "@igs/auth": "workspace:*",
     "@igs/config": "workspace:*",
     "@igs/db": "workspace:*",

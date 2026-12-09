@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   output: "standalone",
   // pino (via @igs/observability) must stay a Node require, not bundled (thread-stream workers)
-  serverExternalPackages: ["pino", "thread-stream"],
+  // pg and @simplewebauthn/server: staff sign-in with @asafarim/app-auth (STAFF_AUTH_MODE=app-auth), as in
+  // apps/web: bundled, @simplewebauthn/server's @peculiar/x509 loses its `reflect-metadata` side-effect import
+  serverExternalPackages: ["pino", "thread-stream", "pg", "@simplewebauthn/server"],
 
   // HTML responses get the full policy (CSP nonce, HSTS, …) from src/proxy.ts (T-011). This only
   // covers what the proxy matcher skips (_next/static, files with an extension).
