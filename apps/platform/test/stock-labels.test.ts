@@ -1,5 +1,9 @@
+import * as inventory from "@igs/module-inventory";
 import { describe, expect, it } from "vitest";
 
+// loaded with the file, not inside a test: the module's cold import alone can pass the 30 s test
+// timeout on a busy CI runner
+import * as labels from "../src/components/stock-labels";
 import { stockErrorMessage } from "../src/components/stock-labels";
 
 describe("stockErrorMessage", () => {
@@ -54,9 +58,7 @@ describe("reservations (igs-pharma#99)", () => {
 });
 
 describe("recalls (igs-pharma#187)", () => {
-  it("copies the module's sources and note limit for client components, and labels each", async () => {
-    const labels = await import("../src/components/stock-labels");
-    const inventory = await import("@igs/module-inventory");
+  it("copies the module's sources and note limit for client components, and labels each", () => {
     expect([...labels.RECALL_SOURCE_OPTIONS]).toEqual([...inventory.RECALL_SOURCES]);
     expect(labels.RECALL_NOTE_LIMIT).toBe(inventory.RECALL_NOTE_MAX);
     expect(Object.keys(labels.RECALL_SOURCE_LABELS).sort()).toEqual(
