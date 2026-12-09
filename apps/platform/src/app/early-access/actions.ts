@@ -1,6 +1,5 @@
 "use server";
 
-import { authEnv } from "@igs/config/env";
 import { getKernelRuntime, isDomainError } from "@igs/kernel";
 import {
   EARLY_ACCESS_DURATIONS,
@@ -16,6 +15,7 @@ import { revalidatePath } from "next/cache";
 
 import { requestOrigin, requireStaffActor } from "../../server/actor";
 import { ensureKernelConfigured } from "../../server/kernel";
+import { storefrontUrl } from "../../server/storefront-url";
 
 /** The early-access dialogs (igs-pharma#199). */
 export interface EarlyAccessDecisionState {
@@ -31,15 +31,8 @@ const text = (form: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-/**
- * Where the approval mail sends the person: the storefront's early-access page, when the storefront's
- * public address is configured (`STOREFRONT_URL`); otherwise the mail goes without a link.
- */
-function storefrontLink(): string | undefined {
-  const parsed = authEnv.shape.STOREFRONT_URL.safeParse(process.env["STOREFRONT_URL"]);
-  if (!parsed.success || !parsed.data) return undefined;
-  return new URL("/early-access", parsed.data).toString();
-}
+/** Where the approval mail sends the person: the storefront's early-access page (none without `STOREFRONT_URL`). */
+const storefrontLink = () => storefrontUrl("/early-access");
 
 /**
  * Approve (with a duration), reject or revoke one early-access request (igs-pharma#199). Each needs the
