@@ -77,7 +77,16 @@ describe("loadLaunchChecklist", () => {
       phone: "+32 3 000 00 00",
       email: "info@igs-pharma.be",
       authorisationNumber: "123456",
-      openingHours: { nl: "a", fr: "b", de: "c", en: "d" },
+      openingWeek: {
+        mon: [{ open: "09:00", close: "18:00" }],
+        tue: [],
+        wed: [],
+        thu: [],
+        fri: [],
+        sat: [],
+        sun: [],
+      },
+      openingNote: { nl: "", fr: "", de: "", en: "" },
     });
     const ok = await load(actor("owner"));
     expect(ok?.checks.find((c) => c.id === "pharmacy_details")?.status).toBe("ok");

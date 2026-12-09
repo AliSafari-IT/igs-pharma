@@ -5,6 +5,7 @@ import { isDomainError } from "@igs/kernel";
 import { setPharmacyDetails } from "@igs/module-pharmacy";
 import { revalidatePath } from "next/cache";
 
+import { weekFromForm } from "../../../lib/opening-week-form";
 import { requestOrigin, requireStaffActor } from "../../../server/actor";
 import { ensureKernelConfigured } from "../../../server/kernel";
 
@@ -50,8 +51,9 @@ export async function savePharmacyDetails(
         pharmacistTitular: text(form, "pharmacistTitular"),
         authorisationNumber: text(form, "authorisationNumber"),
         vatNumber: text(form, "vatNumber"),
-        openingHours: Object.fromEntries(
-          PHARMACY_LOCALES.map((locale) => [locale, text(form, `openingHours.${locale}`)]),
+        openingWeek: weekFromForm(form),
+        openingNote: Object.fromEntries(
+          PHARMACY_LOCALES.map((locale) => [locale, text(form, `openingNote.${locale}`)]),
         ) as Record<(typeof PHARMACY_LOCALES)[number], string>,
         confirmed,
         expectedVersion: /^\d{1,9}$/.test(expectedText) ? Number(expectedText) : -1,

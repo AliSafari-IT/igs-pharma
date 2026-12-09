@@ -45,6 +45,15 @@ export {
   isStandIn,
   normalizeBelgianVat,
   openingHoursIn,
+  openingHoursLines,
+  openingNoteIn,
+  OPENING_HOURS_STAND_IN,
+  WEEKDAYS,
+  MAX_RANGES_PER_DAY,
+  type Weekday,
+  type OpeningRange,
+  type OpeningWeek,
+  type OpeningHoursLine,
   validatePharmacyDetails,
 } from "./pharmacy";
 export {

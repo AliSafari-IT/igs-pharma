@@ -4,6 +4,8 @@ import {
   PHARMACY_LOCALES,
   type PharmacyField,
   type PharmacyIdentity,
+  WEEKDAYS,
+  type Weekday,
   validatePharmacyDetails,
 } from "@igs/config";
 import { type Tx, command, conflict, query, validationFailed } from "@igs/kernel";
@@ -58,11 +60,12 @@ export async function loadPharmacyDetails(db: Executor): Promise<PharmacyDetails
       pharmacistTitular: row.pharmacistTitular,
       authorisationNumber: row.authorisationNumber,
       vatNumber: row.vatNumber,
-      openingHours: {
-        nl: row.openingHoursNl,
-        fr: row.openingHoursFr,
-        de: row.openingHoursDe,
-        en: row.openingHoursEn,
+      openingWeek: row.openingWeek ?? null,
+      openingNote: {
+        nl: row.openingNoteNl,
+        fr: row.openingNoteFr,
+        de: row.openingNoteDe,
+        en: row.openingNoteEn,
       },
     },
     isDefault: false,
@@ -109,9 +112,17 @@ function fieldValues(identity: PharmacyIdentity): Record<PharmacyField, string> 
     pharmacistTitular: identity.pharmacistTitular,
     authorisationNumber: identity.authorisationNumber,
     vatNumber: identity.vatNumber,
+    // the whole week as one field, and each day: the audit names the days that changed
+    openingWeek: identity.openingWeek ? "set" : "",
     ...(Object.fromEntries(
-      PHARMACY_LOCALES.map((locale) => [`openingHours.${locale}`, identity.openingHours[locale]]),
-    ) as Record<`openingHours.${(typeof PHARMACY_LOCALES)[number]}`, string>),
+      WEEKDAYS.map((day) => [
+        `openingWeek.${day}`,
+        JSON.stringify(identity.openingWeek?.[day] ?? []),
+      ]),
+    ) as Record<`openingWeek.${Weekday}`, string>),
+    ...(Object.fromEntries(
+      PHARMACY_LOCALES.map((locale) => [`openingNote.${locale}`, identity.openingNote[locale]]),
+    ) as Record<`openingNote.${(typeof PHARMACY_LOCALES)[number]}`, string>),
   };
 }
 
@@ -137,7 +148,15 @@ export const setPharmacyDetails = command({
     pharmacistTitular: text,
     authorisationNumber: text,
     vatNumber: text,
-    openingHours: z.object({ nl: text, fr: text, de: text, en: text }),
+    openingWeek: z.object(
+      Object.fromEntries(
+        WEEKDAYS.map((day) => [
+          day,
+          z.array(z.object({ open: z.string().max(10), close: z.string().max(10) })).max(10),
+        ]),
+      ) as Record<Weekday, z.ZodArray<z.ZodObject<{ open: z.ZodString; close: z.ZodString }>>>,
+    ),
+    openingNote: z.object({ nl: text, fr: text, de: text, en: text }),
     confirmed: z.boolean(),
     /** The version the form was opened on (0: never saved). */
     expectedVersion: z.number().int().min(0),
@@ -171,10 +190,11 @@ export const setPharmacyDetails = command({
       pharmacistTitular: next.pharmacistTitular,
       authorisationNumber: next.authorisationNumber,
       vatNumber: next.vatNumber,
-      openingHoursNl: next.openingHours.nl,
-      openingHoursFr: next.openingHours.fr,
-      openingHoursDe: next.openingHours.de,
-      openingHoursEn: next.openingHours.en,
+      openingWeek: next.openingWeek,
+      openingNoteNl: next.openingNote.nl,
+      openingNoteFr: next.openingNote.fr,
+      openingNoteDe: next.openingNote.de,
+      openingNoteEn: next.openingNote.en,
       confirmed: input.confirmed,
       updatedByType: ctx.actor.type,
       updatedById: ctx.actor.id,

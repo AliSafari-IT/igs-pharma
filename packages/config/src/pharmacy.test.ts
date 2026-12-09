@@ -7,8 +7,35 @@ import {
   isStandIn,
   normalizeBelgianVat,
   openingHoursIn,
+  openingHoursLines,
   validatePharmacyDetails,
 } from "./pharmacy";
+
+const WEEK = {
+  mon: [
+    { open: "09:00", close: "12:30" },
+    { open: "13:00", close: "18:30" },
+  ],
+  tue: [
+    { open: "09:00", close: "12:30" },
+    { open: "13:00", close: "18:30" },
+  ],
+  wed: [
+    { open: "09:00", close: "12:30" },
+    { open: "13:00", close: "18:30" },
+  ],
+  thu: [
+    { open: "09:00", close: "12:30" },
+    { open: "13:00", close: "18:30" },
+  ],
+  fri: [
+    { open: "09:00", close: "12:30" },
+    { open: "13:00", close: "18:30" },
+  ],
+  sat: [{ open: "09:00", close: "12:30" }],
+  sun: [],
+};
+const EMPTY_WEEK = { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
 
 describe("the pharmacy identity", () => {
   it("is marked as placeholder exactly while some value is still a bracketed stand-in", () => {
@@ -41,12 +68,8 @@ describe("the pharmacy identity", () => {
       pharmacistTitular: "A. Pharmacist",
       authorisationNumber: "123456",
       vatNumber: "BE 0123.456.789",
-      openingHours: {
-        nl: "Ma-vr 9:00-18:00",
-        fr: "Lu-ve 9:00-18:00",
-        de: "Mo-Fr 9:00-18:00",
-        en: "Mon-Fri 9:00-18:00",
-      },
+      openingWeek: WEEK,
+      openingNote: { nl: "", fr: "", de: "", en: "" },
     };
     expect(identityValues(real).filter(isStandIn)).toEqual([]);
     const almost = { ...real, vatNumber: "[VAT number]" };
@@ -66,9 +89,6 @@ describe("the pharmacy identity", () => {
       "[phone number]",
       "[e-mail address]",
       "[authorisation number]",
-      "[opening hours]",
-      "[opening hours]",
-      "[opening hours]",
       "[opening hours]",
     ]);
     expect(PHARMACY_IDENTITY.isPlaceholder).toBe(true);
@@ -104,7 +124,8 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
     pharmacistTitular: "Djavad Salehi",
     authorisationNumber: "123456",
     vatNumber: "be0739742487",
-    openingHours: { nl: "Ma-vr 9-18", fr: "Lu-ve 9-18", de: "Mo-Fr 9-18", en: "Mon-Fri 9-18" },
+    openingWeek: WEEK,
+    openingNote: { nl: "Gesloten op feestdagen", fr: "", de: "", en: "" },
     confirmed: true,
   };
 
@@ -136,6 +157,7 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
       validatePharmacyDetails({
         ...start,
         ...start.address,
+        openingWeek: EMPTY_WEEK,
         confirmed: false,
       }).ok,
     ).toBe(true);
@@ -151,7 +173,12 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
       email: "info@",
       vatNumber: "BE 0739.742.488",
       street: "Rue\u0000Example",
-      openingHours: { ...real.openingHours, de: "" },
+      openingNote: { ...real.openingNote, de: "x".repeat(201) },
+      openingWeek: {
+        ...WEEK,
+        tue: [{ open: "13:00", close: "12:00" }],
+        sat: [{ open: "9:00", close: "12:30" }],
+      },
     });
     expect(result.ok ? [] : result.issues).toEqual([
       { field: "name", code: "required" },
@@ -161,7 +188,9 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
       { field: "phone", code: "invalid" },
       { field: "email", code: "invalid" },
       { field: "vatNumber", code: "invalid" },
-      { field: "openingHours.de", code: "required" },
+      { field: "openingWeek.tue", code: "invalid" },
+      { field: "openingWeek.sat", code: "invalid" },
+      { field: "openingNote.de", code: "too_long" },
     ]);
   });
 
@@ -173,9 +202,54 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
     expect(normalizeBelgianVat("BE 2739.742.487")).toBeNull();
   });
 
-  it("gives the opening hours in the asked language, Dutch otherwise", () => {
-    const identity = { ...PHARMACY_IDENTITY, openingHours: real.openingHours };
-    expect(openingHoursIn(identity, "fr")).toBe("Lu-ve 9-18");
-    expect(openingHoursIn(identity, "xx")).toBe("Ma-vr 9-18");
+  it("refuses overlapping or too many spans, and a confirmed week without an open day", () => {
+    const overlap = {
+      ...WEEK,
+      mon: [
+        { open: "09:00", close: "13:00" },
+        { open: "12:00", close: "18:00" },
+      ],
+    };
+    const three = {
+      ...WEEK,
+      wed: [
+        { open: "08:00", close: "09:00" },
+        { open: "10:00", close: "11:00" },
+        { open: "12:00", close: "13:00" },
+      ],
+    };
+    const bad = validatePharmacyDetails({ ...real, openingWeek: { ...overlap, wed: three.wed } });
+    expect(bad.ok ? [] : bad.issues).toEqual([
+      { field: "openingWeek.mon", code: "invalid" },
+      { field: "openingWeek.wed", code: "invalid" },
+    ]);
+    expect(validatePharmacyDetails({ ...real, openingWeek: EMPTY_WEEK })).toEqual({
+      ok: false,
+      issues: [{ field: "openingWeek", code: "required" }],
+    });
+    // a draft without hours keeps the stand-in
+    const draft = validatePharmacyDetails({ ...real, openingWeek: EMPTY_WEEK, confirmed: false });
+    expect(draft.ok && draft.identity.openingWeek).toBeNull();
+  });
+
+  it("shows the week in the asked language, days with the same hours on one line", () => {
+    const result = validatePharmacyDetails(real);
+    if (!result.ok) throw new Error("expected valid");
+    const identity = result.identity;
+    expect(openingHoursLines(identity, "nl")).toEqual([
+      { days: "ma – vr", hours: "09:00–12:30, 13:00–18:30" },
+      { days: "za", hours: "09:00–12:30" },
+      { days: "zo", hours: "gesloten" },
+    ]);
+    expect(openingHoursLines(identity, "fr").at(-1)).toEqual({ days: "dim.", hours: "fermé" });
+    expect(openingHoursLines(identity, "de")[0]?.days).toBe("Mo – Fr");
+    expect(openingHoursLines(identity, "en")[0]?.days).toBe("Mon – Fri");
+    expect(openingHoursIn(identity, "nl")).toBe(
+      "ma – vr 09:00–12:30, 13:00–18:30 · za 09:00–12:30 · zo gesloten (Gesloten op feestdagen)",
+    );
+    // an unknown language reads Dutch; without a week, the stand-in
+    expect(openingHoursIn(identity, "xx")).toBe(openingHoursIn(identity, "nl"));
+    expect(openingHoursIn(PHARMACY_IDENTITY, "fr")).toBe("[opening hours]");
+    expect(identityValues(PHARMACY_IDENTITY).filter(isStandIn)).toContain("[opening hours]");
   });
 });

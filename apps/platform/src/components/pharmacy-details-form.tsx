@@ -5,11 +5,14 @@ import {
   PHARMACY_LOCALES,
   type PharmacyField,
   type PharmacyIdentity,
+  WEEKDAYS,
+  type Weekday,
 } from "@igs/config";
 import { Alert, Button, Stack, TextField } from "@igs/ui";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { type PharmacyDetailsState, savePharmacyDetails } from "../app/settings/pharmacy/actions";
+import { OpeningWeekEditor, type WeekDraft, weekDraftOf } from "./opening-week-editor";
 import { pharmacyErrorMessage, pharmacyFieldMessage } from "./pharmacy-labels";
 import { useStaffAuth } from "./staff-auth";
 
@@ -26,7 +29,9 @@ const LANGUAGE: Record<(typeof PHARMACY_LOCALES)[number], string> = {
   en: "English",
 };
 
-type Values = Record<PharmacyField, string>;
+/** The form's text fields (the week has its own editor). */
+type TextFieldName = Exclude<PharmacyField, "openingWeek" | `openingWeek.${Weekday}`>;
+type Values = Record<TextFieldName, string>;
 
 const valuesOf = (identity: PharmacyIdentity): Values => ({
   name: identity.name,
@@ -39,10 +44,10 @@ const valuesOf = (identity: PharmacyIdentity): Values => ({
   pharmacistTitular: identity.pharmacistTitular,
   authorisationNumber: identity.authorisationNumber,
   vatNumber: identity.vatNumber,
-  "openingHours.nl": identity.openingHours.nl,
-  "openingHours.fr": identity.openingHours.fr,
-  "openingHours.de": identity.openingHours.de,
-  "openingHours.en": identity.openingHours.en,
+  "openingNote.nl": identity.openingNote.nl,
+  "openingNote.fr": identity.openingNote.fr,
+  "openingNote.de": identity.openingNote.de,
+  "openingNote.en": identity.openingNote.en,
 });
 
 /**
@@ -54,6 +59,7 @@ export function PharmacyDetailsForm({ identity, version }: Props) {
   const [state, action, pending] = useActionState(savePharmacyDetails, {} as PharmacyDetailsState);
   const auth = useStaffAuth();
   const [values, setValues] = useState<Values>(() => valuesOf(identity));
+  const [week, setWeek] = useState<WeekDraft>(() => weekDraftOf(identity.openingWeek));
   const [confirmed, setConfirmed] = useState(!identity.isPlaceholder);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
@@ -75,14 +81,19 @@ export function PharmacyDetailsForm({ identity, version }: Props) {
   }
 
   const field = (
-    name: PharmacyField,
+    name: TextFieldName,
     label: string,
-    options: { hint?: string; maxLength?: number; inputMode?: "tel" | "email" | "numeric" } = {},
+    options: {
+      hint?: string;
+      maxLength?: number;
+      inputMode?: "tel" | "email" | "numeric";
+      optional?: boolean;
+    } = {},
   ) => (
     <TextField
       label={label}
       name={name}
-      required
+      required={!options.optional}
       autoComplete="off"
       maxLength={options.maxLength}
       inputMode={options.inputMode}
@@ -133,12 +144,32 @@ export function PharmacyDetailsForm({ identity, version }: Props) {
         <fieldset className="grid gap-4">
           <legend className="mb-2 font-display text-xl font-semibold">Opening hours</legend>
           <p className="text-sm text-[var(--color-text-subtle)]">
-            One line in each language; customers see the one of the language they browse in.
+            Enter the regular week once, in 24-hour time. The shop shows it in each customer's
+            language, with the day names translated. Leave a day blank or tick Closed when the
+            pharmacy is closed.
+          </p>
+          <OpeningWeekEditor
+            value={week}
+            onChange={setWeek}
+            errors={{
+              week: pharmacyFieldMessage("openingWeek", state.fields?.openingWeek),
+              ...Object.fromEntries(
+                WEEKDAYS.map((day) => [
+                  day,
+                  pharmacyFieldMessage(`openingWeek.${day}`, state.fields?.[`openingWeek.${day}`]),
+                ]),
+              ),
+            }}
+          />
+          <p className="mt-2 text-sm text-[var(--color-text-subtle)]">
+            An optional note under the hours, for example "Closed on public holidays". Write it in
+            each language, or leave it blank.
           </p>
           {PHARMACY_LOCALES.map((locale) => (
             <div key={locale} lang={locale}>
-              {field(`openingHours.${locale}`, `Opening hours in ${LANGUAGE[locale]}`, {
-                maxLength: PHARMACY_FIELD_MAX.openingHours,
+              {field(`openingNote.${locale}`, `Note in ${LANGUAGE[locale]} (optional)`, {
+                maxLength: PHARMACY_FIELD_MAX.openingNote,
+                optional: true,
               })}
             </div>
           ))}

@@ -715,6 +715,13 @@
       "when": 1796832253645,
       "tag": "0101_rbac_seed_pharmacy_details",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796845144781,
+      "tag": "0102_pharmacy_opening_week",
+      "breakpoints": true
     }
   ]
 }

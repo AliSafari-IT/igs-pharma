@@ -1,9 +1,9 @@
-import { openingHoursIn } from "@igs/config";
 import type { ContentLocale } from "@igs/module-catalog";
 import { Link } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
 import { pharmacyIdentity } from "../server/pharmacy";
+import { OpeningHours } from "./opening-hours";
 
 /** The Belgian on-duty pharmacy line (pharmacie de garde / apotheek van wacht). */
 export const ON_DUTY_DISPLAY = "0903 99 000";
@@ -39,7 +39,9 @@ export async function PharmacyPanel({ locale }: { readonly locale: ContentLocale
           {address.street}, {address.postalCode} {address.city}, {t("country")}
         </dd>
         <dt className="text-[var(--color-text-subtle)]">{t("openingHours")}</dt>
-        <dd>{openingHoursIn(identity, locale)}</dd>
+        <dd>
+          <OpeningHours identity={identity} locale={locale} />
+        </dd>
         <dt className="text-[var(--color-text-subtle)]">{t("phone")}</dt>
         <dd>{identity.phone}</dd>
       </dl>
