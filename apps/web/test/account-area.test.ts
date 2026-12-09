@@ -83,4 +83,12 @@ describe("hasCustomerSessionCookie", () => {
     expect(hasCustomerSessionCookie("better-auth.session_token=abc")).toBe(false);
     expect(hasCustomerSessionCookie("x-igs-c.session_token=abc")).toBe(false);
   });
+
+  it("with CUSTOMER_AUTH_MODE=app-auth, finds app-auth's cookie and only that one", () => {
+    expect(hasCustomerSessionCookie("a=1; __Host-igs-c.sid=tok; b=2", "app-auth")).toBe(true);
+    expect(hasCustomerSessionCookie("igs-c.sid=tok", "app-auth")).toBe(true);
+    expect(hasCustomerSessionCookie("__Secure-igs-c.session_token=x", "app-auth")).toBe(false);
+    expect(hasCustomerSessionCookie("__Host-igs-s.sid=tok", "app-auth")).toBe(false);
+    expect(hasCustomerSessionCookie("__Host-igs-c.sid=", "app-auth")).toBe(false);
+  });
 });

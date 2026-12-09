@@ -49,10 +49,18 @@ export function safeNext(value: string | string[] | undefined): string | null {
 }
 
 /**
- * Whether the request carries a customer session cookie (`igs-c.session_token`, `__Secure-` prefixed
- * on https). Only for the header link: it says nothing about the session being valid, and every
- * account page checks the real session.
+ * Whether the request carries a customer session cookie of the current sign-in (`CUSTOMER_AUTH_MODE`):
+ * Better Auth's `igs-c.session_token` (`__Secure-` prefixed on https) or app-auth's `igs-c.sid`
+ * (`__Host-` prefixed on https). Only for the header link: it says nothing about the session being
+ * valid, and every account page checks the real session.
  */
-export function hasCustomerSessionCookie(cookie: string | null): boolean {
-  return /(?:^|;\s*)(?:__Secure-)?igs-c\.session_token=[^;]+/.test(cookie ?? "");
+export function hasCustomerSessionCookie(
+  cookie: string | null,
+  mode: string | undefined = process.env["CUSTOMER_AUTH_MODE"],
+): boolean {
+  const pattern =
+    mode === "app-auth"
+      ? /(?:^|;\s*)(?:__Host-)?igs-c\.sid=[^;]+/
+      : /(?:^|;\s*)(?:__Secure-)?igs-c\.session_token=[^;]+/;
+  return pattern.test(cookie ?? "");
 }
