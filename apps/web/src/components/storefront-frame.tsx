@@ -15,6 +15,7 @@ import { cartItemCount } from "../server/cart";
 import { categoryTree } from "../server/storefront";
 import { BrandIcon } from "./brand";
 import { CategoryNav } from "./category-nav";
+import { ON_DUTY_DISPLAY, ON_DUTY_TEL } from "./pharmacy-panel";
 import { SearchForm } from "./search-form";
 import { SiteFooter } from "./site-footer";
 
@@ -28,6 +29,35 @@ const LANGUAGE_NAMES: Record<string, string> = {
 /** A link on the charcoal top bar: light text, a raised hover, a 44 px target. */
 const TOP_LINK =
   "min-h-[44px] items-center rounded-[var(--radius-md)] px-2 text-[var(--color-on-topbar)] no-underline hover:bg-[var(--color-topbar-raised)]";
+
+/** A link in the white header: icon over or beside its label, a 44 px target. */
+const HEAD_LINK =
+  "min-h-[44px] items-center gap-1.5 rounded-[var(--radius-md)] px-2 text-sm font-medium text-[var(--color-text)] no-underline hover:bg-[var(--color-surface-2)]";
+
+/** Line icons of the header (Lucide-like, 1.75 px stroke), decorative. */
+const ICON = {
+  pharmacy: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 7v6M9 10h6",
+  account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+  cart: "M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0",
+} as const;
+
+function HeadIcon({ d }: { readonly d: string }) {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={d} />
+    </svg>
+  );
+}
 
 /** A tab of the phone tab bar: icon over label, the whole cell is the target. */
 const TAB =
@@ -56,15 +86,17 @@ function LanguageMenu({
   locale,
   path,
   t,
+  tone = "topbar",
 }: {
   readonly locale: string;
   readonly path: string;
   readonly t: Awaited<ReturnType<typeof getTranslations<"storefront">>>;
+  readonly tone?: "topbar" | "light";
 }) {
   return (
     <details className="relative" data-testid="language-menu">
       <summary
-        className={`${TOP_LINK} inline-flex cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden`}
+        className={`${tone === "topbar" ? TOP_LINK : HEAD_LINK} inline-flex cursor-pointer list-none gap-1 [&::-webkit-details-marker]:hidden`}
       >
         <span aria-hidden="true">{locale.toUpperCase()}</span>
         <span className="sr-only">
@@ -157,19 +189,32 @@ interface Props {
   readonly query?: string | undefined;
   /** The category being browsed, if any. */
   readonly activeSlug?: string | undefined;
+  /**
+   * The page lays out its own full-width bands (the home): `<main>` gets no column or padding, and
+   * the page puts each band's content in its own `Container`.
+   */
+  readonly bleed?: boolean | undefined;
   readonly children: ReactNode;
 }
 
 /**
- * The shared shell of the storefront pages (igs-pharma#62, restyled in #193 for the OS look): the
- * preview banner, the charcoal top bar (logo, search, Our pharmacy, Account, Cart with its count, the
- * language menu, the theme toggle), the category bar, the page, the footer, and on phones a tab bar
- * (Shop, Search, Cart, Account). The banner shows only on a request the proxy marked as a verified
+ * The shared shell of the storefront pages (igs-pharma#62, restyled in #193 for the OS look and
+ * again in the editorial layout): the preview banner, a thin charcoal strip with the on-duty
+ * pharmacy line, the white header (search, the centred wordmark, Our pharmacy, Account, Cart with its
+ * count, the language menu, the theme toggle), the centred category menu, the page, the footer, and
+ * on phones a tab bar (Shop, Search, Cart, Account). The banner shows only on a request the proxy marked as a verified
  * preview. The account links show only while customer accounts are switched on (igs-pharma#115,
  * D-044), the cart links only while the cart is (igs-pharma#116). No script beyond the theme toggle:
  * the language menu is a native `<details>`.
  */
-export async function StorefrontFrame({ locale, path, activeSlug, query, children }: Props) {
+export async function StorefrontFrame({
+  locale,
+  path,
+  activeSlug,
+  query,
+  bleed = false,
+  children,
+}: Props) {
   const requestHeaders = await headers();
   if (requestHeaders.get(GATE_HEADER) === "closed") {
     return (
@@ -232,35 +277,59 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
           </a>
         </div>
       ) : null}
-      {/* the charcoal top bar (igs-pharma#193): its focus ring is the light-blue accent */}
-      <header className="bg-[var(--color-topbar)] text-[var(--color-on-topbar)] [--color-focus:var(--color-topbar-accent)]">
-        <Container className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
-          <a
-            href={`/${locale}`}
-            className="order-1 inline-flex min-h-[44px] items-center gap-2 font-display text-xl font-medium text-[var(--color-on-topbar)] no-underline md:text-2xl"
-          >
-            <BrandIcon />
-            IGS-Pharma
-          </a>
-          {/* one search form: its own row on a phone, in the bar from md */}
-          <div className="order-3 w-full md:order-2 md:w-auto md:flex-1 md:px-4">
+      {/*
+        the white header, after a classic department-store layout: the search on the left, the
+        wordmark centred, the shopper's links on the right; on a phone the wordmark and the links
+        share a row and the search takes its own
+      */}
+      <header className="border-b border-[var(--color-border)] bg-[var(--color-bg)]">
+        {/* the thin charcoal strip (editorial header): who to call when the pharmacy is closed */}
+        <div
+          data-testid="info-strip"
+          className="bg-[var(--color-topbar)] text-[var(--color-on-topbar)] [--color-focus:var(--color-topbar-accent)]"
+        >
+          <Container className="flex min-h-9 items-center justify-center gap-2 py-1 text-center text-xs tracking-wide sm:text-sm">
+            <span>{t("onDutyHeading")}</span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {t("onDutyPharmacy")}{" "}
+              <a
+                href={`tel:${ON_DUTY_TEL}`}
+                className="font-semibold text-[var(--color-on-topbar)] underline underline-offset-2"
+              >
+                {ON_DUTY_DISPLAY}
+              </a>
+            </span>
+          </Container>
+        </div>
+        <Container className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-2 py-3 md:grid-cols-[1fr_auto_1fr] md:py-4">
+          <div className="col-span-2 row-start-2 md:col-span-1 md:row-start-1">
             <SearchForm locale={locale} defaultValue={query} />
           </div>
-          <div className="order-2 ml-auto flex items-center gap-1 md:order-3">
+          <a
+            href={`/${locale}`}
+            className="row-start-1 inline-flex min-h-[44px] items-center gap-2 justify-self-start font-display text-2xl font-medium tracking-tight text-[var(--color-primary)] no-underline md:col-start-2 md:justify-self-center md:text-3xl"
+          >
+            <BrandIcon size={40} />
+            IGS-Pharma
+          </a>
+          <div className="row-start-1 flex items-center justify-end gap-1 md:col-start-3">
             {/* the pharmacy behind the shop (#112): the footer's identity block, on every page */}
             <a
               href="#footer-about"
               data-testid="header-pharmacy-link"
-              className={`${TOP_LINK} hidden sm:inline-flex`}
+              className={`${HEAD_LINK} hidden lg:inline-flex`}
             >
+              <HeadIcon d={ICON.pharmacy} />
               {t("headerPharmacyLink")}
             </a>
             {tAccount ? (
               <a
                 href={`/${locale}/account${signedIn ? "" : "/sign-in"}`}
                 data-testid="header-account-link"
-                className={`${TOP_LINK} hidden md:inline-flex`}
+                className={`${HEAD_LINK} hidden md:inline-flex`}
               >
+                <HeadIcon d={ICON.account} />
                 {tAccount(signedIn ? "headerAccount" : "headerSignIn")}
               </a>
             ) : null}
@@ -268,13 +337,14 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
               <a
                 href={`/${locale}/cart`}
                 data-testid="header-cart-link"
-                className={`${TOP_LINK} hidden gap-2 sm:inline-flex`}
+                className="hidden min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-primary)] px-4 text-sm font-semibold text-[var(--color-on-primary)] no-underline hover:bg-[var(--color-primary-hover)] sm:inline-flex"
               >
+                <HeadIcon d={ICON.cart} />
                 {t("headerCart")}
                 {itemCount !== null && itemCount > 0 ? (
                   <span
                     data-testid="header-cart-count"
-                    className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--color-topbar-accent)] px-1.5 text-sm font-semibold text-[var(--color-topbar)]"
+                    className="inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--color-on-primary)] px-1.5 text-xs font-bold text-[var(--color-primary)]"
                   >
                     <span aria-hidden="true">{itemCount}</span>
                     <span className="sr-only">{t("cartCount", { count: itemCount })}</span>
@@ -282,9 +352,8 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
                 ) : null}
               </a>
             ) : null}
-            <LanguageMenu locale={locale} path={path} t={t} />
+            <LanguageMenu locale={locale} path={path} t={t} tone="light" />
             <ThemeToggle
-              tone="topbar"
               initial={theme}
               labels={{ toDark: t("themeToDark"), toLight: t("themeToLight") }}
             />
@@ -293,11 +362,17 @@ export async function StorefrontFrame({ locale, path, activeSlug, query, childre
       </header>
       <CategoryNav locale={locale} tree={tree} activeSlug={activeSlug} />
       <div className="flex-1">
-        <Container className="py-6 md:py-8">
+        {bleed ? (
           <main id="main" className="min-w-0">
             {children}
           </main>
-        </Container>
+        ) : (
+          <Container className="py-6 md:py-8">
+            <main id="main" className="min-w-0">
+              {children}
+            </main>
+          </Container>
+        )}
       </div>
       <SiteFooter locale={locale} />
       {/* phones (igs-pharma#193): the four places a shopper goes most, always in reach */}

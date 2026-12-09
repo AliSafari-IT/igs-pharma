@@ -49,22 +49,39 @@ interface CardProps {
   readonly item: StorefrontListItem;
 }
 
-/** One product in a list: name (the link), brand, short description, price and availability. */
+/**
+ * One product in a list (the editorial layout): a white card with the picture area flush at the top,
+ * then brand, name (the link, stretched over the whole card), short description, price and
+ * availability. The card lifts a little on hover; the link keeps its own focus ring.
+ */
 export async function ProductCard({ locale, item }: CardProps) {
   return (
     <li>
-      <article className="flex h-full flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border)] p-4">
-        <ProductIllustration slug={item.topCategory?.slug} />
-        <h3 lang={item.contentLocale} className="font-display text-lg font-semibold">
-          <Link href={`/${locale}/p/${item.cnk}`}>{item.name}</Link>
-        </h3>
-        {item.brandName ? (
-          <p className="text-sm text-[var(--color-text-subtle)]">{item.brandName}</p>
-        ) : null}
-        {item.shortDescription ? <p lang={item.contentLocale}>{item.shortDescription}</p> : null}
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
-          <PriceLine locale={locale} price={item.price} />
-          <StockBadge locale={locale} status={item.status} />
+      <article className="group relative flex h-full flex-col overflow-hidden rounded-[var(--radius-lg)] bg-[var(--color-bg)] shadow-[var(--shadow-card)] transition-shadow duration-200 ease-out hover:shadow-[var(--shadow-pop)] motion-reduce:transition-none">
+        <ProductIllustration slug={item.topCategory?.slug} flush />
+        <div className="flex flex-1 flex-col gap-1.5 p-4">
+          {item.brandName ? (
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+              {item.brandName}
+            </p>
+          ) : null}
+          <h3 lang={item.contentLocale} className="text-base font-semibold leading-snug">
+            <Link
+              href={`/${locale}/p/${item.cnk}`}
+              className="text-[var(--color-text)] no-underline after:absolute after:inset-0 group-hover:underline"
+            >
+              {item.name}
+            </Link>
+          </h3>
+          {item.shortDescription ? (
+            <p lang={item.contentLocale} className="text-sm text-[var(--color-text-muted)]">
+              {item.shortDescription}
+            </p>
+          ) : null}
+          <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+            <PriceLine locale={locale} price={item.price} />
+            <StockBadge locale={locale} status={item.status} />
+          </div>
         </div>
       </article>
     </li>

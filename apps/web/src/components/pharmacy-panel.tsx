@@ -7,7 +7,7 @@ import { OpeningHours } from "./opening-hours";
 
 /** The Belgian on-duty pharmacy line (pharmacie de garde / apotheek van wacht). */
 export const ON_DUTY_DISPLAY = "0903 99 000";
-const ON_DUTY_TEL = "090399000";
+export const ON_DUTY_TEL = "090399000";
 
 /**
  * "Find your pharmacy" on the storefront home (igs-pharma#112, V2 item 2): where the pharmacy is,
