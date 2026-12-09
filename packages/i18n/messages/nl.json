@@ -77,6 +77,7 @@
     "productCount": "{count, plural, one {# product} other {# producten}}",
     "showCategories": "Categorieën",
     "pageNumber": "Pagina {page}",
+    "country": "België",
     "footerAbout": "Over deze apotheek",
     "address": "Adres",
     "phone": "Telefoon",

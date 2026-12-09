@@ -2,14 +2,19 @@
 // who may set the delivery amounts, reading those through the query (which checks again, D-005), and
 // a failing read never breaks the page.
 import type { ResolvedActor } from "@igs/auth";
+import { PHARMACY_IDENTITY } from "@igs/config";
 import { useCodeRbacCatalogue } from "@igs/rbac/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const fakes = {
   getDeliverySettings: vi.fn(),
+  getPublicPharmacyIdentity: vi.fn(),
   logger: { error: vi.fn() },
 };
 vi.mock("@igs/module-orders", () => ({ getDeliverySettings: fakes.getDeliverySettings }));
+vi.mock("@igs/module-pharmacy", () => ({
+  getPublicPharmacyIdentity: fakes.getPublicPharmacyIdentity,
+}));
 vi.mock("@igs/observability/logger", () => ({ logger: fakes.logger }));
 
 useCodeRbacCatalogue();
@@ -29,6 +34,8 @@ beforeEach(() => {
   fakes.getDeliverySettings.mockReset();
   fakes.logger.error.mockReset();
   fakes.getDeliverySettings.mockResolvedValue({ isDefault: true });
+  fakes.getPublicPharmacyIdentity.mockReset();
+  fakes.getPublicPharmacyIdentity.mockResolvedValue(PHARMACY_IDENTITY);
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -54,5 +61,32 @@ describe("loadLaunchChecklist", () => {
     const readiness = await load(actor("owner"));
     expect(readiness?.checks.length).toBe(16);
     expect(fakes.logger.error).toHaveBeenCalledOnce();
+  });
+
+  it("takes the pharmacy details the owner saved (igs-pharma#259), and keeps the check red when they fail to load", async () => {
+    fakes.getPublicPharmacyIdentity.mockResolvedValue({
+      ...PHARMACY_IDENTITY,
+      isPlaceholder: false,
+      legalName: "IGS Pharma BV",
+      address: {
+        street: "Kerkstraat 1",
+        postalCode: "2000",
+        city: "Antwerpen",
+        country: "Belgium",
+      },
+      phone: "+32 3 000 00 00",
+      email: "info@igs-pharma.be",
+      authorisationNumber: "123456",
+      openingHours: { nl: "a", fr: "b", de: "c", en: "d" },
+    });
+    const ok = await load(actor("owner"));
+    expect(ok?.checks.find((c) => c.id === "pharmacy_details")?.status).toBe("ok");
+    fakes.getPublicPharmacyIdentity.mockRejectedValue(new Error("db down"));
+    const failed = await load(actor("owner"));
+    expect(failed?.checks.find((c) => c.id === "pharmacy_details")?.status).toBe("missing");
+    expect(fakes.logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "pharmacy_details" }),
+      expect.any(String),
+    );
   });
 });

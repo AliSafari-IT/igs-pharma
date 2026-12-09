@@ -1,4 +1,4 @@
-import { PHARMACY_IDENTITY } from "@igs/config";
+import { openingHoursIn } from "@igs/config";
 import { getFeatureFlags } from "@igs/config/feature-flags";
 import { isDomainError } from "@igs/kernel";
 import { type CheckoutView, getCheckout, getDeliveryQuote } from "@igs/module-orders";
@@ -11,6 +11,7 @@ import { CheckoutForm, type DeliveryOffer } from "../../../../components/checkou
 import { StorefrontFrame } from "../../../../components/storefront-frame";
 import { brusselsTime, uuidOf } from "../../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../../server/cart";
+import { pharmacyIdentity } from "../../../../server/pharmacy";
 import { INTL_LOCALE } from "../../../../server/storefront";
 import { startCheckoutAction } from "../../cart/actions";
 
@@ -64,7 +65,8 @@ export default async function CheckoutPage({ params }: Props) {
       </Button>
     </form>
   );
-  const { address } = PHARMACY_IDENTITY;
+  const pharmacy = await pharmacyIdentity();
+  const { address } = pharmacy;
 
   return (
     <StorefrontFrame locale={locale} path={`/checkout/${checkoutId}`}>
@@ -125,16 +127,16 @@ export default async function CheckoutPage({ params }: Props) {
               </h2>
               <p>{delivery ? t("pickupWhere") : t("pickupOnly")}</p>
               <address className="not-italic" data-testid="pickup-address">
-                {PHARMACY_IDENTITY.name}
+                {pharmacy.name}
                 <br />
                 {address.street}
                 <br />
                 {address.postalCode} {address.city}
               </address>
               <p className="text-sm text-[var(--color-text-subtle)]">
-                {t("openingHours", { hours: PHARMACY_IDENTITY.openingHours })}
+                {t("openingHours", { hours: openingHoursIn(pharmacy, locale) })}
               </p>
-              {PHARMACY_IDENTITY.isPlaceholder ? (
+              {pharmacy.isPlaceholder ? (
                 // the same marker as the footer's identity block, until the real details arrive
                 <p className="text-sm font-semibold">{t("placeholderNote")}</p>
               ) : null}

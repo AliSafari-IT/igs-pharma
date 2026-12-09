@@ -77,6 +77,7 @@
     "productCount": "{count, plural, one {# produit} other {# produits}}",
     "showCategories": "Catégories",
     "pageNumber": "Page {page}",
+    "country": "Belgique",
     "footerAbout": "À propos de cette pharmacie",
     "address": "Adresse",
     "phone": "Téléphone",

@@ -139,6 +139,8 @@ export const PERMISSIONS = {
     earlyAccessManage: "storefront.early_access.manage",
     earlyAccessSelf: "storefront.early_access.self.request",
     earlyAccessRedeem: "storefront.early_access.redeem",
+    /** igs-pharma#259: the pharmacy's public details (address, VAT number, opening hours…); owner only. */
+    pharmacyDetailsManage: "storefront.pharmacy_details.manage",
   },
   staff: {
     invite: "staff.invite",
@@ -304,6 +306,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.staff.invite,
     PERMISSIONS.staff.manage,
     PERMISSIONS.storefront.earlyAccessManage,
+    PERMISSIONS.storefront.pharmacyDetailsManage,
     PERMISSIONS.audit.eventsRead,
   ],
   pharmacist_titular: [

@@ -694,6 +694,27 @@
       "when": 1796824205105,
       "tag": "0098_mail_tokens_staff_enrol_code",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1796832250903,
+      "tag": "0099_pharmacy_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796832252279,
+      "tag": "0100_pharmacy_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796832253645,
+      "tag": "0101_rbac_seed_pharmacy_details",
+      "breakpoints": true
     }
   ]
 }

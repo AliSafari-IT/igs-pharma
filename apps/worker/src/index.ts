@@ -36,6 +36,7 @@ import {
   registerAuditActions as registerOrdersAuditActions,
   registerOrdersJobs,
 } from "@igs/module-orders";
+import { registerAuditActions as registerPharmacyAuditActions } from "@igs/module-pharmacy";
 import {
   type PrivacyJobScheduler,
   registerAuditActions as registerPrivacyAuditActions,
@@ -74,6 +75,7 @@ async function main() {
   registerPrivacyAuditActions(registerAuditAction); // the retention purge audits its counts
   registerInventoryAuditActions(registerAuditAction); // the reservation expiry audits each hold it ends
   registerOrdersAuditActions(registerAuditAction); // payment reconciliation and unpaid-order expiry
+  registerPharmacyAuditActions(registerAuditAction); // the audit chain verifies every action
   registerCatalogAuditActions(registerAuditAction); // the weekly SAM import audits its counts (#237)
   configureKernel({ audit: createAuditPort(), logger });
   registerWorkerEvents(); // the topics the relay publishes; migrate creates their queues (./events)

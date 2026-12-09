@@ -43,13 +43,13 @@ describe("proxy matcher", () => {
   // Next's own matcher logic, the code `next start` runs to decide whether the proxy is invoked
   const matches = (path: string) => unstable_doesMiddlewareMatch({ config, url: `${BASE}${path}` });
 
-  it("runs the proxy for every page, dotted paths included, and for API and well-known routes", () => {
+  it("runs the proxy for every page, dotted paths included, and for API and well-known routes", async () => {
     for (const path of [...PAGES, ...OPEN, "/api", "/api/orders", "/.well-known/security.txt"]) {
       expect(matches(path), path).toBe(true);
     }
   });
 
-  it("skips only Next.js internals and the root files that answer for themselves", () => {
+  it("skips only Next.js internals and the root files that answer for themselves", async () => {
     for (const path of [
       "/_next/static/chunks/a.js",
       "/_vercel/insights",
@@ -64,10 +64,10 @@ describe("proxy matcher", () => {
 });
 
 describe("SITE_GATE=coming-soon", () => {
-  it("answers every page with the coming-soon page in place, noindex and uncached", () => {
+  it("answers every page with the coming-soon page in place, noindex and uncached", async () => {
     vi.stubEnv("SITE_GATE", "coming-soon");
     for (const path of PAGES) {
-      const res = call(path);
+      const res = await call(path);
       expect(rewrittenTo(res), path).toBe(`${BASE}${COMING_SOON_PATH}`);
       expect(res.headers.get("location"), path).toBeNull(); // no redirect to follow
       expect(res.headers.get("x-robots-tag"), path).toBe("noindex, nofollow");
@@ -76,10 +76,10 @@ describe("SITE_GATE=coming-soon", () => {
     }
   });
 
-  it("closes API routes it does not list (fail closed for routes added later)", () => {
+  it("closes API routes it does not list (fail closed for routes added later)", async () => {
     vi.stubEnv("SITE_GATE", "coming-soon");
-    expect(rewrittenTo(call("/api/orders"))).toBe(`${BASE}${COMING_SOON_PATH}`);
-    expect(rewrittenTo(call("/api/healthz"))).toBe(`${BASE}${COMING_SOON_PATH}`);
+    expect(rewrittenTo(await call("/api/orders"))).toBe(`${BASE}${COMING_SOON_PATH}`);
+    expect(rewrittenTo(await call("/api/healthz"))).toBe(`${BASE}${COMING_SOON_PATH}`);
   });
 
   it("answers the Android app's API with a JSON 503 'coming_soon', no data, noindex and uncached", async () => {
@@ -90,7 +90,7 @@ describe("SITE_GATE=coming-soon", () => {
       "/api/mobile/v1/categories",
       "/api/mobile/v1/pharmacy",
     ]) {
-      const res = call(path);
+      const res = await call(path);
       expect(rewrittenTo(res), path).toBeNull();
       expect(res.headers.get("x-middleware-next"), path).toBeNull();
       expect(res.status, path).toBe(503);
@@ -99,77 +99,77 @@ describe("SITE_GATE=coming-soon", () => {
       expect(res.headers.get("cache-control"), path).toBe("no-store");
     }
     // only the prefix with its slash: a look-alike gets the page like any other closed URL
-    expect(rewrittenTo(call("/api/mobilex"))).toBe(`${BASE}${COMING_SOON_PATH}`);
+    expect(rewrittenTo(await call("/api/mobilex"))).toBe(`${BASE}${COMING_SOON_PATH}`);
   });
 
-  it("keeps health, the OS manifest and CSP reports reachable, still noindex", () => {
+  it("keeps health, the OS manifest and CSP reports reachable, still noindex", async () => {
     vi.stubEnv("SITE_GATE", "coming-soon");
     for (const path of OPEN) {
-      const res = call(path);
+      const res = await call(path);
       expect(rewrittenTo(res), path).toBeNull();
       expect(res.headers.get("x-middleware-next"), path).toBe("1");
       expect(res.headers.get("x-robots-tag"), path).toBe("noindex, nofollow");
     }
   });
 
-  it("robots.txt disallows everything", () => {
+  it("robots.txt disallows everything", async () => {
     vi.stubEnv("SITE_GATE", "coming-soon");
-    expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
+    expect((await robots()).rules).toEqual({ userAgent: "*", disallow: "/" });
   });
 
-  it("is the default in production when SITE_GATE is unset", () => {
+  it("is the default in production when SITE_GATE is unset", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SITE_GATE", "");
-    expect(rewrittenTo(call("/nl"))).toBe(`${BASE}${COMING_SOON_PATH}`);
-    expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
+    expect(rewrittenTo(await call("/nl"))).toBe(`${BASE}${COMING_SOON_PATH}`);
+    expect((await robots()).rules).toEqual({ userAgent: "*", disallow: "/" });
   });
 });
 
 describe("SITE_GATE=off", () => {
-  it("serves the storefront as before: locale routing, no noindex", () => {
+  it("serves the storefront as before: locale routing, no noindex", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SITE_GATE", "off");
     // the owner has not answered #238 yet: production would refuse to open (see below)
     vi.stubEnv("LAUNCH_CHECK", "report");
-    const root = call("/");
+    const root = await call("/");
     expect(rewrittenTo(root) ?? "").not.toContain(COMING_SOON_PATH);
     expect(root.headers.get("location")).toBe(`${BASE}/nl`);
     expect(root.headers.get("x-robots-tag")).toBeNull();
     // /coming-soon is not a storefront page: it gets a locale like any other unknown path
-    expect(call("/coming-soon").headers.get("location")).toBe(`${BASE}/nl/coming-soon`);
-    expect(call("/api/health/live").headers.get("x-middleware-next")).toBe("1");
-    expect(call("/api/mobile/v1/products").headers.get("x-middleware-next")).toBe("1");
-    expect(robots().rules).toEqual({ userAgent: "*", allow: "/" });
+    expect((await call("/coming-soon")).headers.get("location")).toBe(`${BASE}/nl/coming-soon`);
+    expect((await call("/api/health/live")).headers.get("x-middleware-next")).toBe("1");
+    expect((await call("/api/mobile/v1/products")).headers.get("x-middleware-next")).toBe("1");
+    expect((await robots()).rules).toEqual({ userAgent: "*", allow: "/" });
   });
 });
 
 describe("SITE_GATE=off while launch items are missing (igs-pharma#238)", () => {
-  it("is refused in production by default: every page stays the coming-soon page, robots disallow", () => {
+  it("is refused in production by default: every page stays the coming-soon page, robots disallow", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SITE_GATE", "off");
     vi.stubEnv("LAUNCH_CHECK", "");
     for (const path of PAGES) {
-      const res = call(path);
+      const res = await call(path);
       expect(rewrittenTo(res), path).toBe(`${BASE}${COMING_SOON_PATH}`);
       expect(res.headers.get("x-robots-tag"), path).toBe("noindex, nofollow");
     }
     // the Android app stays closed too; health stays reachable
-    expect(call("/api/mobile/v1/products").status).toBe(503);
-    expect(call("/api/health/live").headers.get("x-middleware-next")).toBe("1");
-    expect(robots().rules).toEqual({ userAgent: "*", disallow: "/" });
+    expect((await call("/api/mobile/v1/products")).status).toBe(503);
+    expect((await call("/api/health/live")).headers.get("x-middleware-next")).toBe("1");
+    expect((await robots()).rules).toEqual({ userAgent: "*", disallow: "/" });
   });
 
-  it("is refused anywhere with LAUNCH_CHECK=enforce", () => {
+  it("is refused anywhere with LAUNCH_CHECK=enforce", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("SITE_GATE", "off");
     vi.stubEnv("LAUNCH_CHECK", "enforce");
-    expect(rewrittenTo(call("/nl"))).toBe(`${BASE}${COMING_SOON_PATH}`);
+    expect(rewrittenTo(await call("/nl"))).toBe(`${BASE}${COMING_SOON_PATH}`);
   });
 
-  it("opens outside production by default (local development)", () => {
+  it("opens outside production by default (local development)", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("SITE_GATE", "off");
     vi.stubEnv("LAUNCH_CHECK", "");
-    expect(rewrittenTo(call("/nl")) ?? "").not.toContain(COMING_SOON_PATH);
+    expect(rewrittenTo(await call("/nl")) ?? "").not.toContain(COMING_SOON_PATH);
   });
 });

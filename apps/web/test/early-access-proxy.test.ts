@@ -60,7 +60,7 @@ afterEach(() => {
 });
 
 describe("the shared preview key is gone (igs-pharma#199, part 4)", () => {
-  it("/preview and /preview/end are just closed URLs: coming-soon in place, no cookie, no form", () => {
+  it("/preview and /preview/end are just closed URLs: coming-soon in place, no cookie, no form", async () => {
     // even with the old variable still set on a server: nothing reads it any more
     configure({ IGS_PREVIEW_KEY: "k".repeat(40) });
     for (const [path, method] of [
@@ -69,7 +69,7 @@ describe("the shared preview key is gone (igs-pharma#199, part 4)", () => {
       [`/preview?key=${"k".repeat(40)}`, "GET"],
       ["/preview/end", "GET"],
     ] as const) {
-      const res = call(path, { method });
+      const res = await call(path, { method });
       expect(closed(res), `${method} ${path}`).toBe(true);
       expect(res.headers.get("set-cookie"), `${method} ${path}`).toBeNull();
       expect(res.headers.get("location"), `${method} ${path}`).toBeNull();
@@ -78,9 +78,9 @@ describe("the shared preview key is gone (igs-pharma#199, part 4)", () => {
 });
 
 describe("a valid pass", () => {
-  it("opens the shop for its session, still noindex and uncached, with the banner marker", () => {
+  it("opens the shop for its session, still noindex and uncached, with the banner marker", async () => {
     configure();
-    const res = call("/nl/c/pijn", { pass: fresh(), session: SESSION });
+    const res = await call("/nl/c/pijn", { pass: fresh(), session: SESSION });
     expect(closed(res)).toBe(false);
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-robots-tag")).toBe("noindex, nofollow");
@@ -89,14 +89,14 @@ describe("a valid pass", () => {
     expect(forwarded(res, GATE_HEADER)).toBeNull();
   });
 
-  it("does nothing for another session, without a session, or with a forged pass", () => {
+  it("does nothing for another session, without a session, or with a forged pass", async () => {
     configure();
     for (const init of [
       { pass: fresh(), session: "token999.other" },
       { pass: fresh() },
       { pass: "v1.x.1.y", session: SESSION },
     ]) {
-      const res = call("/nl", init);
+      const res = await call("/nl", init);
       expect(closed(res), JSON.stringify(init)).toBe(true);
       expect(res.headers.get("location")).toBeNull();
       expect(forwarded(res, EARLY_ACCESS_HEADER)).toBeNull();
@@ -105,18 +105,18 @@ describe("a valid pass", () => {
 
   it("does not open the Android app's API (decision 1): still 503 coming_soon", async () => {
     configure();
-    const res = call("/api/mobile/v1/products", { pass: fresh(), session: SESSION });
+    const res = await call("/api/mobile/v1/products", { pass: fresh(), session: SESSION });
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "coming_soon" });
   });
 
-  it("is ignored when the gate is off, and nobody can send the markers themselves", () => {
+  it("is ignored when the gate is off, and nobody can send the markers themselves", async () => {
     configure({ SITE_GATE: "off" });
-    const open = call("/nl", { pass: fresh(), session: SESSION });
+    const open = await call("/nl", { pass: fresh(), session: SESSION });
     expect(forwarded(open, EARLY_ACCESS_HEADER)).toBeNull();
 
     configure();
-    const spoofed = call("/nl", {
+    const spoofed = await call("/nl", {
       headers: { [EARLY_ACCESS_HEADER]: "1", [GATE_HEADER]: "open", [RETURN_HEADER]: "/x" },
     });
     expect(closed(spoofed)).toBe(true);
@@ -126,9 +126,9 @@ describe("a valid pass", () => {
 });
 
 describe("a pass that ran out", () => {
-  it("hands a page view to the pass route for a re-check, query kept; never a redirect", () => {
+  it("hands a page view to the pass route for a re-check, query kept; never a redirect", async () => {
     configure();
-    const res = call("/fr/search?q=aspirine&page=2", { pass: stale(), session: SESSION });
+    const res = await call("/fr/search?q=aspirine&page=2", { pass: stale(), session: SESSION });
     // a rewrite: the proxy cannot send a relative Location, and an absolute one would carry the
     // container's address (`0.0.0.0:3000`); the pass route answers with a relative 303 instead
     expect(res.headers.get("location")).toBeNull();
@@ -137,10 +137,12 @@ describe("a pass that ran out", () => {
     expect(forwarded(res, RETURN_HEADER)).toBe("/fr/search?q=aspirine&page=2");
   });
 
-  it("anything that is not a page view just gets the coming-soon page", () => {
+  it("anything that is not a page view just gets the coming-soon page", async () => {
     configure();
-    expect(closed(call("/nl", { pass: stale(), session: SESSION, method: "POST" }))).toBe(true);
-    const mobile = call("/api/mobile/v1/products", { pass: stale(), session: SESSION });
+    expect(closed(await call("/nl", { pass: stale(), session: SESSION, method: "POST" }))).toBe(
+      true,
+    );
+    const mobile = await call("/api/mobile/v1/products", { pass: stale(), session: SESSION });
     expect(mobile.status).toBe(503);
   });
 });
@@ -156,10 +158,10 @@ describe("the way in while the shop is closed", () => {
     "/nl/account/reset-password",
   ];
 
-  it("the early-access and sign-in pages are reachable, marked for the closed frame", () => {
+  it("the early-access and sign-in pages are reachable, marked for the closed frame", async () => {
     configure();
     for (const path of WAY_IN) {
-      const res = call(path);
+      const res = await call(path);
       expect(closed(res), path).toBe(false);
       expect(res.headers.get("x-robots-tag"), path).toBe("noindex, nofollow");
       if (path === "/early-access") {
@@ -172,32 +174,32 @@ describe("the way in while the shop is closed", () => {
     }
   });
 
-  it("the customer sign-in API and the pass route are reachable too", () => {
+  it("the customer sign-in API and the pass route are reachable too", async () => {
     configure();
     for (const path of ["/api/auth/sign-in/email", PASS_PATH]) {
-      const res = call(path, { method: path === PASS_PATH ? "GET" : "POST" });
+      const res = await call(path, { method: path === PASS_PATH ? "GET" : "POST" });
       expect(closed(res), path).toBe(false);
       expect(res.headers.get("x-middleware-next"), path).toBe("1");
     }
   });
 
-  it("nothing else of the account area, and a signed-in visitor without a pass is not redirected", () => {
+  it("nothing else of the account area, and a signed-in visitor without a pass is not redirected", async () => {
     configure();
     for (const path of ["/nl/account", "/nl/account/orders", "/nl/cart", "/nl/early-access/x"]) {
-      const res = call(path, { session: SESSION });
+      const res = await call(path, { session: SESSION });
       expect(closed(res), path).toBe(true);
       expect(res.headers.get("location"), path).toBeNull();
     }
   });
 
-  it("with customer accounts off, the way in is closed like everything else", () => {
+  it("with customer accounts off, the way in is closed like everything else", async () => {
     configure({ NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS: "false" });
     for (const path of [...WAY_IN, "/api/auth/sign-in/email", PASS_PATH]) {
-      expect(closed(call(path)), path).toBe(true);
+      expect(closed(await call(path)), path).toBe(true);
     }
     // nobody can hold a pass without accounts: an old one opens nothing and is never re-checked
     for (const pass of [fresh(), stale()]) {
-      const res = call("/nl", { pass, session: SESSION });
+      const res = await call("/nl", { pass, session: SESSION });
       expect(closed(res)).toBe(true);
       expect(forwarded(res, EARLY_ACCESS_HEADER)).toBeNull();
     }

@@ -85,7 +85,7 @@ export function isEarlyAccessPath(pathname: string): boolean {
  * search indexes (`SITE_GATE`, on by default in production). `SITE_GATE=off` does not open it while
  * an owner-only launch item is missing (igs-pharma#238, `LAUNCH_CHECK`, `launch-gate.ts`).
  */
-export default function proxy(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
   const nonce = generateNonce();
   const headers = buildSecurityHeaders({
     nonce,
@@ -104,7 +104,7 @@ export default function proxy(request: NextRequest) {
   request.headers.delete(RETURN_HEADER);
 
   const { pathname } = request.nextUrl;
-  const gated = currentStorefrontGate().closed;
+  const gated = (await currentStorefrontGate()).closed;
   const now = Date.now();
 
   let response: NextResponse;
