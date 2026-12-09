@@ -3,7 +3,8 @@ import { redirect } from "next/navigation";
 
 import { AuthFrame } from "../../components/auth-frame";
 import { PasskeySignIn } from "../../components/passkey-sign-in";
-import { currentActor, needsTwoStep } from "../../server/actor";
+import { StaffAppAuthSignIn } from "../../components/staff-app-auth";
+import { currentActor, currentStaffAuthMode, needsTwoStep } from "../../server/actor";
 
 export const metadata = { title: "Sign in · IGS-Pharma Platform" };
 
@@ -32,7 +33,8 @@ export default async function SignInPage({
           {notice}
         </Alert>
       ) : null}
-      <PasskeySignIn />
+      {/* STAFF_AUTH_MODE=app-auth (#254): passkeys only; a code only sets up a first passkey */}
+      {currentStaffAuthMode() === "app-auth" ? <StaffAppAuthSignIn /> : <PasskeySignIn />}
     </AuthFrame>
   );
 }

@@ -24,6 +24,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
 
+import { createAdmin } from "@asafarim/app-auth/admin";
 import type { AppAuth } from "@asafarim/app-auth/server";
 import { buildDbSsl } from "@igs/config/db-ssl";
 import {
@@ -46,6 +47,13 @@ import {
   requireUserVerification,
 } from "./mfa-plugin";
 import { CLIENT_IP_FROM_EDGE, STAFF_RATE_LIMIT_RULES } from "./rate-limits";
+import {
+  type OnStaffPasskeyEvent,
+  type RequestStaffEnrolmentCode,
+  createStaffAppAuth,
+  staffPasskeyCounts,
+} from "./staff-app-auth";
+import { staffAuthPool } from "./staff-install";
 
 export interface AuthDeps {
   readonly db: Db;
@@ -187,15 +195,26 @@ export const createAuth = createStaffAuth;
 export type Auth = ReturnType<typeof createStaffAuth>;
 
 let onSecurityEvent: OnSecurityEvent | undefined;
+let requestStaffEnrolmentCode: RequestStaffEnrolmentCode | undefined;
+let onStaffPasskeyEvent: OnStaffPasskeyEvent | undefined;
 
 /**
  * Composition root hook (36b), the same pattern as `configureKernel`: each app calls it once, before
  * the first `getAuth()`, with a callback that audits the event (`recordSecurityEvent` from
  * `@igs/module-identity`, run as a `system_auth` actor). `getAuth()` refuses to start without it,
- * so a factor change can never go unaudited by omission.
+ * so a factor change can never go unaudited by omission. The platform also passes the two hooks of
+ * `STAFF_AUTH_MODE=app-auth` (#254); `getStaffAppAuth()` refuses to start without them.
  */
-export function configureAuth(options: { onSecurityEvent: OnSecurityEvent }): void {
+export function configureAuth(options: {
+  onSecurityEvent: OnSecurityEvent;
+  /** `STAFF_AUTH_MODE=app-auth`: queues a staff enrolment code mail (`identity.mail.sign_in_code`). */
+  requestStaffEnrolmentCode?: RequestStaffEnrolmentCode;
+  /** `STAFF_AUTH_MODE=app-auth`: audits a passkey added or removed (`identity.security_event.record`). */
+  onStaffPasskeyEvent?: OnStaffPasskeyEvent;
+}): void {
   onSecurityEvent = options.onSecurityEvent;
+  requestStaffEnrolmentCode = options.requestStaffEnrolmentCode;
+  onStaffPasskeyEvent = options.onStaffPasskeyEvent;
 }
 
 let _auth: Auth | undefined;
@@ -220,12 +239,169 @@ export function getAuth(): Auth {
   return _auth;
 }
 
+// --- staff with @asafarim/app-auth (STAFF_AUTH_MODE=app-auth, igs-pharma#254) ------------------------------------
+
+/** Which sign-in the back-office's staff use (`STAFF_AUTH_MODE`); customers are never affected. */
+export type StaffAuthMode = "better-auth" | "app-auth";
+
+export function staffAuthMode(): StaffAuthMode {
+  return getEnv().STAFF_AUTH_MODE;
+}
+
+let _staffAppAuth: { auth: AppAuth; pool: ReturnType<typeof staffAuthPool> } | undefined;
+
+function staffAppAuthInstance() {
+  if (!_staffAppAuth) {
+    const env = getEnv();
+    if (env.STAFF_AUTH_MODE !== "app-auth") {
+      throw new Error("auth.not_configured: STAFF_AUTH_MODE is not app-auth");
+    }
+    if (!requestStaffEnrolmentCode || !onStaffPasskeyEvent) {
+      throw new Error(
+        "auth.not_configured: call configureAuth({ requestStaffEnrolmentCode, onStaffPasskeyEvent }) first",
+      );
+    }
+    if (!env.STAFF_AUTH_SECRET) {
+      throw new Error("auth.not_configured: STAFF_AUTH_SECRET is not set");
+    }
+    if (
+      env.STAFF_AUTH_SECRET === env.AUTH_SECRET ||
+      env.STAFF_AUTH_SECRET === env.CUSTOMER_AUTH_SECRET
+    ) {
+      throw new Error(
+        "auth.not_configured: STAFF_AUTH_SECRET must differ from AUTH_SECRET and CUSTOMER_AUTH_SECRET",
+      );
+    }
+    const pool = staffAuthPool({
+      connectionString: env.DATABASE_URL,
+      ssl: buildDbSsl(env).options,
+      max: Math.max(2, Math.floor(env.DATABASE_MAX_CONNECTIONS / 2)),
+    });
+    const auth = createStaffAppAuth({
+      pool,
+      origin: new URL(env.AUTH_URL).origin,
+      secret: env.STAFF_AUTH_SECRET,
+      requestEnrolmentCode: requestStaffEnrolmentCode,
+      onPasskeyEvent: onStaffPasskeyEvent,
+    });
+    _staffAppAuth = { auth, pool };
+  }
+  return _staffAppAuth;
+}
+
+/**
+ * Lazy, memoised app-auth installation on the PLATFORM origin (`STAFF_AUTH_MODE=app-auth`). Never call at
+ * module top level: it reads env and opens its pool on first use. Refuses to start without
+ * `STAFF_AUTH_SECRET` (different from the other two secrets) or the composition root's hooks: a
+ * half-configured sign-in never answers.
+ */
+export function getStaffAppAuth(): AppAuth {
+  return staffAppAuthInstance().auth;
+}
+
+/** Passkeys per staff user in `staff_auth` (the Staff page in `app-auth` mode). */
+export function staffAppAuthPasskeyCounts(
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, number>> {
+  return staffPasskeyCounts(staffAppAuthInstance().pool, userIds);
+}
+
+/**
+ * After an owner's "Reset sign-in" (`identity.factors.reset`, already authorised and audited) in
+ * `app-auth` mode: the person's app-auth passkeys, sessions and codes go too, so they can only set up
+ * a new passkey with an e-mail code. Idempotent: a failed call can be repeated.
+ */
+export async function resetStaffAppAuthSignIn(userId: string): Promise<void> {
+  await createAdmin(staffAppAuthInstance().pool).resetUser(userId);
+}
+
+/**
+ * Keeps the app-auth account in step with the identity status (`app-auth` mode): a suspended or deleted
+ * staff member is disabled there (their sessions end, no enrolment code is sent), a reactivated one is
+ * enabled again. `identity` stays the authority: the actor is refused for any status but `active` anyway.
+ */
+export async function syncStaffAppAuthStatus(userId: string, active: boolean): Promise<void> {
+  await createAdmin(staffAppAuthInstance().pool).setDisabled(userId, !active);
+}
+
+/** The app-auth staff session cookie's name (`__Host-igs-s.sid` over HTTPS). */
+const staffAppAuthCookie = () => getStaffAppAuth().cookieNames.session;
+
+/**
+ * Whether the request carries a staff session cookie of the CURRENT mode (no database work): pages use
+ * it to skip all auth set-up for signed-out visitors.
+ */
+export function hasStaffSessionCookie(cookie: string | null): boolean {
+  if (staffAuthMode() === "app-auth") {
+    return /(?:^|;\s*)(?:__Host-)?igs-s\.sid=/.test(cookie ?? "");
+  }
+  return sessionTokenFromCookies(cookie) !== null;
+}
+
+/** A staff member who may add their first passkey and nothing else (an app-auth enrolment session). */
+export interface StaffEnrolment {
+  readonly userId: string;
+  readonly email: string;
+  readonly expiresAt: Date;
+}
+
+/** The enrolment session of this request (`STAFF_AUTH_MODE=app-auth`), or `null`. Never restarts a clock. */
+export async function resolveStaffEnrolment(headers: Headers): Promise<StaffEnrolment | null> {
+  if (staffAuthMode() !== "app-auth") return null;
+  const auth = getStaffAppAuth();
+  const token = readCookie(headers.get("cookie"), staffAppAuthCookie());
+  if (!token) return null;
+  const enrolment = await auth.enrolmentFromToken(token, { touch: false });
+  if (!enrolment) return null;
+  // staff only: the copy and the bootstrap CLI only ever put staff in staff_auth, but check anyway
+  if ((await userKind(getDb(), enrolment.id)) !== "staff") return null;
+  return { userId: enrolment.id, email: enrolment.email, expiresAt: new Date(enrolment.expiresAt) };
+}
+
+/**
+ * The app-auth half of {@link resolveSession}: app-auth checks the session (8 h / 30 min, revocation, a
+ * disabled account) and touches its idle clock only for an interactive request; IGS then loads the
+ * actor from `identity` for the SAME id, on every request, and only a `staff` user is one. The
+ * session's proof is app-auth's: in passkey-only mode every session signed in with a passkey, so it is
+ * verified, and its last passkey check is the fresh proof (#100).
+ */
+async function resolveAppAuthStaff(
+  headers: Headers,
+  options: { locationId?: string | null; interactive: boolean },
+): Promise<SessionResolution | null> {
+  const auth = getStaffAppAuth();
+  const token = readCookie(headers.get("cookie"), staffAppAuthCookie());
+  if (!token) return null; // no session cookie → no database work at all
+  const user = await auth.userFromToken(token, { touch: options.interactive });
+  if (!user || user.method !== "passkey") return null;
+  const db = getDb();
+  if ((await userKind(db, user.id)) !== "staff") return null;
+  await ensureRbacCatalogue(db);
+  const passkeys = (await staffAppAuthPasskeyCounts([user.id])).get(user.id) ?? 0;
+  const actor = await loadActor(db, user.id, {
+    ...(options.locationId === undefined ? {} : { locationId: options.locationId }),
+    appAuth: {
+      passkeyCheckedAt: user.passkeyCheckedAt === null ? null : new Date(user.passkeyCheckedAt),
+      passkeys,
+    },
+  });
+  return actor?.kind === "staff" ? { actor } : null;
+}
+
 export type Session = Auth["$Infer"]["Session"];
 export type User = Session["user"];
 
 export type { ResolvedActor, RoleGrant } from "@igs/module-identity";
 export { MFA_ERROR_CODES, type OnSecurityEvent, type SecurityEvent } from "./mfa-plugin";
 export { STAFF_RATE_LIMIT_RULES } from "./rate-limits";
+export {
+  type OnStaffPasskeyEvent,
+  type RequestStaffEnrolmentCode,
+  type StaffAppAuthDeps,
+  type StaffEnrolmentCodeMail,
+  type StaffPasskeyEvent,
+  createStaffAppAuth,
+} from "./staff-app-auth";
 
 /** What the edge learns about a request's session: the actor, or why a staff session just ended. */
 export type SessionResolution =
@@ -261,6 +437,7 @@ export async function resolveSession(
   headers: Headers,
   options: { locationId?: string | null; interactive: boolean; now?: Date },
 ): Promise<SessionResolution | null> {
+  if (staffAuthMode() === "app-auth") return resolveAppAuthStaff(headers, options);
   const token = sessionTokenFromCookies(headers.get("cookie"));
   if (token) {
     const db = getDb();

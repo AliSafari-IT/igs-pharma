@@ -1,5 +1,6 @@
 "use server";
 
+import { resetStaffAppAuthSignIn, staffAuthMode, syncStaffAppAuthStatus } from "@igs/auth";
 import { authEnv, parseEnvFor } from "@igs/config/env";
 import { isDomainError } from "@igs/kernel";
 import {
@@ -21,11 +22,16 @@ import { revalidatePath } from "next/cache";
 import { requestOrigin, requireStaffActor } from "../../server/actor";
 import { ensureKernelConfigured } from "../../server/kernel";
 
-/** The Reset sign-in dialog. `link` is shown ONCE, to the owner who asked for it. */
+/**
+ * The Reset sign-in dialog. `link` is shown ONCE, to the owner who asked for it. With
+ * STAFF_AUTH_MODE=app-auth (#254) there is no link: `signInUrl` is where the person sets up a new
+ * passkey with an e-mail code.
+ */
 export interface ResetSignInState {
   readonly error?: string;
   readonly link?: string;
   readonly expiresAt?: string;
+  readonly signInUrl?: string;
 }
 
 /** The enrolment link, the same shape the bootstrap CLI prints (token in the fragment, never logged). */
@@ -47,7 +53,7 @@ export async function resetSignIn(
   const actor = await requireStaffActor();
   await ensureKernelConfigured();
   const userId = form.get("userId");
-  let result: { token: string; expiresAt: Date };
+  let result: { userId: string; token: string; expiresAt: Date };
   try {
     result = await resetStaffSignIn({ userId: typeof userId === "string" ? userId : "" }, actor, {
       origin: await requestOrigin(),
@@ -55,6 +61,17 @@ export async function resetSignIn(
   } catch (error) {
     if (!isDomainError(error)) throw error;
     return { error: error.code };
+  }
+  if (staffAuthMode() === "app-auth") {
+    // the reset is authorised and audited above; now their app-auth passkeys and sessions go too.
+    // Repeating it is safe, so a failure asks the owner to try again.
+    try {
+      await resetStaffAppAuthSignIn(result.userId);
+    } catch {
+      return { error: "identity.reset_incomplete" };
+    }
+    revalidatePath("/staff");
+    return { signInUrl: new URL("/sign-in", parseEnvFor(authEnv).AUTH_URL).toString() };
   }
   revalidatePath("/staff");
   return { link: enrolmentLink(result.token), expiresAt: result.expiresAt.toISOString() };
@@ -114,6 +131,16 @@ export async function changeAccess(
   } catch (error) {
     if (!isDomainError(error)) throw error;
     return { error: error.code };
+  }
+  if (staffAuthMode() === "app-auth" && intent !== "grant" && intent !== "revoke") {
+    // #254: the app-auth account follows the status (sessions end, no enrolment code for a suspended
+    // or deleted account). The actor is refused for any status but active anyway; on a failure the
+    // owner tries again, and the same submission id makes the command a replay that syncs once more.
+    try {
+      await syncStaffAppAuthStatus(userId, intent === "reactivate");
+    } catch {
+      return { error: "identity.status_sync_incomplete" };
+    }
   }
   revalidatePath("/staff");
   return { done: true };

@@ -1,12 +1,11 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Stack } from "@igs/ui";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { type ChangeAccessState, changeAccess } from "../app/staff/actions";
-import { authErrorMessage } from "./auth-errors";
 import { identityErrorMessage } from "./identity-labels";
+import { useStaffAuth } from "./staff-auth";
 
 /** A role as the picker shows it: the key is what the form sends, the label what staff read. */
 export interface RoleOption {
@@ -35,6 +34,7 @@ interface Props {
  */
 export function StaffAccessDialog({ userId, name, status, roles, grantable, pharmacist }: Props) {
   const [state, action, pending] = useActionState(changeAccess, {} as ChangeAccessState);
+  const auth = useStaffAuth();
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -53,16 +53,13 @@ export function StaffAccessDialog({ userId, name, status, roles, grantable, phar
 
   async function confirmAndRetry() {
     setConfirmError(null);
-    try {
-      const result = await authClient.signIn.passkey();
-      if (result?.error) {
-        setConfirmError(authErrorMessage(result.error));
-        return;
-      }
-      form.current?.requestSubmit();
-    } catch {
-      setConfirmError(authErrorMessage(null));
+    // a passkey check on THIS session (#100): Better Auth's sign-in, or app-auth's /passkey/confirm
+    const failed = await auth.confirmPasskey();
+    if (failed) {
+      setConfirmError(failed);
+      return;
     }
+    form.current?.requestSubmit();
   }
 
   // controlled on purpose: React resets an uncontrolled form once its action finishes, and the

@@ -1,3 +1,4 @@
+import { staffAppAuthPasskeyCounts, staffAuthMode } from "@igs/auth";
 import { isDomainError } from "@igs/kernel";
 import { type StaffMember, listStaff } from "@igs/module-identity";
 import { PHARMACIST_ROLES, ROLES, ROLE_KEYS } from "@igs/rbac";
@@ -57,6 +58,15 @@ export default async function StaffPage() {
   let error: string | null = null;
   try {
     members = await listStaff({}, actor);
+    if (staffAuthMode() === "app-auth") {
+      // #254: staff sign in with their app-auth passkeys; Better Auth's are no longer used
+      const counts = await staffAppAuthPasskeyCounts(members.map((member) => member.id));
+      members = members.map((member) => ({
+        ...member,
+        passkeys: counts.get(member.id) ?? 0,
+        totp: false,
+      }));
+    }
   } catch (e) {
     if (!isDomainError(e)) throw e;
     error = e.code;
@@ -68,7 +78,11 @@ export default async function StaffPage() {
         <Stack gap={6}>
           <PageHeader
             title="Staff"
-            description="Staff sign in with a passkey. Someone who lost every passkey can't sign in: reset their sign-in here and give them the new link."
+            description={
+              staffAuthMode() === "app-auth"
+                ? "Staff sign in with a passkey. Someone who lost every passkey can't sign in: reset their sign-in here, then they set up a new passkey with an e-mail code."
+                : "Staff sign in with a passkey. Someone who lost every passkey can't sign in: reset their sign-in here and give them the new link."
+            }
           />
           {error ? (
             <Alert variant="error" title="You can't see the staff list">

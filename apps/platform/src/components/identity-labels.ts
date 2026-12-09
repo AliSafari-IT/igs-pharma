@@ -18,6 +18,11 @@ const ERRORS: Record<string, string> = {
   "identity.cannot_reset_own_sign_in":
     "You cannot reset your own sign-in. Ask another owner, or use the server's recovery command.",
   "identity.fresh_mfa_required": "Confirm it's you with your passkey first, then try again.",
+  // STAFF_AUTH_MODE=app-auth (#254): the change is made and recorded; its sign-in half did not finish
+  "identity.reset_incomplete":
+    "The reset is recorded, but their passkeys could not all be removed yet. Reset their sign-in again.",
+  "identity.status_sync_incomplete":
+    "The change is saved, but their sign-in could not be updated yet. Make the same change again.",
   "identity.role_already_granted": "They already have that role.",
   "identity.role_not_granted": "They don't have that role.",
   "identity.role_kind_mismatch": "That role is not for a staff account.",

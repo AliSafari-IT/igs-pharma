@@ -202,21 +202,24 @@ export function renderPgbossGrantsScript(): string {
 /** The schema `@asafarim/app-auth` keeps the storefront's customer sign-in in (`CUSTOMER_AUTH_MODE=app-auth`). */
 export const CUSTOMER_AUTH_SCHEMA = "customer_auth";
 
+/** The schema `@asafarim/app-auth` keeps the back-office's staff sign-in in (`STAFF_AUTH_MODE=app-auth`, #254). */
+export const STAFF_AUTH_SCHEMA = "staff_auth";
+
 /**
- * The grants of the `customer_auth` schema, as statements to run (not a migration file), like the
- * `pgboss` ones: the package creates its own tables with its own migrations (`migrate()` from
- * `@asafarim/app-auth/migrations`), run by the migrate entry as the administrative role right after
- * the Drizzle migrations, so the tables are discovered from the catalog at that time and a later
- * package version's tables are covered too. The storefront (`igs_app`, and the worker through its
- * membership) reads and writes them (sign-in codes, sessions, passkeys, limits, audit, the hourly
- * purge), never DDL; the package's migration bookkeeping (`app_auth_migrations`) is the
+ * The grants of an `@asafarim/app-auth` schema (`customer_auth`, `staff_auth`), as statements to run
+ * (not a migration file), like the `pgboss` ones: the package creates its own tables with its own
+ * migrations (`migrate()` from `@asafarim/app-auth/migrations`), run by the migrate entry as the
+ * administrative role right after the Drizzle migrations, so the tables are discovered from the catalog
+ * at that time and a later package version's tables are covered too. The apps (`igs_app`, and the worker
+ * through its membership) read and write them (sign-in codes, sessions, passkeys, limits, audit, the
+ * hourly purge), never DDL; the package's migration bookkeeping (`app_auth_migrations`) is the
  * administrator's only.
  */
-export function renderCustomerAuthGrantsSql(): string[] {
-  const s = qi(CUSTOMER_AUTH_SCHEMA);
+function renderAppAuthGrantsSql(schema: string): string[] {
+  const s = qi(schema);
   const app = qi(APP_ROLE);
   return [
-    ...resetStatements(CUSTOMER_AUTH_SCHEMA),
+    ...resetStatements(schema),
     `GRANT USAGE ON SCHEMA ${s} TO ${app};`,
     `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${s} TO ${app};`,
     `REVOKE ALL ON ${s}.${qi("app_auth_migrations")} FROM ${app};`,
@@ -224,7 +227,22 @@ export function renderCustomerAuthGrantsSql(): string[] {
   ];
 }
 
+/** The `customer_auth` grants ({@link renderAppAuthGrantsSql}). */
+export function renderCustomerAuthGrantsSql(): string[] {
+  return renderAppAuthGrantsSql(CUSTOMER_AUTH_SCHEMA);
+}
+
 /** The same statements as ONE script: one implicit transaction, like {@link renderPgbossGrantsScript}. */
 export function renderCustomerAuthGrantsScript(): string {
   return renderCustomerAuthGrantsSql().join("\n");
+}
+
+/** The `staff_auth` grants ({@link renderAppAuthGrantsSql}). */
+export function renderStaffAuthGrantsSql(): string[] {
+  return renderAppAuthGrantsSql(STAFF_AUTH_SCHEMA);
+}
+
+/** The same statements as ONE script (one implicit transaction). */
+export function renderStaffAuthGrantsScript(): string {
+  return renderStaffAuthGrantsSql().join("\n");
 }

@@ -106,7 +106,7 @@ describe("the migrate entry's customer_auth install", () => {
       ssl: false,
       mode: "app-auth",
     });
-    expect(first).toEqual({ migrations: [1, 2], copied: 1 });
+    expect(first).toEqual({ migrations: [1, 2, 3], copied: 1 });
     // idempotent: every deploy runs it
     expect(
       await installCustomerAppAuth({ connectionString: db.adminUrl, ssl: false, mode: "app-auth" }),

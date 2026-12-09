@@ -687,6 +687,13 @@
       "when": 1796760209332,
       "tag": "0097_rbac_seed_customer_provision",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1796824205105,
+      "tag": "0098_mail_tokens_staff_enrol_code",
+      "breakpoints": true
     }
   ]
 }

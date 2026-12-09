@@ -1,8 +1,12 @@
 import {
   type ResolvedActor,
   type SessionResolution,
+  type StaffAuthMode,
+  type StaffEnrolment,
+  hasStaffSessionCookie,
   resolveSession,
-  sessionTokenFromCookies,
+  resolveStaffEnrolment,
+  staffAuthMode,
 } from "@igs/auth";
 import type { Origin } from "@igs/kernel";
 import { headers } from "next/headers";
@@ -20,7 +24,7 @@ import { ensureAuthConfigured } from "./kernel";
 const currentSession = cache(async (): Promise<SessionResolution | null> => {
   const requestHeaders = await headers();
   // signed out: no auth setup, no database (the root layout asks on every page, 404s included)
-  if (!sessionTokenFromCookies(requestHeaders.get("cookie"))) return null;
+  if (!hasStaffSessionCookie(requestHeaders.get("cookie"))) return null;
   ensureAuthConfigured();
   return resolveSession(requestHeaders, { interactive: isInteractiveRequest(requestHeaders) });
 });
@@ -32,6 +36,22 @@ const currentSession = cache(async (): Promise<SessionResolution | null> => {
 export const currentActor = cache(
   async (): Promise<ResolvedActor | null> => (await currentSession())?.actor ?? null,
 );
+
+/**
+ * STAFF_AUTH_MODE=app-auth (#254): the enrolment session of THIS request (a staff member without a
+ * passkey signed in with an e-mail code; they may add a passkey and nothing else), or `null`.
+ */
+export const currentEnrolment = cache(async (): Promise<StaffEnrolment | null> => {
+  const requestHeaders = await headers();
+  if (!hasStaffSessionCookie(requestHeaders.get("cookie"))) return null;
+  ensureAuthConfigured();
+  return resolveStaffEnrolment(requestHeaders);
+});
+
+/** Which staff sign-in this deployment uses (`STAFF_AUTH_MODE`), for pages and client components. */
+export function currentStaffAuthMode(): StaffAuthMode {
+  return staffAuthMode();
+}
 
 /** Where a signed-out request goes: the sign-in page, saying why when the session just ended. */
 export async function signInPath(): Promise<string> {

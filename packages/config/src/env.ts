@@ -79,6 +79,33 @@ export const customerAppAuthEnv = z.object({
   ),
 });
 
+/**
+ * Which sign-in the back-office's STAFF use (igs-pharma#254): `better-auth` (the default: passkey-first
+ * with the igs-mfa plugin, 36b) or `app-auth` (`@asafarim/app-auth` with `signIn: "passkey"`: passkeys
+ * only, accounts in the `staff_auth` schema keyed by the same user ids as `identity.users`). Customers
+ * are not affected. The worker reads it too: in `app-auth` mode the migrate entry copies the staff and
+ * their passkeys into `staff_auth`, and the bootstrap CLI creates and resets accounts there.
+ */
+export const staffAuthModeEnv = z.object({
+  STAFF_AUTH_MODE: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.enum(["better-auth", "app-auth"]).default("better-auth"),
+  ),
+});
+
+/**
+ * The staff app-auth installation's own secret (code and rate-limit hashes): at least 32 characters,
+ * never `AUTH_SECRET` or `CUSTOMER_AUTH_SECRET` (one key per system). Required when
+ * `STAFF_AUTH_MODE=app-auth`; the platform refuses to start staff sign-in without it.
+ */
+export const staffAppAuthEnv = z.object({
+  ...staffAuthModeEnv.shape,
+  STAFF_AUTH_SECRET: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().min(32).optional().describe("@asafarim/app-auth secret for staff (≥32 chars)"),
+  ),
+});
+
 export const appEnv = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   LOG_LEVEL: z.enum(["trace", "debug", "info", "warn", "error", "fatal"]).default("info"),
@@ -330,6 +357,7 @@ export const envSchema = z.object({
   ...dbEnv.shape,
   ...authEnv.shape,
   ...customerAppAuthEnv.shape,
+  ...staffAppAuthEnv.shape,
   ...appEnv.shape,
   ...cryptoEnv.shape,
   ...observabilityEnv.shape,
@@ -459,6 +487,7 @@ export const samImportEnv = z.object({
 /** What the worker needs: no `AUTH_*`, no feature flags. */
 export const workerEnv = z.object({
   ...customerAuthModeEnv.shape,
+  ...staffAuthModeEnv.shape,
   ...mailEnv.shape,
   ...samImportEnv.shape,
   ...paymentsEnv.shape,

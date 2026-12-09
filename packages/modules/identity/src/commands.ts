@@ -708,7 +708,10 @@ export const recordSecurityEvent = command({
   name: "identity.security_event.record",
   input: z.object({
     userId: z.uuid(),
-    type: z.enum(["mfa.enrolled", "mfa.backup_codes_regenerated"]),
+    // `mfa.removed` here only AUDITS a passkey removal that `@asafarim/app-auth` makes itself
+    // (STAFF_AUTH_MODE=app-auth, #254: it calls this first and deletes nothing if it fails, keeping the
+    // last passkey under its own lock). Better Auth removals still go through `removeFactor`.
+    type: z.enum(["mfa.enrolled", "mfa.backup_codes_regenerated", "mfa.removed"]),
     method: z.enum(["passkey", "totp"]),
   }),
   permission: PERMISSIONS.identity.securityEventsRecord,
@@ -723,7 +726,7 @@ export const recordSecurityEvent = command({
       return;
     }
     await ctx.audit.record({
-      action: IDENTITY_AUDIT.mfaEnrolled,
+      action: input.type === "mfa.removed" ? IDENTITY_AUDIT.mfaRemoved : IDENTITY_AUDIT.mfaEnrolled,
       entityType: "user",
       entityId: input.userId,
       data: { userId: input.userId, method: input.method },

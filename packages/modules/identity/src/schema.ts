@@ -327,6 +327,8 @@ export const MAIL_TEMPLATES = [
   // `locale`), with the code in `code`; the address may have no account yet (registration)
   "sign_in_code",
   "register_code",
+  // staff without a passkey set one up with a code (STAFF_AUTH_MODE=app-auth, #254): to the staff address
+  "staff_enrol_code",
 ] as const;
 export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
 
@@ -351,7 +353,7 @@ export const mailTokens = identity.table(
     template: text("template").$type<MailTemplate>().notNull(),
     url: text("url"),
     /**
-     * The 6-digit code of a `sign_in_code` / `register_code` mail, as secret as a link in `url`: never
+     * The 6-digit code of a `sign_in_code` / `register_code` / `staff_enrol_code` mail, as secret as a link in `url`: never
      * in an event or a log, deleted with the row once sent, and the row expires with the code (10 min).
      * `@asafarim/app-auth` itself keeps only an HMAC of it.
      */
@@ -377,7 +379,7 @@ export const mailTokens = identity.table(
     // a code mail has its code and nothing else has one
     check(
       "mail_tokens_code_check",
-      sql`(template IN ('sign_in_code', 'register_code')) = (code IS NOT NULL) AND (code IS NULL OR code ~ '^[0-9]{6}$')`,
+      sql`(template IN ('sign_in_code', 'register_code', 'staff_enrol_code')) = (code IS NOT NULL) AND (code IS NULL OR code ~ '^[0-9]{6}$')`,
     ),
   ],
 );

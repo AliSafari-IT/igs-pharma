@@ -7,6 +7,9 @@ export {
   renderGrantsSql,
   renderPgbossGrantsScript,
   renderPgbossGrantsSql,
+  renderStaffAuthGrantsScript,
+  renderStaffAuthGrantsSql,
+  STAFF_AUTH_SCHEMA,
 } from "./sql";
 
 import { audit } from "./audit";

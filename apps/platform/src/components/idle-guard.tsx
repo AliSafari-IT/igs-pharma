@@ -1,8 +1,9 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Container, Stack } from "@igs/ui";
 import { type ReactNode, useEffect, useState } from "react";
+
+import { useStaffAuth } from "./staff-auth";
 
 /** The idle limit for staff sessions (#95); the server enforces it, this only hides the screen. */
 export const IDLE_LIMIT_MS = 30 * 60 * 1000;
@@ -58,6 +59,7 @@ function writeShared(at: number): void {
  */
 export function IdleGuard({ children }: Props) {
   const [idle, setIdle] = useState(false);
+  const auth = useStaffAuth();
 
   useEffect(() => {
     if (idle) return;
@@ -114,7 +116,7 @@ export function IdleGuard({ children }: Props) {
 
   /** The person chose to sign in again: end this session first (a live one would skip the sign-in page). */
   const signInAgain = async () => {
-    await authClient.signOut().catch(() => undefined);
+    await auth.signOut();
     window.location.assign("/sign-in?reason=idle");
   };
 

@@ -100,7 +100,16 @@ export interface ResolvedActor {
 export async function loadActor(
   db: Reader,
   userId: string,
-  options: { locationId?: string | null; sessionId?: string | null } = {},
+  options: {
+    locationId?: string | null;
+    sessionId?: string | null;
+    /**
+     * #254: the session's second-factor state as `@asafarim/app-auth` reports it (STAFF_AUTH_MODE=app-auth),
+     * instead of reading Better Auth's `identity.sessions` / factor tables. Every such staff session
+     * signed in with a passkey (passkey-only), so it is verified when `passkeyCheckedAt` is set.
+     */
+    appAuth?: { readonly passkeyCheckedAt: Date | null; readonly passkeys: number } | null;
+  } = {},
 ): Promise<ResolvedActor | null> {
   const locationId = options.locationId ?? null;
   const [user] = await db
@@ -117,11 +126,18 @@ export async function loadActor(
   if (!user || user.status !== "active") return null;
 
   const sessionId = options.sessionId ?? null;
-  const [factors, verifiedAt, checkedAt] = await Promise.all([
-    mfaFactors(db, userId),
-    sessionId === null ? null : sessionMfaVerifiedAt(db, userId, sessionId),
-    sessionId === null ? null : sessionPasskeyCheckedAt(db, userId, sessionId),
-  ]);
+  const appAuth = options.appAuth ?? null;
+  const [factors, verifiedAt, checkedAt] = appAuth
+    ? [
+        { passkeys: appAuth.passkeys, totp: false },
+        appAuth.passkeyCheckedAt,
+        appAuth.passkeyCheckedAt,
+      ]
+    : await Promise.all([
+        mfaFactors(db, userId),
+        sessionId === null ? null : sessionMfaVerifiedAt(db, userId, sessionId),
+        sessionId === null ? null : sessionPasskeyCheckedAt(db, userId, sessionId),
+      ]);
   const mfaVerified = verifiedAt !== null && factorCount(factors) > 0;
 
   const grants = await db

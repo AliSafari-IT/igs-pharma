@@ -23,6 +23,10 @@
     "./customer-install": {
       "types": "./src/customer-install.ts",
       "default": "./src/customer-install.ts"
+    },
+    "./staff-install": {
+      "types": "./src/staff-install.ts",
+      "default": "./src/staff-install.ts"
     }
   },
   "scripts": {
@@ -30,7 +34,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.4.0.tgz",
+    "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.5.1.tgz",
     "@better-auth/passkey": "1.7.7",
     "@igs/config": "workspace:*",
     "@igs/db": "workspace:*",

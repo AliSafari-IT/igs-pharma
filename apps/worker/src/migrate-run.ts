@@ -1,4 +1,5 @@
 import { installCustomerAppAuth } from "@igs/auth/customer-install";
+import { installStaffAppAuth } from "@igs/auth/staff-install";
 import { buildDbSsl } from "@igs/config/db-ssl";
 import type { parseEnvFor, workerEnv } from "@igs/config/env";
 import { closeDatabase, migrateDatabase, withMigrateLock } from "@igs/kernel";
@@ -15,9 +16,9 @@ export interface MigrateLogger {
 /**
  * The body of the migrate entry (see `migrate.ts`), under a session-level advisory lock so that two
  * concurrent starts (a rolling deploy) serialise instead of racing (igs-pharma#77): Drizzle
- * migrations, pg-boss install, queue creation, the pg-boss grants and the customer_auth schema
- * (`@asafarim/app-auth`, its grants and, in `app-auth` mode, the copy of the customers) all happen
- * while the lock is held. Released in `finally`, or by Postgres when the process dies.
+ * migrations, pg-boss install, queue creation, the pg-boss grants, the customer_auth schema
+ * (`@asafarim/app-auth`, its grants and, in `app-auth` mode, the copy of the customers) and the
+ * staff_auth schema (the same for staff and their passkeys, #254) all happen while the lock is held. Released in `finally`, or by Postgres when the process dies.
  */
 export async function runMigrate(options: {
   readonly folder: string;
@@ -72,6 +73,23 @@ export async function runMigrate(options: {
           mode: env.CUSTOMER_AUTH_MODE,
         },
         "customer_auth schema up to date",
+      );
+
+      // the back-office's staff sign-in tables (#254), the same way; in STAFF_AUTH_MODE=app-auth also
+      // the copy of the staff (same ids) and, for staff copied now, their Better Auth passkeys
+      const staffAuth = await installStaffAppAuth({
+        connectionString: env.DATABASE_URL,
+        ssl: buildDbSsl(env).options,
+        mode: env.STAFF_AUTH_MODE,
+      });
+      logger.info(
+        {
+          migrations: staffAuth.migrations,
+          copiedStaff: staffAuth.copied?.users ?? null,
+          copiedPasskeys: staffAuth.copied?.passkeys ?? null,
+          mode: env.STAFF_AUTH_MODE,
+        },
+        "staff_auth schema up to date",
       );
     },
     {

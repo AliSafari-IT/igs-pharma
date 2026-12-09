@@ -14,7 +14,13 @@ const URL_TEXT = "http://localhost:3000/api/auth/verify-email?token=T0K3N&callba
 describe("renderMail", () => {
   it("renders every template in every language, with the link in both the text and the HTML", () => {
     for (const template of MAIL_TEMPLATES) {
-      if (template === "sign_in_code" || template === "register_code") continue; // no link: below
+      // no link: below
+      if (
+        template === "sign_in_code" ||
+        template === "register_code" ||
+        template === "staff_enrol_code"
+      )
+        continue;
       for (const locale of MAIL_LOCALES) {
         const mail = renderMail(template, locale, { name: "An", url: URL_TEXT });
         expect(mail.subject, `${template}/${locale}`).not.toBe("");
@@ -30,7 +36,7 @@ describe("renderMail", () => {
   });
 
   it("sign-in codes: the code in the body (text and HTML), never in the subject, no link", () => {
-    for (const template of ["sign_in_code", "register_code"] as const) {
+    for (const template of ["sign_in_code", "register_code", "staff_enrol_code"] as const) {
       for (const locale of MAIL_LOCALES) {
         const mail = renderMail(template, locale, { name: "", code: "042917", url: URL_TEXT });
         expect(mail.subject, `${template}/${locale}`).not.toContain("042917");

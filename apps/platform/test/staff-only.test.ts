@@ -19,7 +19,8 @@ const OPEN: Readonly<Record<string, string>> = {
   "setup/page.tsx": "2-step setup for a signed-in, not yet verified session; signed out it says so",
   "api/health/route.ts": "container health check, no data",
   "api/health/live/route.ts": "container liveness check, no data",
-  "api/auth/[...all]/route.ts": "Better Auth: each endpoint checks its own session, rate limited",
+  "api/auth/[...all]/route.ts":
+    "Better Auth or app-auth (STAFF_AUTH_MODE): each endpoint checks its own session, rate limited",
   // exceptions beyond sign-in, enrolment, setup and health:
   "page.tsx": "home: signed out it shows only a sign-in link; signed in it calls requireStaffActor",
   "account/page.tsx":
@@ -108,8 +109,10 @@ vi.mock("next/navigation", () => ({
 vi.mock("../src/server/kernel", () => ({ ensureAuthConfigured: () => {} }));
 vi.mock("@igs/auth", () => ({
   resolveSession: (...args: unknown[]) => resolveSession(...args),
-  sessionTokenFromCookies: (cookie: string | null) =>
-    /better-auth\.session_token=([^;.]+)/.exec(cookie ?? "")?.[1] ?? null,
+  hasStaffSessionCookie: (cookie: string | null) =>
+    /better-auth\.session_token=([^;.]+)/.test(cookie ?? ""),
+  resolveStaffEnrolment: async () => null,
+  staffAuthMode: () => "better-auth",
 }));
 
 const actor = (kind: string, mfaVerified: boolean) => ({ kind, mfaVerified });
