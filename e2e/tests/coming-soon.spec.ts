@@ -90,3 +90,21 @@ test("SITE_GATE=off: the storefront is served, indexable", async ({ page, reques
   await expect(page.getByText("Binnenkort open")).toHaveCount(0);
   expect(await (await request.get(`${OPEN}/robots.txt`)).text()).toMatch(/Allow: \//);
 });
+
+test("guest preview (#264): look around the closed shop without an account, never order", async ({
+  page,
+}) => {
+  await page.goto(`${GATED}/`);
+  await page.getByTestId("preview-link-nl").click();
+  await page.waitForURL(`${GATED}/nl`);
+  await expect(page.getByTestId("preview-banner")).toContainText("2027");
+  await expect(page.getByRole("heading", { level: 1, name: "IGS-Pharma" })).toBeVisible();
+  // browsing only: no cart in the header, and the ordering pages stay the coming-soon page
+  await expect(page.getByTestId("header-cart-link")).toHaveCount(0);
+  for (const path of ["/nl/cart", "/nl/account"]) {
+    const response = await page.goto(`${GATED}${path}`);
+    expect(response?.headers()["x-robots-tag"], path).toBe("noindex, nofollow");
+    await expect(page.getByTestId("preview-banner"), path).toHaveCount(0);
+    await expect(page.getByTestId("preview-link-nl"), path).toBeVisible();
+  }
+});

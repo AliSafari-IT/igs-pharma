@@ -16,6 +16,14 @@ import {
   verifyPass,
 } from "./early-access";
 import { currentStorefrontGate } from "./launch-gate";
+import {
+  PREVIEW_COOKIE,
+  PREVIEW_HEADER,
+  PREVIEW_PATH,
+  guestPreviewEnabled,
+  previewAllows,
+  verifyPreview,
+} from "./preview";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -44,7 +52,9 @@ function isOpenPath(pathname: string): boolean {
     pathname === "/api/csp-report" ||
     // Mollie's server calls it, never with a session or pass cookie (igs-pharma#116)
     pathname === "/api/webhooks/mollie" ||
-    pathname === "/.well-known/asafarim-app.json"
+    pathname === "/.well-known/asafarim-app.json" ||
+    // starts a guest preview (#264); it checks the gate and GUEST_PREVIEW itself
+    pathname === PREVIEW_PATH
   );
 }
 
@@ -102,6 +112,7 @@ export default async function proxy(request: NextRequest) {
   request.headers.delete(EARLY_ACCESS_HEADER);
   request.headers.delete(GATE_HEADER);
   request.headers.delete(RETURN_HEADER);
+  request.headers.delete(PREVIEW_HEADER);
 
   const { pathname } = request.nextUrl;
   const gated = (await currentStorefrontGate()).closed;
@@ -120,6 +131,13 @@ export default async function proxy(request: NextRequest) {
         )
       : null;
   const early = pass?.fresh === true;
+  // #264: a guest preview opens the browsing pages only (no account, no ordering, no POST)
+  const preview =
+    gated &&
+    !early &&
+    guestPreviewEnabled() &&
+    verifyPreview(passSecret(process.env), request.cookies.get(PREVIEW_COOKIE)?.value, now) &&
+    previewAllows(pathname, request.method);
   const navigation = request.method === "GET" || request.method === "HEAD";
   if (gated && !isOpenPath(pathname) && pathname.startsWith(MOBILE_API_PREFIX)) {
     // the Android app reads JSON: it gets a code it can show as "opens soon", and still no data. A
@@ -138,6 +156,9 @@ export default async function proxy(request: NextRequest) {
     // relative Location, and one built from `request.url` would carry the container's address
     request.headers.set(RETURN_HEADER, `${pathname}${request.nextUrl.search}`);
     response = NextResponse.rewrite(new URL(PASS_PATH, request.url), { request });
+  } else if (preview) {
+    request.headers.set(PREVIEW_HEADER, "1");
+    response = handleI18nRouting(request);
   } else if (gated && !passesGate(pathname, early)) {
     // every other URL renders the static page in place (no redirect: nothing to follow or index)
     response = NextResponse.rewrite(new URL(COMING_SOON_PATH, request.url), { request });

@@ -20,6 +20,8 @@
   "comingSoon": {
     "title": "Binnenkort open",
     "body": "IGS-Pharma, uw online apotheek in België, opent binnenkort.",
+    "previewNote": "De webwinkel werkt nog niet: hij wordt in 2027 gelanceerd. U kunt al rondkijken; bestellen is nog niet mogelijk.",
+    "previewLink": "Rondkijken in de webwinkel",
     "earlyAccessLink": "Vroege toegang"
   },
   "storefront": {
@@ -127,7 +129,8 @@
     "headerPharmacyLink": "Onze apotheek",
     "askPharmacistHeading": "Vraag het uw apotheker",
     "headerCart": "Winkelmandje",
-    "earlyAccessBanner": "Vroege toegang: u ziet de webwinkel voor hij voor iedereen opengaat.",
+    "previewBanner": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt rondkijken, maar nog niet bestellen.",
+    "earlyAccessBanner": "Vroege toegang: u ziet de webwinkel voor hij voor iedereen opengaat. De webwinkel werkt nog niet en wordt in 2027 gelanceerd.",
     "earlyAccessDetails": "Uw vroege toegang",
     "deliveryNote": "Afhalen in de apotheek is gratis. Levering aan huis {price}, gratis vanaf {amount}. Prijzen inclusief btw.",
     "deliveryNoteNever": "Afhalen in de apotheek is gratis. Levering aan huis {price}. Prijzen inclusief btw."

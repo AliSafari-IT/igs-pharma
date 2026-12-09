@@ -20,6 +20,8 @@
   "comingSoon": {
     "title": "Bientôt ouvert",
     "body": "IGS-Pharma, votre pharmacie en ligne en Belgique, ouvre bientôt.",
+    "previewNote": "La boutique en ligne n’est pas encore opérationnelle : elle sera lancée en 2027. Vous pouvez déjà la découvrir ; il n’est pas encore possible de commander.",
+    "previewLink": "Découvrir la boutique",
     "earlyAccessLink": "Accès anticipé"
   },
   "storefront": {
@@ -127,7 +129,8 @@
     "headerPharmacyLink": "Notre pharmacie",
     "askPharmacistHeading": "Demandez à votre pharmacien",
     "headerCart": "Panier",
-    "earlyAccessBanner": "Accès anticipé : vous voyez la boutique avant son ouverture à tous.",
+    "previewBanner": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez la découvrir, mais pas encore commander.",
+    "earlyAccessBanner": "Accès anticipé : vous voyez la boutique avant son ouverture à tous. La boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027.",
     "earlyAccessDetails": "Votre accès anticipé",
     "deliveryNote": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}, gratuite dès {amount}. Prix TVA comprise.",
     "deliveryNoteNever": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}. Prix TVA comprise."

@@ -255,6 +255,14 @@ export const siteGateEnv = z.object({
   ),
 });
 
+/**
+ * The guest preview of the closed storefront (igs-pharma#264): `on` (the default) lets any visitor
+ * look around from the coming-soon page, browsing only; `off` removes the offer and opens nothing.
+ */
+export const guestPreviewEnv = z.object({
+  GUEST_PREVIEW: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["on", "off"]).optional()),
+});
+
 /** Whether the storefront is closed behind the "coming soon" page. */
 export function siteGateEnabled(
   env: Pick<z.output<typeof appEnv>, "NODE_ENV"> & z.output<typeof siteGateEnv>,
@@ -365,6 +373,7 @@ export const envSchema = z.object({
   ...cspEnv.shape,
   ...uiGalleryEnv.shape,
   ...siteGateEnv.shape,
+  ...guestPreviewEnv.shape,
   ...launchCheckEnv.shape,
 });
 

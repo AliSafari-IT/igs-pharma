@@ -20,6 +20,8 @@
   "comingSoon": {
     "title": "Bald geöffnet",
     "body": "IGS-Pharma, Ihre Online-Apotheke in Belgien, öffnet bald.",
+    "previewNote": "Der Webshop ist noch nicht in Betrieb: Er startet 2027. Sie können sich schon umsehen; bestellen ist noch nicht möglich.",
+    "previewLink": "Im Webshop umsehen",
     "earlyAccessLink": "Früher Zugang"
   },
   "storefront": {
@@ -127,7 +129,8 @@
     "headerPharmacyLink": "Unsere Apotheke",
     "askPharmacistHeading": "Fragen Sie Ihren Apotheker",
     "headerCart": "Warenkorb",
-    "earlyAccessBanner": "Früher Zugang: Sie sehen den Webshop, bevor er für alle öffnet.",
+    "previewBanner": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich umsehen, aber noch nicht bestellen.",
+    "earlyAccessBanner": "Früher Zugang: Sie sehen den Webshop, bevor er für alle öffnet. Der Webshop ist noch nicht in Betrieb und startet 2027.",
     "earlyAccessDetails": "Ihr früher Zugang",
     "deliveryNote": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}, kostenlos ab {amount}. Preise inklusive MwSt.",
     "deliveryNoteNever": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}. Preise inklusive MwSt."
