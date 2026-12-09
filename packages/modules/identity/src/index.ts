@@ -16,6 +16,7 @@ export {
   type SecurityEventType,
   type StaffMember,
   applySecurityEvent,
+  addStaffMember,
   bootstrapStaff,
   deletePharmacist,
   deleteUser,

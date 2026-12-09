@@ -23,6 +23,13 @@ const ERRORS: Record<string, string> = {
     "The reset is recorded, but their passkeys could not all be removed yet. Reset their sign-in again.",
   "identity.status_sync_incomplete":
     "The change is saved, but their sign-in could not be updated yet. Make the same change again.",
+  // Add staff member (igs-pharma#256)
+  "identity.email_taken":
+    "That e-mail address already has an account (a customer or a staff member). Use another address.",
+  "identity.invalid_role": "Choose one of the roles in the list.",
+  "identity.staff_add_requires_user": "Only a signed-in staff member can add staff.",
+  "identity.add_incomplete":
+    "The account is created, but its passkey sign-in is not ready yet. The next deploy finishes it; then they can set up a passkey.",
   "identity.role_already_granted": "They already have that role.",
   "identity.role_not_granted": "They don't have that role.",
   "identity.role_kind_mismatch": "That role is not for a staff account.",

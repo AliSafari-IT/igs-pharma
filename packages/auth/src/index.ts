@@ -316,6 +316,15 @@ export async function resetStaffAppAuthSignIn(userId: string): Promise<void> {
 }
 
 /**
+ * Creates the app-auth account of a staff member just added on the Staff page (`app-auth` mode,
+ * igs-pharma#256), with the identity id. Safe to repeat; a deploy's migrate run also copies any staff
+ * member still missing.
+ */
+export async function createStaffAppAuthAccount(userId: string, email: string): Promise<void> {
+  await createAdmin(staffAppAuthInstance().pool).createUser({ email, id: userId });
+}
+
+/**
  * Keeps the app-auth account in step with the identity status (`app-auth` mode): a suspended or deleted
  * staff member is disabled there (their sessions end, no enrolment code is sent), a reactivated one is
  * enabled again. `identity` stays the authority: the actor is refused for any status but `active` anyway.

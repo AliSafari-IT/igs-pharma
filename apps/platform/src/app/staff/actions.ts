@@ -1,9 +1,15 @@
 "use server";
 
-import { resetStaffAppAuthSignIn, staffAuthMode, syncStaffAppAuthStatus } from "@igs/auth";
+import {
+  createStaffAppAuthAccount,
+  resetStaffAppAuthSignIn,
+  staffAuthMode,
+  syncStaffAppAuthStatus,
+} from "@igs/auth";
 import { authEnv, parseEnvFor } from "@igs/config/env";
 import { isDomainError } from "@igs/kernel";
 import {
+  addStaffMember,
   deletePharmacist,
   deleteUser,
   grantPharmacistRole,
@@ -75,6 +81,54 @@ export async function resetSignIn(
   }
   revalidatePath("/staff");
   return { link: enrolmentLink(result.token), expiresAt: result.expiresAt.toISOString() };
+}
+
+/** The "Add staff member" dialog (igs-pharma#256): the same outcomes as Reset sign-in. */
+export interface AddStaffState extends ResetSignInState {
+  readonly email?: string;
+}
+
+/**
+ * Add a staff member (igs-pharma#256): creates their account with one starting role and returns a
+ * 15-minute enrolment link for the owner to hand over, or, with STAFF_AUTH_MODE=app-auth, where they
+ * set up a passkey with an e-mail code.
+ */
+export async function addStaff(_previous: AddStaffState, form: FormData): Promise<AddStaffState> {
+  const actor = await requireStaffActor();
+  await ensureKernelConfigured();
+  const field = (name: string) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : "";
+  };
+  const roleKey = field("roleKey");
+  if (!(ROLE_KEYS as readonly string[]).includes(roleKey))
+    return { error: "identity.invalid_role" };
+  let result: { userId: string; token: string; expiresAt: Date };
+  try {
+    result = await addStaffMember(
+      { email: field("email"), name: field("name"), roleKey: roleKey as RoleKey },
+      actor,
+      { origin: await requestOrigin() },
+    );
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    return { error: error.code };
+  }
+  const email = field("email").trim().toLowerCase();
+  revalidatePath("/staff");
+  if (staffAuthMode() === "app-auth") {
+    try {
+      await createStaffAppAuthAccount(result.userId, email);
+    } catch {
+      return { error: "identity.add_incomplete" };
+    }
+    return { email, signInUrl: new URL("/sign-in", parseEnvFor(authEnv).AUTH_URL).toString() };
+  }
+  return {
+    email,
+    link: enrolmentLink(result.token),
+    expiresAt: result.expiresAt.toISOString(),
+  };
 }
 
 /** The Staff "Access" dialog (igs-pharma#95). */

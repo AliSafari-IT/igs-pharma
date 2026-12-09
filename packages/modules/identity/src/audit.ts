@@ -12,6 +12,8 @@ export const IDENTITY_AUDIT = {
   mfaEnrolled: "identity.mfa.enrolled",
   mfaRemoved: "identity.mfa.removed",
   ownerBootstrapped: "identity.owner.bootstrapped",
+  // igs-pharma#256: an owner added a staff member on the Staff page
+  staffAdded: "identity.staff.added",
   enrolmentReissued: "identity.enrolment.reissued",
   factorsReset: "identity.factors.reset",
   backupCodesRegenerated: "identity.mfa.backup_codes_regenerated",
@@ -99,6 +101,7 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.mfaEnrolled, mfaChange);
   register(IDENTITY_AUDIT.mfaRemoved, mfaChange);
   register(IDENTITY_AUDIT.ownerBootstrapped, bootstrapped);
+  register(IDENTITY_AUDIT.staffAdded, bootstrapped);
   register(IDENTITY_AUDIT.enrolmentReissued, userChange);
   register(IDENTITY_AUDIT.factorsReset, userChange);
   register(IDENTITY_AUDIT.backupCodesRegenerated, userChange);

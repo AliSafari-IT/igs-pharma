@@ -330,6 +330,7 @@ describe("registerAuditActions", () => {
       "identity.mfa.enrolled",
       "identity.mfa.removed",
       "identity.owner.bootstrapped",
+      "identity.staff.added",
       "identity.enrolment.reissued",
       "identity.factors.reset",
       "identity.mfa.backup_codes_regenerated",

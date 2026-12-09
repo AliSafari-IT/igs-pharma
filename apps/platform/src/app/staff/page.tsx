@@ -1,7 +1,7 @@
 import { staffAppAuthPasskeyCounts, staffAuthMode } from "@igs/auth";
 import { isDomainError } from "@igs/kernel";
 import { type StaffMember, listStaff } from "@igs/module-identity";
-import { PHARMACIST_ROLES, ROLES, ROLE_KEYS } from "@igs/rbac";
+import { PERMISSIONS, PHARMACIST_ROLES, ROLES, ROLE_KEYS, hasPermission } from "@igs/rbac";
 import { Alert, Badge, Container, Stack } from "@igs/ui";
 import {
   ResponsiveTable,
@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "../../components/responsive-table";
 
+import { AddStaffDialog } from "../../components/add-staff-dialog";
 import { identityErrorMessage } from "../../components/identity-labels";
 import { PageHeader } from "../../components/page-header";
 import { ResetSignInDialog } from "../../components/reset-sign-in-dialog";
@@ -24,6 +25,11 @@ export const metadata = { title: "Staff · IGS-Pharma Platform" };
 
 /** The roles a staff account can hold (customer and system roles are not for people on this page). */
 const STAFF_ROLES = ROLE_KEYS.filter((role) => ROLES[role].kind === "staff");
+
+/** The roles a new staff member can start with: pharmacist roles come from the titular's own flow. */
+const STARTING_ROLES = STAFF_ROLES.filter(
+  (role) => !(PHARMACIST_ROLES as readonly string[]).includes(role),
+);
 
 /** A role key with the name staff read; the key stays what the Access form sends. */
 const roleOption = (key: string) => ({ key, label: staffRoleLabel(key) });
@@ -88,6 +94,9 @@ export default async function StaffPage() {
             <Alert variant="error" title="You can't see the staff list">
               {identityErrorMessage(error)}
             </Alert>
+          ) : null}
+          {members && hasPermission(actor.roles, PERMISSIONS.staff.invite) ? (
+            <AddStaffDialog roles={STARTING_ROLES.map(roleOption)} />
           ) : null}
           {members ? (
             <ResponsiveTable>
