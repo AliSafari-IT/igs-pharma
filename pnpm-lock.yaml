@@ -225,6 +225,9 @@ importers:
       '@igs/module-orders':
         specifier: workspace:*
         version: link:../../packages/modules/orders
+      '@igs/module-pharmacy':
+        specifier: workspace:*
+        version: link:../../packages/modules/pharmacy
       '@igs/module-pricing':
         specifier: workspace:*
         version: link:../../packages/modules/pricing
@@ -333,6 +336,9 @@ importers:
       '@igs/module-orders':
         specifier: workspace:*
         version: link:../../packages/modules/orders
+      '@igs/module-pharmacy':
+        specifier: workspace:*
+        version: link:../../packages/modules/pharmacy
       '@igs/module-pricing':
         specifier: workspace:*
         version: link:../../packages/modules/pricing
@@ -430,6 +436,9 @@ importers:
       '@igs/module-orders':
         specifier: workspace:*
         version: link:../../packages/modules/orders
+      '@igs/module-pharmacy':
+        specifier: workspace:*
+        version: link:../../packages/modules/pharmacy
       '@igs/module-pricing':
         specifier: workspace:*
         version: link:../../packages/modules/pricing
@@ -967,6 +976,52 @@ importers:
       '@igs/module-identity':
         specifier: workspace:*
         version: link:../identity
+      '@igs/tsconfig':
+        specifier: workspace:*
+        version: link:../../tsconfig
+      '@testcontainers/postgresql':
+        specifier: 12.2.0
+        version: 12.2.0(supports-color@7.2.0)
+      '@types/node':
+        specifier: 24.19.1
+        version: 24.19.1
+      postgres:
+        specifier: 3.4.5
+        version: 3.4.5
+      typescript:
+        specifier: 5.7.2
+        version: 5.7.2
+      vitest:
+        specifier: 2.1.8
+        version: 2.1.8(@types/node@24.19.1)(lightningcss@1.33.0)(supports-color@7.2.0)
+
+  packages/modules/pharmacy:
+    dependencies:
+      '@igs/config':
+        specifier: workspace:*
+        version: link:../../config
+      '@igs/db':
+        specifier: workspace:*
+        version: link:../../db
+      '@igs/kernel':
+        specifier: workspace:*
+        version: link:../../kernel
+      '@igs/module-identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@igs/rbac':
+        specifier: workspace:*
+        version: link:../../rbac
+      drizzle-orm:
+        specifier: 0.38.3
+        version: 0.38.3(@types/pg@8.23.1)(@types/react@19.2.18)(kysely@0.29.6)(pg@8.23.1)(postgres@3.4.5)(react@19.2.8)
+      zod:
+        specifier: 4.6.5
+        version: 4.6.5
+    devDependencies:
+      '@igs/module-audit':
+        specifier: workspace:*
+        version: link:../audit
       '@igs/tsconfig':
         specifier: workspace:*
         version: link:../../tsconfig

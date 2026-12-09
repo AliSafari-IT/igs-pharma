@@ -1,6 +1,7 @@
 import type { ResolvedActor } from "@igs/auth";
 import { type LaunchReadiness, codeLaunchFacts, launchReadiness } from "@igs/config/launch";
 import { getDeliverySettings } from "@igs/module-orders";
+import { getPublicPharmacyIdentity } from "@igs/module-pharmacy";
 import { logger } from "@igs/observability/logger";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 
@@ -29,8 +30,18 @@ export async function loadLaunchChecklist(
         "launch checklist source failed",
       ),
   );
+  // public data: the owner's saved details (igs-pharma#259), or the code's stand-ins (a placeholder)
+  const details = await settle(
+    () => getPublicPharmacyIdentity({}, actor),
+    (error) =>
+      logger.error(
+        { event: "platform.launch_checklist_failed", source: "pharmacy_details", err: error },
+        "launch checklist source failed",
+      ),
+  );
   return launchReadiness({
     ...codeLaunchFacts(),
+    ...(details.state === "ok" ? { identity: details.data } : {}),
     backOffice: {
       sendcloudConfigured: shippingStatus().configured,
       deliveryRatesSet: rates.state === "ok" ? !rates.data.isDefault : undefined,

@@ -3,7 +3,8 @@
  * titular pharmacist, the accountant, counsel) can answer before the webshop opens. Each check
  * names the #238 items it covers, so an answer becomes a small change in one known place:
  *
- * - the pharmacy's details: `PHARMACY_IDENTITY` in `pharmacy.ts` (1.x);
+ * - the pharmacy's details: the back-office's "Pharmacy details" page (igs-pharma#259; 1.x), passed in
+ *   by the caller (`PHARMACY_IDENTITY` in `pharmacy.ts` is only the starting point);
  * - the EU logo: `EU_COMMON_LOGO_LIST_URL` (2.2) and `NEXT_PUBLIC_FEATURE_EU_COMMON_LOGO`;
  * - every other answer that has no setting of its own: `LAUNCH_DECISIONS` below;
  * - server settings (`MOLLIE_API_KEY`, `SENDCLOUD_*`) and the delivery amounts in the back-office.
@@ -253,7 +254,9 @@ export function launchReadiness(facts: LaunchFacts): LaunchReadiness {
     !identity.isPlaceholder && standIns === 0 ? "ok" : "missing",
     !identity.isPlaceholder && standIns === 0
       ? "Filled in and confirmed by the owner."
-      : `${standIns} ${standIns === 1 ? "value is" : "values are"} still a stand-in, and the owner has not confirmed the details yet (PHARMACY_IDENTITY, isPlaceholder).`,
+      : standIns > 0
+        ? `${standIns} ${standIns === 1 ? "value is" : "values are"} still a stand-in. Fill them in and confirm them on Admin › Pharmacy details.`
+        : "Filled in, but not confirmed yet: confirm them on Admin › Pharmacy details.",
   );
 
   // 2.1, 2.2
@@ -501,14 +504,19 @@ const gateEnv = appEnv
  * and also closed when `SITE_GATE=off` but a launch item is missing and `LAUNCH_CHECK` enforces.
  * Reads `process.env`; throws on an invalid `SITE_GATE`/`LAUNCH_CHECK` like `parseEnvFor` does.
  */
-export function storefrontGate(): StorefrontGate {
+export function storefrontGate(identity: PharmacyIdentity = PHARMACY_IDENTITY): StorefrontGate {
   const parsed = gateEnv.safeParse(process.env);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`).join("\n");
     throw new Error(`Invalid environment configuration:\n${issues}`);
   }
   const env = parsed.data;
-  const readiness = launchReadiness({ ...codeLaunchFacts(), storefront: storefrontLaunchFacts() });
+  // the details the owner saved in the back-office (igs-pharma#259); the code's stand-ins otherwise
+  const readiness = launchReadiness({
+    ...codeLaunchFacts(),
+    identity,
+    storefront: storefrontLaunchFacts(),
+  });
   const configured = siteGateEnabled(env);
   const enforced = launchCheckEnforced(env);
   const refused = !configured && enforced && !readiness.ready;

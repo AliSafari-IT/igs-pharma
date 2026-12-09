@@ -1,11 +1,9 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Stack, TextField } from "@igs/ui";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { type EarlyAccessDecisionState, decideEarlyAccess } from "../app/early-access/actions";
-import { authErrorMessage } from "./auth-errors";
 import {
   EARLY_ACCESS_DURATION_LABELS,
   EARLY_ACCESS_DURATION_ORDER,
@@ -13,6 +11,7 @@ import {
   type EarlyAccessIntent,
 } from "./early-access-labels";
 import { identityErrorMessage } from "./identity-labels";
+import { useStaffAuth } from "./staff-auth";
 
 interface Props {
   readonly intent: EarlyAccessIntent;
@@ -33,6 +32,7 @@ interface Props {
  * prompt is still open (a passkey check that finishes afterwards submits nothing).
  */
 export function EarlyAccessDialog({ intent, requestId, who, trigger }: Props) {
+  const auth = useStaffAuth();
   const [state, action, pending] = useActionState(
     decideEarlyAccess,
     {} as EarlyAccessDecisionState,
@@ -72,18 +72,15 @@ export function EarlyAccessDialog({ intent, requestId, who, trigger }: Props) {
   async function confirmAndRetry() {
     setConfirmError(null);
     const started = attempt.current;
-    try {
-      const result = await authClient.signIn.passkey();
-      // closed (or closed and reopened) while the passkey prompt was open: decide nothing
-      if (started !== attempt.current) return;
-      if (result?.error) {
-        setConfirmError(authErrorMessage(result.error));
-        return;
-      }
-      form.current?.requestSubmit();
-    } catch {
-      if (started === attempt.current) setConfirmError(authErrorMessage(null));
+    // a passkey check on THIS session: Better Auth's sign-in, or app-auth's /passkey/confirm (#254)
+    const failed = await auth.confirmPasskey();
+    // closed (or closed and reopened) while the passkey prompt was open: decide nothing
+    if (started !== attempt.current) return;
+    if (failed) {
+      setConfirmError(failed);
+      return;
     }
+    form.current?.requestSubmit();
   }
 
   function open() {

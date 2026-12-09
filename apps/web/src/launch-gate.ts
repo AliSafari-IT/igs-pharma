@@ -1,6 +1,8 @@
 import { type StorefrontGate, storefrontGate } from "@igs/config/launch";
 import { logger } from "@igs/observability/logger";
 
+import { pharmacyIdentity } from "./server/pharmacy";
+
 /**
  * The storefront's gate with the launch check (igs-pharma#238), for the proxy, `/robots.txt` and the
  * early-access pass route: they must agree, so they all ask here. `SITE_GATE=off` is refused while a
@@ -13,8 +15,10 @@ import { logger } from "@igs/observability/logger";
  */
 let reported: string | undefined;
 
-export function currentStorefrontGate(): StorefrontGate {
-  const gate = storefrontGate();
+export async function currentStorefrontGate(): Promise<StorefrontGate> {
+  // the pharmacy details are the owner's, from the back-office (igs-pharma#259)
+  // never more than a moment on the first read after a start: the proxy runs on every request
+  const gate = storefrontGate(await pharmacyIdentity({ maxWaitMs: 250 }));
   const missing = gate.readiness.missing.map((check) => check.id);
   const state = `${gate.closed}:${gate.refused}:${missing.join(",")}`;
   if (state !== reported) {

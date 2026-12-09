@@ -20,9 +20,9 @@ describe("currentStorefrontGate", () => {
     vi.stubEnv("SITE_GATE", "off");
     vi.stubEnv("LAUNCH_CHECK", "");
     const current = await gate();
-    expect(current().closed).toBe(true);
-    current();
-    current();
+    expect((await current()).closed).toBe(true);
+    await current();
+    await current();
     expect(logger.error).toHaveBeenCalledOnce();
     const [fields] = logger.error.mock.calls[0] ?? [];
     expect(fields).toMatchObject({ event: "launch.open_refused" });
@@ -35,7 +35,7 @@ describe("currentStorefrontGate", () => {
     vi.stubEnv("SITE_GATE", "off");
     vi.stubEnv("LAUNCH_CHECK", "report");
     const current = await gate();
-    expect(current().closed).toBe(false);
+    expect((await current()).closed).toBe(false);
     expect(logger.error).toHaveBeenCalledOnce();
     expect(logger.error.mock.calls[0]?.[0]).toMatchObject({ event: "launch.open_not_ready" });
   });
@@ -44,7 +44,7 @@ describe("currentStorefrontGate", () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("SITE_GATE", "coming-soon");
     const current = await gate();
-    expect(current()).toMatchObject({ closed: true, refused: false });
+    expect(await current()).toMatchObject({ closed: true, refused: false });
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledOnce();
   });

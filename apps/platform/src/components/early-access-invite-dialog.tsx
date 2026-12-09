@@ -1,17 +1,16 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Stack, TextField } from "@igs/ui";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
 import { type EarlyAccessDecisionState, inviteToEarlyAccess } from "../app/early-access/actions";
-import { authErrorMessage } from "./auth-errors";
 import {
   EARLY_ACCESS_DURATION_LABELS,
   EARLY_ACCESS_DURATION_ORDER,
   INVITE_LOCALE_LABELS,
 } from "./early-access-labels";
 import { identityErrorMessage } from "./identity-labels";
+import { useStaffAuth } from "./staff-auth";
 
 const LOCALES = Object.keys(INVITE_LOCALE_LABELS) as (keyof typeof INVITE_LOCALE_LABELS)[];
 
@@ -23,6 +22,7 @@ const LOCALES = Object.keys(INVITE_LOCALE_LABELS) as (keyof typeof INVITE_LOCALE
  * whether or not the address has an account.
  */
 export function EarlyAccessInviteDialog() {
+  const auth = useStaffAuth();
   const [state, action, pending] = useActionState(
     inviteToEarlyAccess,
     {} as EarlyAccessDecisionState,
@@ -56,17 +56,14 @@ export function EarlyAccessInviteDialog() {
   async function confirmAndRetry() {
     setConfirmError(null);
     const started = attempt.current;
-    try {
-      const result = await authClient.signIn.passkey();
-      if (started !== attempt.current) return;
-      if (result?.error) {
-        setConfirmError(authErrorMessage(result.error));
-        return;
-      }
-      form.current?.requestSubmit();
-    } catch {
-      if (started === attempt.current) setConfirmError(authErrorMessage(null));
+    // a passkey check on THIS session: Better Auth's sign-in, or app-auth's /passkey/confirm (#254)
+    const failed = await auth.confirmPasskey();
+    if (started !== attempt.current) return;
+    if (failed) {
+      setConfirmError(failed);
+      return;
     }
+    form.current?.requestSubmit();
   }
 
   function open() {

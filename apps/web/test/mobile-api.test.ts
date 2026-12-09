@@ -193,14 +193,14 @@ describe("GET /api/mobile/v1/categories", () => {
 describe("GET /api/mobile/v1/pharmacy", () => {
   it("returns the public identity block, placeholder flag included", async () => {
     const { GET } = await import("../src/app/api/mobile/v1/pharmacy/route");
-    const body = await GET().json();
+    const body = await (await GET(req("/pharmacy"))).json();
     expect(body).toMatchObject({ name: "IGS-Pharma", isPlaceholder: expect.any(Boolean) });
     expect(body.address).toHaveProperty("city");
   });
 
   it("keeps v1's exact fields: nothing added to the identity reaches it (the VAT number, milestone 5.1; the legal name, #238)", async () => {
     const { GET } = await import("../src/app/api/mobile/v1/pharmacy/route");
-    const body = await GET().json();
+    const body = await (await GET(req("/pharmacy?locale=fr"))).json();
     expect(Object.keys(body).sort()).toEqual(
       [
         "address",
@@ -217,6 +217,7 @@ describe("GET /api/mobile/v1/pharmacy", () => {
     // and each field carries its own value
     // neither the VAT number nor the company's legal name (#238 item 1.7) is in v1
     const { vatNumber: _offV1, legalName: _alsoOffV1, ...v1 } = PHARMACY_IDENTITY;
-    expect(body).toEqual(v1);
+    // v1's opening hours stay one string: the language asked for (igs-pharma#259)
+    expect(body).toEqual({ ...v1, openingHours: PHARMACY_IDENTITY.openingHours.fr });
   });
 });

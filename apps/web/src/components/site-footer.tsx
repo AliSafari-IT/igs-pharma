@@ -1,16 +1,19 @@
 import {
   EU_COMMON_LOGO_LIST_URL,
-  PHARMACY_IDENTITY,
+  codeLaunchFacts,
   euCommonLogoAllowed,
   getFeatureFlags,
+  openingHoursIn,
 } from "@igs/config";
 import type { ContentLocale } from "@igs/module-catalog";
 import { Container, Link } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
+import { pharmacyIdentity } from "../server/pharmacy";
+
 /**
  * The footer of every storefront page (igs-pharma#104, backlog C11): who runs the pharmacy, from
- * the one typed config (`PHARMACY_IDENTITY`), and the legal pages. While the config still holds
+ * the details the owner keeps in the back-office (igs-pharma#259, `pharmacyIdentity`), and the legal pages. While the config still holds
  * stand-ins the footer says so, in plain words, so nobody mistakes them for the real details. The
  * EU common logo shows only when its flag is on, the identity is no longer a stand-in, the owner
  * confirmed the FAMHP registration and `EU_COMMON_LOGO_LIST_URL` is the pharmacy's entry on the
@@ -20,8 +23,11 @@ import { getTranslations } from "next-intl/server";
  */
 export async function SiteFooter({ locale }: { readonly locale: ContentLocale }) {
   const t = await getTranslations({ locale, namespace: "storefront" });
-  const identity = PHARMACY_IDENTITY;
-  const euLogo = euCommonLogoAllowed(getFeatureFlags().euCommonLogo);
+  const identity = await pharmacyIdentity();
+  const euLogo = euCommonLogoAllowed(getFeatureFlags().euCommonLogo, {
+    ...codeLaunchFacts(),
+    identity,
+  });
   const { address } = identity;
 
   return (
@@ -41,7 +47,7 @@ export async function SiteFooter({ locale }: { readonly locale: ContentLocale })
           >
             <dt className="text-[var(--color-text-subtle)]">{t("address")}</dt>
             <dd>
-              {address.street}, {address.postalCode} {address.city}, {address.country}
+              {address.street}, {address.postalCode} {address.city}, {t("country")}
             </dd>
             <dt className="text-[var(--color-text-subtle)]">{t("phone")}</dt>
             <dd>{identity.phone}</dd>
@@ -56,7 +62,7 @@ export async function SiteFooter({ locale }: { readonly locale: ContentLocale })
             <dt className="text-[var(--color-text-subtle)]">{t("vatNumber")}</dt>
             <dd data-testid="identity-vat">{identity.vatNumber}</dd>
             <dt className="text-[var(--color-text-subtle)]">{t("openingHours")}</dt>
-            <dd>{identity.openingHours}</dd>
+            <dd>{openingHoursIn(identity, locale)}</dd>
           </dl>
           {identity.isPlaceholder ? (
             <p

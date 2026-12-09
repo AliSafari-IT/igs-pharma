@@ -14,20 +14,20 @@ import schema from "./app-manifest.schema.json";
 const WELL_KNOWN = "/.well-known/asafarim-app.json";
 
 describe("ASafariM OS manifest (platform.app.json)", () => {
-  it("is valid against the OS JSON Schema", () => {
+  it("is valid against the OS JSON Schema", async () => {
     const validate = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true }).compile(
       schema,
     );
     expect(validate(manifest), JSON.stringify(validate.errors, null, 2)).toBe(true);
   });
 
-  it("gives the OS no say over pharmacy sign-in or permissions", () => {
+  it("gives the OS no say over pharmacy sign-in or permissions", async () => {
     expect(manifest.auth.client).toBe("none");
     expect(manifest.permissions).toEqual([]);
     expect(manifest.roles).toEqual([]);
   });
 
-  it("matches the deployment: published images, the gated storefront, CSP reports (#91)", () => {
+  it("matches the deployment: published images, the gated storefront, CSP reports (#91)", async () => {
     expect(manifest.runtime.image).toBe("ghcr.io/alisafari-it/igs-pharma-web");
     expect(manifest.runtime.workers.map((w) => w.image)).toEqual([
       "ghcr.io/alisafari-it/igs-pharma-worker",
@@ -40,7 +40,7 @@ describe("ASafariM OS manifest (platform.app.json)", () => {
     );
   });
 
-  it("keeps health and the manifest itself public", () => {
+  it("keeps health and the manifest itself public", async () => {
     const { live, ready } = manifest.runtime.health;
     expect(manifest.auth.publicPaths).toEqual(expect.arrayContaining([live, ready, WELL_KNOWN]));
   });
@@ -55,8 +55,8 @@ describe(`GET ${WELL_KNOWN}`, () => {
     expect(await res.json()).toEqual(manifest);
   });
 
-  it("passes the proxy without a locale redirect and gets the security headers", () => {
-    const res = proxy(new NextRequest(`http://localhost:3000${WELL_KNOWN}`));
+  it("passes the proxy without a locale redirect and gets the security headers", async () => {
+    const res = await proxy(new NextRequest(`http://localhost:3000${WELL_KNOWN}`));
     expect(res.headers.get("location")).toBeNull();
     expect(res.headers.get("x-middleware-next")).toBe("1");
     expect(res.headers.get("content-security-policy")).toContain("default-src 'self'");

@@ -53,7 +53,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const next = safeReturnPath(
     request.headers.get(RETURN_HEADER) ?? request.nextUrl.searchParams.get("next"),
   );
-  if (!currentStorefrontGate().closed) {
+  if (!(await currentStorefrontGate()).closed) {
     // the shop is open to everyone: no pass needed
     return withoutPass(seeOther(next));
   }

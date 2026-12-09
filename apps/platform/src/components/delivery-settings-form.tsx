@@ -1,12 +1,11 @@
 "use client";
 
-import { authClient } from "@igs/auth/client";
 import { Alert, Button, Stack, TextField } from "@igs/ui";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { type DeliverySettingsState, saveDeliverySettings } from "../app/settings/delivery/actions";
-import { authErrorMessage } from "./auth-errors";
 import { deliveryErrorMessage } from "./delivery-labels";
+import { useStaffAuth } from "./staff-auth";
 
 interface Props {
   /** The price now in force, as staff type it ("4.95"). */
@@ -27,6 +26,7 @@ export function DeliverySettingsForm({
   freeFrom: savedFreeFrom,
   version,
 }: Props) {
+  const auth = useStaffAuth();
   const [state, action, pending] = useActionState(
     saveDeliverySettings,
     {} as DeliverySettingsState,
@@ -46,16 +46,13 @@ export function DeliverySettingsForm({
 
   async function confirmAndRetry() {
     setConfirmError(null);
-    try {
-      const result = await authClient.signIn.passkey();
-      if (result?.error) {
-        setConfirmError(authErrorMessage(result.error));
-        return;
-      }
-      form.current?.requestSubmit();
-    } catch {
-      setConfirmError(authErrorMessage(null));
+    // a passkey check on THIS session: Better Auth's sign-in, or app-auth's /passkey/confirm (#254)
+    const failed = await auth.confirmPasskey();
+    if (failed) {
+      setConfirmError(failed);
+      return;
     }
+    form.current?.requestSubmit();
   }
 
   return (

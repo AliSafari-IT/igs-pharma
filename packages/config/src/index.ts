@@ -30,11 +30,22 @@ export {
 export { getFeatureFlags, type FeatureFlags } from "./feature-flags";
 export {
   EU_COMMON_LOGO_LIST_URL,
+  type LocalizedText,
+  PHARMACY_FIELDS,
+  PHARMACY_FIELD_MAX,
   PHARMACY_IDENTITY,
+  PHARMACY_LOCALES,
+  type PharmacyDetailsInput,
+  type PharmacyField,
+  type PharmacyFieldIssue,
   type PharmacyIdentity,
+  type PharmacyLocale,
   identityValues,
   isFamhpEntryUrl,
   isStandIn,
+  normalizeBelgianVat,
+  openingHoursIn,
+  validatePharmacyDetails,
 } from "./pharmacy";
 export {
   LAUNCH_CHECK_IDS,

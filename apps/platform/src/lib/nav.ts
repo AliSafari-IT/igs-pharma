@@ -49,6 +49,12 @@ export const NAV: readonly NavGroup[] = [
         href: "/early-access",
         permission: PERMISSIONS.storefront.earlyAccessManage,
       },
+      // igs-pharma#259: the pharmacy's public details (the owner only)
+      {
+        label: "Pharmacy details",
+        href: "/settings/pharmacy",
+        permission: PERMISSIONS.storefront.pharmacyDetailsManage,
+      },
       {
         label: "Delivery",
         href: "/settings/delivery",
