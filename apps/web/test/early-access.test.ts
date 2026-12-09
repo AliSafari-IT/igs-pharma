@@ -92,6 +92,16 @@ describe("sessionCookieValue", () => {
     expect(sessionCookieValue(jar({ "__Secure-igs.session_token": "c" }))).toBeNull();
     expect(sessionCookieValue(jar({}))).toBeNull();
   });
+
+  it("with CUSTOMER_AUTH_MODE=app-auth, reads app-auth's cookie and only that one", () => {
+    const jar = (cookies: Record<string, string>) => (name: string) => cookies[name];
+    expect(sessionCookieValue(jar({ "__Host-igs-c.sid": "a" }), "app-auth")).toBe("a");
+    expect(sessionCookieValue(jar({ "igs-c.sid": "b" }), "app-auth")).toBe("b");
+    // a leftover Better Auth cookie, or the staff app-auth cookie, is no customer session
+    expect(sessionCookieValue(jar({ "__Secure-igs-c.session_token": "c" }), "app-auth")).toBeNull();
+    expect(sessionCookieValue(jar({ "__Host-igs-s.sid": "d" }), "app-auth")).toBeNull();
+    expect(sessionCookieValue(jar({ "__Host-igs-c.sid": "e" }), "better-auth")).toBeNull();
+  });
 });
 
 describe("safeReturnPath", () => {

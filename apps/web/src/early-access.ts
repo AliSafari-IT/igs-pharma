@@ -57,12 +57,26 @@ export const PASS_COOKIE_OPTIONS = {
   maxAge: PASS_TTL_S + PASS_REFRESH_WINDOW_S,
 } as const;
 
-/** The customer session cookie (`@igs/auth` customer instance), `__Secure-` prefixed over https. */
-const SESSION_COOKIES = ["__Secure-igs-c.session_token", "igs-c.session_token"] as const;
+/**
+ * The customer session cookie of the CURRENT sign-in (`CUSTOMER_AUTH_MODE`): Better Auth's
+ * `igs-c.session_token` (`__Secure-` prefixed over https), or app-auth's `igs-c.sid` (`__Host-`
+ * prefixed over https). Only the current mode's cookie counts: a leftover cookie of the other one is
+ * no session.
+ */
+export function customerSessionCookies(
+  mode: string | undefined = process.env["CUSTOMER_AUTH_MODE"],
+): readonly string[] {
+  return mode === "app-auth"
+    ? ["__Host-igs-c.sid", "igs-c.sid"]
+    : ["__Secure-igs-c.session_token", "igs-c.session_token"];
+}
 
 /** The customer's session cookie value from a request's cookies, or `null`. */
-export function sessionCookieValue(get: (name: string) => string | undefined): string | null {
-  for (const name of SESSION_COOKIES) {
+export function sessionCookieValue(
+  get: (name: string) => string | undefined,
+  mode: string | undefined = process.env["CUSTOMER_AUTH_MODE"],
+): string | null {
+  for (const name of customerSessionCookies(mode)) {
     const value = get(name);
     if (value) return value;
   }
