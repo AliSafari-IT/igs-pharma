@@ -16,6 +16,8 @@ interface Props {
   readonly theme?: ThemeChoice | undefined;
   /** `DEPLOY_STAGE=staging` (igs-pharma#197): the top bar says so; never on production. */
   readonly staging?: boolean;
+  /** The storefront's address (`STOREFRONT_URL`): a "Webshop" link in the top bar; none without it. */
+  readonly webshopUrl?: string | undefined;
   readonly children: ReactNode;
 }
 
@@ -32,6 +34,7 @@ export function BackOfficeShell({
   groups,
   theme,
   staging = false,
+  webshopUrl,
   children,
 }: Props) {
   return (
@@ -63,6 +66,20 @@ export function BackOfficeShell({
             ) : null}
           </div>
           <div className="flex items-center gap-3">
+            {webshopUrl ? (
+              // a new tab, so the back-office stays signed in where it was; no opener, no referrer
+              <a
+                href={webshopUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-testid="webshop-link"
+                className="inline-flex min-h-[44px] items-center gap-1 rounded-[var(--radius-sm)] px-2 font-semibold text-[var(--color-on-topbar)] underline-offset-4 hover:underline"
+              >
+                Webshop
+                <span aria-hidden="true">↗</span>
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            ) : null}
             <span className="flex flex-col items-end leading-tight">
               <span data-testid="staff-name" className="font-semibold">
                 {name}
