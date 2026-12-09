@@ -3,13 +3,13 @@ import {
   codeLaunchFacts,
   euCommonLogoAllowed,
   getFeatureFlags,
-  openingHoursIn,
 } from "@igs/config";
 import type { ContentLocale } from "@igs/module-catalog";
 import { Container, Link } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
 import { pharmacyIdentity } from "../server/pharmacy";
+import { OpeningHours } from "./opening-hours";
 
 /**
  * The footer of every storefront page (igs-pharma#104, backlog C11): who runs the pharmacy, from
@@ -62,7 +62,9 @@ export async function SiteFooter({ locale }: { readonly locale: ContentLocale })
             <dt className="text-[var(--color-text-subtle)]">{t("vatNumber")}</dt>
             <dd data-testid="identity-vat">{identity.vatNumber}</dd>
             <dt className="text-[var(--color-text-subtle)]">{t("openingHours")}</dt>
-            <dd>{openingHoursIn(identity, locale)}</dd>
+            <dd>
+              <OpeningHours identity={identity} locale={locale} />
+            </dd>
           </dl>
           {identity.isPlaceholder ? (
             <p

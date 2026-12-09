@@ -87,10 +87,7 @@
               "pattern": "^\\/[^\\s?#]*$"
             }
           },
-          "required": [
-            "live",
-            "ready"
-          ],
+          "required": ["live", "ready"],
           "additionalProperties": false
         },
         "resources": {
@@ -106,10 +103,7 @@
               "maximum": 16
             }
           },
-          "required": [
-            "memory",
-            "cpus"
-          ],
+          "required": ["memory", "cpus"],
           "additionalProperties": false
         },
         "workers": {
@@ -127,10 +121,7 @@
               },
               "network": {
                 "type": "string",
-                "enum": [
-                  "internal",
-                  "egress-only"
-                ]
+                "enum": ["internal", "egress-only"]
               },
               "resources": {
                 "type": "object",
@@ -145,29 +136,16 @@
                     "maximum": 16
                   }
                 },
-                "required": [
-                  "memory",
-                  "cpus"
-                ],
+                "required": ["memory", "cpus"],
                 "additionalProperties": false
               }
             },
-            "required": [
-              "name",
-              "image",
-              "network",
-              "resources"
-            ],
+            "required": ["name", "image", "network", "resources"],
             "additionalProperties": false
           }
         }
       },
-      "required": [
-        "image",
-        "port",
-        "health",
-        "resources"
-      ],
+      "required": ["image", "port", "health", "resources"],
       "additionalProperties": false
     },
     "database": {
@@ -181,20 +159,13 @@
             },
             "migrations": {
               "type": "string",
-              "enum": [
-                "drizzle",
-                "prisma",
-                "sql"
-              ]
+              "enum": ["drizzle", "prisma", "sql"]
             },
             "dedicated": {
               "type": "boolean"
             }
           },
-          "required": [
-            "engine",
-            "migrations"
-          ],
+          "required": ["engine", "migrations"],
           "additionalProperties": false
         },
         {
@@ -205,9 +176,7 @@
               "const": "none"
             }
           },
-          "required": [
-            "engine"
-          ],
+          "required": ["engine"],
           "additionalProperties": false
         }
       ]
@@ -217,10 +186,7 @@
       "properties": {
         "client": {
           "type": "string",
-          "enum": [
-            "oidc",
-            "none"
-          ]
+          "enum": ["oidc", "none"]
         },
         "publicPaths": {
           "type": "array",
@@ -230,10 +196,7 @@
           }
         }
       },
-      "required": [
-        "client",
-        "publicPaths"
-      ],
+      "required": ["client", "publicPaths"],
       "additionalProperties": false
     },
     "permissions": {
@@ -250,10 +213,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "key",
-          "description"
-        ],
+        "required": ["key", "description"],
         "additionalProperties": false
       }
     },
@@ -279,10 +239,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "key",
-          "grants"
-        ],
+        "required": ["key", "grants"],
         "additionalProperties": false
       }
     },
@@ -300,15 +257,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "enum": [
-                "GET",
-                "HEAD",
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE",
-                "OPTIONS"
-              ]
+              "enum": ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
             }
           },
           "permission": {
@@ -318,9 +267,7 @@
             "type": "boolean"
           }
         },
-        "required": [
-          "path"
-        ],
+        "required": ["path"],
         "additionalProperties": false
       }
     },
@@ -341,10 +288,7 @@
                 "pattern": "^\\.\\/[\\w./-]+\\.json$"
               }
             },
-            "required": [
-              "type",
-              "schema"
-            ],
+            "required": ["type", "schema"],
             "additionalProperties": false
           }
         },
@@ -362,10 +306,7 @@
                 "pattern": "^\\/[^\\s?#]*$"
               }
             },
-            "required": [
-              "type",
-              "handler"
-            ],
+            "required": ["type", "handler"],
             "additionalProperties": false
           }
         }
@@ -383,30 +324,17 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "string",
-              "int",
-              "number",
-              "boolean"
-            ]
+            "enum": ["string", "int", "number", "boolean"]
           },
           "default": {
-            "type": [
-              "string",
-              "number",
-              "boolean"
-            ]
+            "type": ["string", "number", "boolean"]
           },
           "description": {
             "type": "string",
             "minLength": 1
           }
         },
-        "required": [
-          "key",
-          "type",
-          "default"
-        ],
+        "required": ["key", "type", "default"],
         "additionalProperties": false
       }
     },
@@ -442,19 +370,13 @@
                 "pattern": "^\\/[^\\s?#]*$"
               }
             },
-            "required": [
-              "label",
-              "href"
-            ],
+            "required": ["label", "href"],
             "additionalProperties": false
           }
         },
         "status": {
           "type": "string",
-          "enum": [
-            "active",
-            "coming-soon"
-          ]
+          "enum": ["active", "coming-soon"]
         },
         "launcher": {
           "type": "object",
@@ -471,10 +393,7 @@
             },
             "access": {
               "type": "string",
-              "enum": [
-                "public",
-                "authenticated"
-              ]
+              "enum": ["public", "authenticated"]
             },
             "requiresAccountToUse": {
               "type": "boolean"
@@ -485,21 +404,11 @@
               "maximum": 10000
             }
           },
-          "required": [
-            "description",
-            "meta",
-            "access",
-            "order"
-          ],
+          "required": ["description", "meta", "access", "order"],
           "additionalProperties": false
         }
       },
-      "required": [
-        "glyph",
-        "color",
-        "nav",
-        "status"
-      ],
+      "required": ["glyph", "color", "nav", "status"],
       "additionalProperties": false
     }
   },

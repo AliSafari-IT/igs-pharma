@@ -1,6 +1,6 @@
 // The Android app's read-only API (asafarim-docs ventures/igs-pharma/09-mobile): the storefront
 // queries as JSON, the same actor, and stable error codes with no message, stack or input.
-import { PHARMACY_IDENTITY } from "@igs/config";
+import { PHARMACY_IDENTITY, openingHoursIn } from "@igs/config";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -216,8 +216,15 @@ describe("GET /api/mobile/v1/pharmacy", () => {
     expect(Object.keys(body.address).sort()).toEqual(["city", "country", "postalCode", "street"]);
     // and each field carries its own value
     // neither the VAT number nor the company's legal name (#238 item 1.7) is in v1
-    const { vatNumber: _offV1, legalName: _alsoOffV1, ...v1 } = PHARMACY_IDENTITY;
-    // v1's opening hours stay one string: the language asked for (igs-pharma#259)
-    expect(body).toEqual({ ...v1, openingHours: PHARMACY_IDENTITY.openingHours.fr });
+    const {
+      vatNumber: _offV1,
+      legalName: _alsoOffV1,
+      openingWeek: _weekOffV1,
+      openingNote: _noteOffV1,
+      ...v1
+    } = PHARMACY_IDENTITY;
+    // v1's opening hours stay one string in the language asked for (igs-pharma#259, #262): the
+    // structured week is not in v1
+    expect(body).toEqual({ ...v1, openingHours: openingHoursIn(PHARMACY_IDENTITY, "fr") });
   });
 });

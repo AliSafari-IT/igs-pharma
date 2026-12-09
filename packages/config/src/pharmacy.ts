@@ -21,6 +21,23 @@ export type PharmacyLocale = (typeof PHARMACY_LOCALES)[number];
 /** A text the owner writes in each of the shop's languages. */
 export type LocalizedText = Readonly<Record<PharmacyLocale, string>>;
 
+/** The days of the week, Monday first (the Belgian week). */
+export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
+export type Weekday = (typeof WEEKDAYS)[number];
+
+/** One opening span on a day, 24-hour "HH:MM" times, `open` before `close`. */
+export interface OpeningRange {
+  readonly open: string;
+  readonly close: string;
+}
+
+/**
+ * The regular week (igs-pharma#262): for each day its opening spans, in order and not overlapping;
+ * none means closed that day. At most `MAX_RANGES_PER_DAY` spans (a lunch break makes two).
+ */
+export type OpeningWeek = Readonly<Record<Weekday, readonly OpeningRange[]>>;
+export const MAX_RANGES_PER_DAY = 2;
+
 export interface PharmacyIdentity {
   /** `true` while any value below is a stand-in. */
   readonly isPlaceholder: boolean;
@@ -45,8 +62,13 @@ export interface PharmacyIdentity {
   readonly authorisationNumber: string;
   /** The VAT number of the company that runs the pharmacy (milestone 5.1, C11), for example "BE 0123.456.789". */
   readonly vatNumber: string;
-  /** Opening hours, one line in each language. */
-  readonly openingHours: LocalizedText;
+  /** The regular opening hours, or `null` while the owner has not entered them (a stand-in). */
+  readonly openingWeek: OpeningWeek | null;
+  /**
+   * An optional note under the opening hours, in each language ("" for none), for example
+   * "Closed on public holidays".
+   */
+  readonly openingNote: LocalizedText;
 }
 
 export const PHARMACY_IDENTITY: PharmacyIdentity = {
@@ -64,19 +86,71 @@ export const PHARMACY_IDENTITY: PharmacyIdentity = {
   pharmacistTitular: "Djavad Salehi",
   authorisationNumber: "[authorisation number]",
   vatNumber: "BE 0739.742.487",
-  openingHours: {
-    nl: "[opening hours]",
-    fr: "[opening hours]",
-    de: "[opening hours]",
-    en: "[opening hours]",
-  },
+  openingWeek: null,
+  openingNote: { nl: "", fr: "", de: "", en: "" },
 };
 
-/** The opening hours in `locale`, or in Dutch (the default language) for an unknown one. */
+/** What the shop shows while the opening hours are not entered yet. */
+export const OPENING_HOURS_STAND_IN = "[opening hours]";
+
+const CLOSED: LocalizedText = { nl: "gesloten", fr: "fermé", de: "geschlossen", en: "closed" };
+
+const localeOf = (locale: string): PharmacyLocale =>
+  (PHARMACY_LOCALES as readonly string[]).includes(locale) ? (locale as PharmacyLocale) : "nl";
+
+/** The short name of a weekday in `locale` ("ma", "lun.", "Mo.", "Mon"). */
+function dayName(day: Weekday, locale: PharmacyLocale): string {
+  // 5 January 2026 is a Monday
+  const date = new Date(Date.UTC(2026, 0, 5 + WEEKDAYS.indexOf(day)));
+  return new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(date);
+}
+
+/** One line of the opening hours as the shop shows it: a day or a run of days, and its hours. */
+export interface OpeningHoursLine {
+  readonly days: string;
+  readonly hours: string;
+}
+
+/**
+ * The opening hours in `locale` (Dutch for an unknown one): consecutive days with the same hours
+ * share a line ("ma – vr", "09:00–12:30, 13:00–18:30"), a closed day says so. Empty while the owner
+ * has not entered them.
+ */
+export function openingHoursLines(identity: PharmacyIdentity, locale: string): OpeningHoursLine[] {
+  const week = identity.openingWeek;
+  if (!week) return [];
+  const lang = localeOf(locale);
+  const hoursOf = (day: Weekday) =>
+    week[day].length === 0 ? CLOSED[lang] : week[day].map((r) => `${r.open}–${r.close}`).join(", ");
+  const lines: OpeningHoursLine[] = [];
+  let start = 0;
+  for (let i = 1; i <= WEEKDAYS.length; i++) {
+    const first = WEEKDAYS[start] as Weekday;
+    const here = WEEKDAYS[i];
+    if (here !== undefined && hoursOf(here) === hoursOf(first)) continue;
+    const last = WEEKDAYS[i - 1] as Weekday;
+    const days =
+      first === last ? dayName(first, lang) : `${dayName(first, lang)} – ${dayName(last, lang)}`;
+    lines.push({ days, hours: hoursOf(first) });
+    start = i;
+  }
+  return lines;
+}
+
+/** The note under the opening hours in `locale` (Dutch for an unknown one), "" for none. */
+export const openingNoteIn = (identity: PharmacyIdentity, locale: string): string =>
+  identity.openingNote[localeOf(locale)];
+
+/**
+ * The opening hours in `locale` as one line ("ma – vr 09:00–12:30, 13:00–18:30 · za 09:00–12:30 · zo
+ * gesloten", then the note), for the checkout and the app's v1 API; the stand-in until entered.
+ */
 export function openingHoursIn(identity: PharmacyIdentity, locale: string): string {
-  return (PHARMACY_LOCALES as readonly string[]).includes(locale)
-    ? identity.openingHours[locale as PharmacyLocale]
-    : identity.openingHours.nl;
+  const lines = openingHoursLines(identity, locale);
+  if (lines.length === 0) return OPENING_HOURS_STAND_IN;
+  const note = openingNoteIn(identity, locale);
+  const week = lines.map((l) => `${l.days} ${l.hours}`).join(" · ");
+  return note ? `${week} (${note})` : week;
 }
 
 /** Whether a value is still a bracketed stand-in. */
@@ -96,8 +170,9 @@ export function identityValues(identity: PharmacyIdentity): string[] {
     identity.pharmacistTitular,
     identity.authorisationNumber,
     identity.vatNumber,
-    ...PHARMACY_LOCALES.map((locale) => identity.openingHours[locale]),
-  ];
+    identity.openingWeek ? "" : OPENING_HOURS_STAND_IN,
+    ...PHARMACY_LOCALES.map((locale) => identity.openingNote[locale]),
+  ].filter((value) => value !== "");
 }
 
 // ── Validation (igs-pharma#259): what the back-office accepts, the same rules on the form and the command
@@ -110,7 +185,7 @@ export const PHARMACY_FIELD_MAX = {
   city: 100,
   pharmacistTitular: 200,
   authorisationNumber: 50,
-  openingHours: 300,
+  openingNote: 200,
 } as const;
 
 /** The editable fields, as the form and the command name them. */
@@ -125,7 +200,9 @@ export const PHARMACY_FIELDS = [
   "pharmacistTitular",
   "authorisationNumber",
   "vatNumber",
-  ...PHARMACY_LOCALES.map((locale) => `openingHours.${locale}` as const),
+  "openingWeek",
+  ...WEEKDAYS.map((day) => `openingWeek.${day}` as const),
+  ...PHARMACY_LOCALES.map((locale) => `openingNote.${locale}` as const),
 ] as const;
 export type PharmacyField = (typeof PHARMACY_FIELDS)[number];
 
@@ -141,7 +218,10 @@ export interface PharmacyDetailsInput {
   readonly pharmacistTitular: string;
   readonly authorisationNumber: string;
   readonly vatNumber: string;
-  readonly openingHours: LocalizedText;
+  /** Each day's spans as typed ("" times are refused); every day empty means "not entered yet". */
+  readonly openingWeek: Readonly<Record<Weekday, readonly OpeningRange[]>>;
+  /** Optional, may be "". */
+  readonly openingNote: LocalizedText;
   /** The owner confirms every value is real: the placeholder note goes and the launch check passes. */
   readonly confirmed: boolean;
 }
@@ -240,17 +320,54 @@ export function validatePharmacyDetails(
       M.authorisationNumber,
     ),
     vatNumber: clean("vatNumber", input.vatNumber, 20, normalizeBelgianVat),
-    openingHours: {
-      nl: clean("openingHours.nl", input.openingHours.nl, M.openingHours),
-      fr: clean("openingHours.fr", input.openingHours.fr, M.openingHours),
-      de: clean("openingHours.de", input.openingHours.de, M.openingHours),
-      en: clean("openingHours.en", input.openingHours.en, M.openingHours),
-    },
+    openingWeek: cleanWeek(input.openingWeek, input.confirmed, issues),
+    openingNote: Object.fromEntries(
+      PHARMACY_LOCALES.map((locale) => {
+        const raw = input.openingNote[locale];
+        // optional: "" is no note
+        if (raw.trim() === "") return [locale, ""];
+        return [locale, clean(`openingNote.${locale}`, raw, M.openingNote)];
+      }),
+    ) as Record<PharmacyLocale, string>,
     isPlaceholder: true,
   };
   if (issues.length > 0) return { ok: false, issues };
   // the note goes only when the owner confirms AND nothing is a stand-in (checked above)
   return { ok: true, identity: { ...identity, isPlaceholder: !input.confirmed } };
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * The week cleaned: each day's spans in 24-hour times, `open` before `close`, in order and not
+ * overlapping, at most `MAX_RANGES_PER_DAY`; a day that breaks a rule gets an `invalid` issue. A week
+ * with no open day is "not entered" (`null`): fine in a draft, `required` once confirmed.
+ */
+function cleanWeek(
+  week: PharmacyDetailsInput["openingWeek"],
+  confirmed: boolean,
+  issues: PharmacyFieldIssue[],
+): OpeningWeek | null {
+  const out = {} as Record<Weekday, OpeningRange[]>;
+  for (const day of WEEKDAYS) {
+    const ranges = (week[day] ?? []).map((r) => ({ open: r.open.trim(), close: r.close.trim() }));
+    const valid =
+      ranges.length <= MAX_RANGES_PER_DAY &&
+      ranges.every(
+        (r, i) =>
+          TIME.test(r.open) &&
+          TIME.test(r.close) &&
+          r.open < r.close &&
+          (i === 0 || (ranges[i - 1] as OpeningRange).close <= r.open),
+      );
+    if (!valid) issues.push({ field: `openingWeek.${day}`, code: "invalid" });
+    out[day] = ranges;
+  }
+  if (WEEKDAYS.every((day) => out[day].length === 0)) {
+    if (confirmed) issues.push({ field: "openingWeek", code: "required" });
+    return null;
+  }
+  return out;
 }
 
 /**

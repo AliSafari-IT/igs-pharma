@@ -25,6 +25,10 @@ const ISSUES: Record<string, string> = {
 /** The message under a field, with a hint for the fields that have a format. */
 export function pharmacyFieldMessage(field: string, code: string | undefined): string | undefined {
   if (!code) return undefined;
+  if (field === "openingWeek" && code === "required")
+    return "Enter the hours of at least one day before you confirm.";
+  if (field.startsWith("openingWeek.") && code === "invalid")
+    return "Check the times: each span closes after it opens, and the second span starts after the first ends.";
   if (code === "invalid") {
     if (field === "postalCode") return "A Belgian postal code has 4 digits, for example 2000.";
     if (field === "vatNumber")

@@ -24,12 +24,16 @@ const realIdentity: PharmacyIdentity = {
   pharmacistTitular: "A. Pharmacist",
   authorisationNumber: "123456",
   vatNumber: "BE 0123.456.789",
-  openingHours: {
-    nl: "Ma-vr 9:00-18:00",
-    fr: "Lu-ve 9:00-18:00",
-    de: "Mo-Fr 9:00-18:00",
-    en: "Mon-Fri 9:00-18:00",
+  openingWeek: {
+    mon: [{ open: "09:00", close: "18:00" }],
+    tue: [],
+    wed: [],
+    thu: [],
+    fri: [],
+    sat: [],
+    sun: [],
   },
+  openingNote: { nl: "", fr: "", de: "", en: "" },
 };
 
 const answered: LaunchDecisions = {

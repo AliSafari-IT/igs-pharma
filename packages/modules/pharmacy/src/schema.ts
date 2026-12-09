@@ -1,5 +1,6 @@
+import type { OpeningWeek } from "@igs/config";
 import { sql } from "drizzle-orm";
-import { boolean, check, integer, pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, check, integer, jsonb, pgSchema, text, timestamp } from "drizzle-orm/pg-core";
 
 export const pharmacy = pgSchema("pharmacy");
 
@@ -23,10 +24,13 @@ export const pharmacyDetails = pharmacy.table(
     pharmacistTitular: text("pharmacist_titular").notNull(),
     authorisationNumber: text("authorisation_number").notNull(),
     vatNumber: text("vat_number").notNull(),
-    openingHoursNl: text("opening_hours_nl").notNull(),
-    openingHoursFr: text("opening_hours_fr").notNull(),
-    openingHoursDe: text("opening_hours_de").notNull(),
-    openingHoursEn: text("opening_hours_en").notNull(),
+    /** The regular week (igs-pharma#262); `null` until the owner enters it. Validated by the command. */
+    openingWeek: jsonb("opening_week").$type<OpeningWeek>(),
+    /** An optional note under the opening hours, per language ("" for none). */
+    openingNoteNl: text("opening_note_nl").notNull().default(""),
+    openingNoteFr: text("opening_note_fr").notNull().default(""),
+    openingNoteDe: text("opening_note_de").notNull().default(""),
+    openingNoteEn: text("opening_note_en").notNull().default(""),
     /** The owner confirmed every value is real: the placeholder note goes and the launch check passes. */
     confirmed: boolean("confirmed").notNull().default(false),
     /** Bumped by one on every change. */
@@ -41,7 +45,11 @@ export const pharmacyDetails = pharmacy.table(
     // the last line of defence: the command validates every field first (`validatePharmacyDetails`)
     check(
       "details_lengths_check",
-      sql`length(${t.name}) BETWEEN 1 AND 100 AND length(${t.legalName}) BETWEEN 1 AND 200 AND length(${t.street}) BETWEEN 1 AND 200 AND length(${t.postalCode}) BETWEEN 1 AND 100 AND length(${t.city}) BETWEEN 1 AND 100 AND length(${t.phone}) BETWEEN 1 AND 100 AND length(${t.email}) BETWEEN 1 AND 254 AND length(${t.pharmacistTitular}) BETWEEN 1 AND 200 AND length(${t.authorisationNumber}) BETWEEN 1 AND 100 AND length(${t.vatNumber}) BETWEEN 1 AND 100 AND length(${t.openingHoursNl}) BETWEEN 1 AND 300 AND length(${t.openingHoursFr}) BETWEEN 1 AND 300 AND length(${t.openingHoursDe}) BETWEEN 1 AND 300 AND length(${t.openingHoursEn}) BETWEEN 1 AND 300`,
+      sql`length(${t.name}) BETWEEN 1 AND 100 AND length(${t.legalName}) BETWEEN 1 AND 200 AND length(${t.street}) BETWEEN 1 AND 200 AND length(${t.postalCode}) BETWEEN 1 AND 100 AND length(${t.city}) BETWEEN 1 AND 100 AND length(${t.phone}) BETWEEN 1 AND 100 AND length(${t.email}) BETWEEN 1 AND 254 AND length(${t.pharmacistTitular}) BETWEEN 1 AND 200 AND length(${t.authorisationNumber}) BETWEEN 1 AND 100 AND length(${t.vatNumber}) BETWEEN 1 AND 100 AND length(${t.openingNoteNl}) <= 200 AND length(${t.openingNoteFr}) <= 200 AND length(${t.openingNoteDe}) <= 200 AND length(${t.openingNoteEn}) <= 200`,
+    ),
+    check(
+      "details_opening_week_check",
+      sql`${t.openingWeek} IS NULL OR jsonb_typeof(${t.openingWeek}) = 'object'`,
     ),
   ],
 );

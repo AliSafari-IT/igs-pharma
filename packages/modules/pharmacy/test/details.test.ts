@@ -71,12 +71,16 @@ const REAL = {
   pharmacistTitular: "Djavad Salehi",
   authorisationNumber: "AFMPS 123456",
   vatNumber: "BE0739742487",
-  openingHours: {
-    nl: "Ma–vr 9:00–18:00",
-    fr: "Lu–ve 9h–18h",
-    de: "Mo–Fr 9–18 Uhr",
-    en: "Mon–Fri 9am–6pm",
+  openingWeek: {
+    mon: [{ open: "09:00", close: "18:00" }],
+    tue: [{ open: "09:00", close: "18:00" }],
+    wed: [{ open: "09:00", close: "18:00" }],
+    thu: [{ open: "09:00", close: "18:00" }],
+    fri: [{ open: "09:00", close: "18:00" }],
+    sat: [{ open: "09:00", close: "12:30" }],
+    sun: [],
   },
+  openingNote: { nl: "", fr: "", de: "", en: "" },
   confirmed: true,
   expectedVersion: 0,
 };
@@ -116,7 +120,7 @@ describe("pharmacy.details.set", () => {
         isPlaceholder: false,
         email: "info@igs-pharma.be",
         vatNumber: "BE 0739.742.487",
-        openingHours: REAL.openingHours,
+        openingWeek: REAL.openingWeek,
         address: {
           street: "Kerkstraat 1",
           postalCode: "2000",
@@ -129,7 +133,8 @@ describe("pharmacy.details.set", () => {
       {
         ...REAL,
         phone: "+32 3 111 11 11",
-        openingHours: { ...REAL.openingHours, en: "Mon–Sat" },
+        openingWeek: { ...REAL.openingWeek, sat: [] },
+        openingNote: { ...REAL.openingNote, en: "Closed on public holidays" },
         expectedVersion: 1,
       },
       owner,
@@ -138,7 +143,7 @@ describe("pharmacy.details.set", () => {
       SELECT action, data FROM audit.events WHERE entity_type = 'pharmacy_details' ORDER BY seq`;
     expect(new Set(audit.map((row) => row.action))).toEqual(new Set(["pharmacy.details.set"]));
     expect(audit.at(-1)?.data).toEqual({
-      changed: "phone,openingHours.en",
+      changed: "phone,openingWeek.sat,openingNote.en",
       confirmed: true,
       previousConfirmed: true,
       version: 2,
@@ -204,12 +209,14 @@ describe("pharmacy.details.set", () => {
     await setPharmacyDetails(REAL, staff(["owner"]));
     await expect(
       iso.sql`INSERT INTO pharmacy.details (key, name, legal_name, street, postal_code, city, phone, email,
-        pharmacist_titular, authorisation_number, vat_number, opening_hours_nl, opening_hours_fr,
-        opening_hours_de, opening_hours_en, updated_by_type, updated_by_id)
-        VALUES ('other', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'user', 'x')`,
+        pharmacist_titular, authorisation_number, vat_number, updated_by_type, updated_by_id)
+        VALUES ('other', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'a', 'user', 'x')`,
     ).rejects.toThrow(/details_key_check/);
     await expect(iso.sql`UPDATE pharmacy.details SET name = ''`).rejects.toThrow(
       /details_lengths_check/,
+    );
+    await expect(iso.sql`UPDATE pharmacy.details SET opening_week = '[]'::jsonb`).rejects.toThrow(
+      /details_opening_week_check/,
     );
   });
 });
