@@ -11,6 +11,7 @@ import { visibleNav } from "../lib/nav";
 import { staffRoleSummary } from "../lib/role-labels";
 import { currentActor, currentStaffAuthMode, needsTwoStep } from "../server/actor";
 import { ensureKernelConfigured } from "../server/kernel";
+import { storefrontUrl } from "../server/storefront-url";
 
 // Tailwind + @igs/ui tokens + global base styles (one entry, T-015)
 import "./globals.css";
@@ -42,6 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         groups={visibleNav(actor.roles)}
         theme={theme}
         staging={isStaging(parseEnvFor(deployStageEnv))}
+        webshopUrl={storefrontUrl()}
       >
         {children}
       </BackOfficeShell>
