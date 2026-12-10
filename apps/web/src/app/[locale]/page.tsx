@@ -20,7 +20,7 @@ import { orderingShown } from "../../server/preview-mode";
 import { STOREFRONT_ACTOR, categoryTree, localeOf } from "../../server/storefront";
 
 /** How many products the home page shows. */
-const FEATURED = 6;
+const FEATURED = 8;
 
 /** The art in the hero's collage: four of the category drawings, decorative. */
 const HERO_ART = ["vitamins", "skin-care", "pain-fever", "baby"] as const;
@@ -68,7 +68,7 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
             <p className="mt-4 max-w-prose text-lg md:text-xl">{t("tagline")}</p>
             <div className="mt-8 flex flex-wrap gap-3">
               <a
-                href="#home-categories"
+                href="#home-shop"
                 className="inline-flex min-h-[48px] items-center rounded-full bg-[var(--color-bg)] px-6 font-semibold text-[var(--color-primary)] no-underline hover:bg-[var(--color-surface)]"
               >
                 {t("categoriesHeading")}
@@ -96,15 +96,12 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </ul>
         </Container>
       </section>
-      <Suspense
-        fallback={
-          <Container className="py-12">
-            <HomeSkeleton label={common("loading")} />
-          </Container>
-        }
-      >
-        <HomeSections locale={locale} />
-      </Suspense>
+      {/* the hero's "categories" link lands here: always rendered, also when the read fails */}
+      <div id="home-shop" className="scroll-mt-4">
+        <Suspense fallback={<HomeSkeleton label={common("loading")} />}>
+          <HomeSections locale={locale} />
+        </Suspense>
+      </div>
       {/* outside the streamed sections: it reads no catalogue, so a failed read never hides it */}
       <section className="border-t border-[var(--color-border)] bg-[var(--color-bg)]">
         <Container
@@ -149,10 +146,7 @@ async function HomeSections({ locale }: { readonly locale: ContentLocale }) {
   return (
     <>
       {categories.length > 0 ? (
-        <section
-          aria-labelledby="home-categories"
-          className="scroll-mt-4 bg-[var(--color-bg)] py-12 md:py-16"
-        >
+        <section aria-labelledby="home-categories" className="bg-[var(--color-bg)] py-12 md:py-16">
           <Container>
             <h2 id="home-categories" className={`${BAND_HEADING} mb-8 text-center`}>
               {t("categoriesHeading")}

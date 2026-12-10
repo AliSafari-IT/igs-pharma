@@ -288,14 +288,14 @@ export async function StorefrontFrame({
           data-testid="info-strip"
           className="bg-[var(--color-topbar)] text-[var(--color-on-topbar)] [--color-focus:var(--color-topbar-accent)]"
         >
-          <Container className="flex min-h-9 items-center justify-center gap-2 py-1 text-center text-xs tracking-wide sm:text-sm">
+          <Container className="flex flex-wrap items-center justify-center gap-x-2 text-center text-xs tracking-wide sm:text-sm">
             <span>{t("onDutyHeading")}</span>
             <span aria-hidden="true">·</span>
             <span>
               {t("onDutyPharmacy")}{" "}
               <a
                 href={`tel:${ON_DUTY_TEL}`}
-                className="font-semibold text-[var(--color-on-topbar)] underline underline-offset-2"
+                className="inline-flex min-h-[44px] items-center font-semibold text-[var(--color-on-topbar)] underline underline-offset-2"
               >
                 {ON_DUTY_DISPLAY}
               </a>

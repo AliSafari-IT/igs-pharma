@@ -41,7 +41,9 @@ export async function CategoryNav({ locale, tree, activeSlug }: Props) {
   if (tree.length === 0) return null;
   const t = await getTranslations({ locale, namespace: "storefront" });
   const { top, activeTopId, branch } = categoryBar(tree, activeSlug);
-  const row = "flex overflow-x-auto";
+  // centred from 1024 px with auto margins on the first and last item, not justify-center: auto
+  // margins shrink to 0 when the row overflows, so the start of a long row stays scrollable
+  const row = "flex overflow-x-auto lg:[&>li:first-child]:ms-auto lg:[&>li:last-child]:me-auto";
   return (
     <nav
       aria-label={t("categoriesNav")}
@@ -49,7 +51,7 @@ export async function CategoryNav({ locale, tree, activeSlug }: Props) {
       className="border-b border-[var(--color-border)] bg-[var(--color-bg)]"
     >
       <Container>
-        <ul className={`${row} gap-1 lg:justify-center lg:gap-4`}>
+        <ul className={`${row} gap-1 lg:gap-4`}>
           {top.map((category) => (
             <li key={category.id} className="shrink-0">
               <a
@@ -64,7 +66,7 @@ export async function CategoryNav({ locale, tree, activeSlug }: Props) {
         </ul>
         {branch.length > 0 ? (
           <ul
-            className={`${row} gap-1 border-t border-[var(--color-border)] py-1 lg:justify-center`}
+            className={`${row} gap-1 border-t border-[var(--color-border)] py-1`}
             aria-label={t("subcategoriesNav")}
           >
             {branch.map((category) => (

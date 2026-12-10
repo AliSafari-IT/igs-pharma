@@ -61,11 +61,14 @@ export async function ProductCard({ locale, item }: CardProps) {
         <ProductIllustration slug={item.topCategory?.slug} flush />
         <div className="flex flex-1 flex-col gap-1.5 p-4">
           {item.brandName ? (
-            <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.12em] break-words text-[var(--color-text-muted)]">
               {item.brandName}
             </p>
           ) : null}
-          <h3 lang={item.contentLocale} className="text-base font-semibold leading-snug">
+          <h3
+            lang={item.contentLocale}
+            className="text-base font-semibold leading-snug break-words hyphens-auto"
+          >
             <Link
               href={`/${locale}/p/${item.cnk}`}
               className="text-[var(--color-text)] no-underline after:absolute after:inset-0 group-hover:underline"
@@ -74,7 +77,10 @@ export async function ProductCard({ locale, item }: CardProps) {
             </Link>
           </h3>
           {item.shortDescription ? (
-            <p lang={item.contentLocale} className="text-sm text-[var(--color-text-muted)]">
+            <p
+              lang={item.contentLocale}
+              className="text-sm break-words hyphens-auto text-[var(--color-text-muted)]"
+            >
               {item.shortDescription}
             </p>
           ) : null}
