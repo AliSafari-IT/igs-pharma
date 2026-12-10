@@ -22,18 +22,24 @@ describe("HomeSkeleton (#104, design-system §10.8)", () => {
     expect(blocks).toHaveLength(2);
   });
 
-  it("mirrors CategoryGrid: 2/4 columns, tiles at least 88px high", () => {
+  it("mirrors CategoryGrid: 2/4 columns, a 4:3 panel per tile", () => {
     const out = html();
-    expect(out).toContain("grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4");
-    expect(out.match(/min-h-\[88px\]/g)).toHaveLength(4);
+    expect(out).toContain("grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 lg:grid-cols-4");
+    // four tile panels plus eight product pictures
+    expect(out.match(/aspect-\[4\/3\]/g)).toHaveLength(12);
   });
 
-  it("mirrors ProductGrid for the latest products: six 4:3 cards, no extra top margin", () => {
+  it("lays out the same two full-width bands as the loaded home", () => {
+    const out = html();
+    expect(out.match(/py-12 md:py-16/g)).toHaveLength(2);
+  });
+
+  it("mirrors ProductGrid for the latest products: 2/3/4 columns, eight cards, no extra top margin", () => {
     const out = html();
     expect(out).toContain(
-      '<ul aria-hidden="true" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"',
+      '<ul aria-hidden="true" class="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4"',
     );
-    expect(out.match(/aspect-\[4\/3\]/g)).toHaveLength(6);
+    expect(out.match(/<li>/g)).toHaveLength(8);
   });
 
   it("uses no inline style and no script (the CSP stays as it is)", () => {
@@ -46,7 +52,9 @@ describe("HomeSkeleton (#104, design-system §10.8)", () => {
 describe("ProductCardsSkeleton", () => {
   it("puts the caller's spacing before the grid classes", () => {
     const out = renderToStaticMarkup(<ProductCardsSkeleton cards={2} className="mt-4" />);
-    expect(out).toContain('class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"');
+    expect(out).toContain(
+      'class="mt-4 grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4"',
+    );
     expect(out.match(/<li>/g)).toHaveLength(2);
   });
 });

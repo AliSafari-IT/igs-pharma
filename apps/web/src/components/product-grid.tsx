@@ -7,10 +7,10 @@ interface Props {
   readonly items: readonly StorefrontListItem[];
 }
 
-/** The product cards in a grid: one column from 360 px, two from 640, three from 1024. */
+/** The product cards in a grid: two columns on a phone, three from 768 px, four from 1280. */
 export function ProductGrid({ locale, items }: Props) {
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4">
       {items.map((item) => (
         <ProductCard key={item.id} locale={locale} item={item} />
       ))}

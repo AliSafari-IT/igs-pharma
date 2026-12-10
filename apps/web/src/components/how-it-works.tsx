@@ -18,11 +18,11 @@ const STEPS = [
 export async function HowItWorks({ locale }: { readonly locale: ContentLocale }) {
   const t = await getTranslations({ locale, namespace: "storefront" });
   return (
-    <section aria-labelledby="home-how" className="mt-10" data-testid="how-it-works">
-      <h2 id="home-how" className="mb-3 font-display text-2xl font-semibold">
+    <section aria-labelledby="home-how" data-testid="how-it-works">
+      <h2 id="home-how" className="mb-4 font-display text-2xl font-semibold">
         {t("howHeading")}
       </h2>
-      <ol className="grid gap-4 sm:grid-cols-3">
+      <ol className="grid gap-4">
         {STEPS.map((step, index) => (
           <li
             key={step.key}

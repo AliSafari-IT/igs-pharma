@@ -36,18 +36,21 @@ const loadedFonts = (page: Page) =>
     return [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family);
   });
 
-/** --color-primary resolved by the browser, as an rgb() string. */
-const primaryColor = (page: Page) =>
-  page.evaluate(() => {
+/** A colour token (`--color-…`) resolved by the browser, as an rgb() string. */
+const tokenColor = (page: Page, token: string) =>
+  page.evaluate((name) => {
     const probe = document.createElement("span");
-    probe.style.color = "var(--color-primary)";
+    probe.style.color = `var(--color-${name})`;
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
     return color;
-  });
+  }, token);
 
-test("web /nl: Tailwind utilities, primary heading, Inter, no CSP violations", async ({ page }) => {
+/** --color-primary resolved by the browser, as an rgb() string. */
+const primaryColor = (page: Page) => tokenColor(page, "primary");
+
+test("web /nl: Tailwind utilities, primary hero, Inter, no CSP violations", async ({ page }) => {
   const violations = await watchCsp(page);
   const requests = watchRequests(page);
   await page.goto("http://localhost:3000/nl", { waitUntil: "networkidle" });
@@ -56,7 +59,10 @@ test("web /nl: Tailwind utilities, primary heading, Inter, no CSP violations", a
   const shell = page.getByTestId("shell");
   await expect(shell).toHaveCSS("display", "flex");
   await expect(shell).toHaveCSS("min-height", "720px"); // min-h-screen at the default viewport
-  await expect(page.locator("h1")).toHaveCSS("color", await primaryColor(page));
+  // the home hero (editorial layout): a navy band, the h1 in the text colour for a filled primary
+  const hero = page.getByTestId("home-hero");
+  await expect(hero).toHaveCSS("background-color", await primaryColor(page));
+  await expect(page.locator("h1")).toHaveCSS("color", await tokenColor(page, "on-primary"));
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?inter/);
   await expect(page.locator("h1")).toHaveCSS("font-family", /^"?fraunces/);
   expect(await loadedFonts(page)).toEqual(expect.arrayContaining(["inter", "fraunces"]));

@@ -30,7 +30,7 @@ describe("ListingSkeleton (#104, design-system §10.8)", () => {
 
   it("mirrors ProductGrid: the same columns and 4:3 image boxes, one card per placeholder", () => {
     const out = html(4);
-    expect(out).toContain("grid gap-4 sm:grid-cols-2 lg:grid-cols-3");
+    expect(out).toContain("grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3 xl:grid-cols-4");
     expect(out.match(/<li>/g)).toHaveLength(4);
     expect(out.match(/aspect-\[4\/3\]/g)).toHaveLength(4);
     expect(html().match(/<li>/g)).toHaveLength(6);
