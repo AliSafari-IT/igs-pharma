@@ -37,11 +37,11 @@ export async function SearchForm({ locale, defaultValue }: Props) {
         maxLength={MAX_QUERY_LENGTH}
         defaultValue={defaultValue}
         placeholder={t("searchPlaceholder")}
-        className="min-h-[44px] w-full rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] py-2 pl-4 pr-12 text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus-visible:bg-[var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+        className="min-h-[48px] w-full rounded-full border border-[var(--color-border-strong)] bg-[var(--color-surface)] py-2 pl-4 pr-14 text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus-visible:bg-[var(--color-bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
       />
       <button
         type="submit"
-        className="absolute right-1 inline-flex size-10 cursor-pointer items-center justify-center rounded-full text-[var(--color-primary)] hover:bg-[var(--color-surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
+        className="absolute right-0.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-[var(--color-primary)] hover:bg-[var(--color-surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
       >
         <svg
           width="20"
