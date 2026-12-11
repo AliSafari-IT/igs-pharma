@@ -140,6 +140,8 @@
     "signUpTitle": "Créer un compte",
     "signUpIntro": "Un compte vous permettra de suivre vos commandes et de gérer vos données.",
     "signInTitle": "Se connecter",
+    "staffPrompt": "Membre du personnel de la pharmacie ?",
+    "staffSignIn": "Se connecter au back-office",
     "forgotTitle": "Mot de passe oublié",
     "forgotIntro": "Indiquez votre adresse e-mail. Si un compte y est lié, nous vous enverrons un lien pour choisir un nouveau mot de passe.",
     "resetTitle": "Choisir un nouveau mot de passe",

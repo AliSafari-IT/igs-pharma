@@ -140,6 +140,8 @@
     "signUpTitle": "Konto erstellen",
     "signUpIntro": "Mit einem Konto verfolgen Sie später Ihre Bestellungen und verwalten Ihre Daten.",
     "signInTitle": "Anmelden",
+    "staffPrompt": "Mitarbeiter der Apotheke?",
+    "staffSignIn": "Im Backoffice anmelden",
     "forgotTitle": "Passwort vergessen",
     "forgotIntro": "Geben Sie Ihre E-Mail-Adresse ein. Wenn ein Konto dazu gehört, senden wir Ihnen einen Link, um ein neues Passwort zu wählen.",
     "resetTitle": "Neues Passwort wählen",
