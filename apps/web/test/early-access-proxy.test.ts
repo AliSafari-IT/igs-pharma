@@ -183,13 +183,21 @@ describe("the way in while the shop is closed", () => {
     }
   });
 
-  it("nothing else of the account area, and a signed-in visitor without a pass is not redirected", async () => {
+  it("a signed-in visitor without a pass reaches their account pages, nothing else, never redirected", async () => {
     configure();
-    for (const path of ["/nl/account", "/nl/account/orders", "/nl/cart", "/nl/early-access/x"]) {
+    for (const path of ["/nl/account", "/nl/account/orders"]) {
+      const res = await call(path, { session: SESSION });
+      expect(closed(res), path).toBe(false);
+      expect(res.headers.get("location"), path).toBeNull();
+      expect(forwarded(res, EARLY_ACCESS_HEADER), path).toBeNull();
+    }
+    for (const path of ["/nl", "/nl/cart", "/nl/early-access/x"]) {
       const res = await call(path, { session: SESSION });
       expect(closed(res), path).toBe(true);
       expect(res.headers.get("location"), path).toBeNull();
     }
+    // without a session the account pages stay closed
+    expect(closed(await call("/nl/account"))).toBe(true);
   });
 
   it("with customer accounts off, the way in is closed like everything else", async () => {

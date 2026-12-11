@@ -22,6 +22,7 @@ import {
   PREVIEW_PATH,
   guestPreviewEnabled,
   previewAllows,
+  signedInAllows,
   verifyPreview,
 } from "./preview";
 
@@ -157,6 +158,18 @@ export default async function proxy(request: NextRequest) {
     request.headers.set(RETURN_HEADER, `${pathname}${request.nextUrl.search}`);
     response = NextResponse.rewrite(new URL(PASS_PATH, request.url), { request });
   } else if (preview) {
+    request.headers.set(PREVIEW_HEADER, "1");
+    response = handleI18nRouting(request);
+  } else if (
+    gated &&
+    !early &&
+    getFeatureFlags().customerAccounts &&
+    sessionCookieValue((name) => request.cookies.get(name)?.value) !== null &&
+    signedInAllows(pathname)
+  ) {
+    // a signed-in customer reaches their own account pages while the shop is closed (after signing in
+    // from the preview or the coming-soon page they land on /account), in the preview frame: the
+    // banner, and no cart. Cart, checkout and the shop itself stay as the gate decides
     request.headers.set(PREVIEW_HEADER, "1");
     response = handleI18nRouting(request);
   } else if (gated && !passesGate(pathname, early)) {

@@ -83,6 +83,20 @@ const LOCALE_PREFIX = "(?:/(?:nl|fr|de|en))?";
  */
 const CLOSED_FOR_PREVIEW = new RegExp(`^${LOCALE_PREFIX}/(?:cart|checkout|orders|account)(?:/|$)`);
 
+/** The customer's own pages: `/account` and below (the sign-in pages are reached through their own path). */
+const ACCOUNT_PAGES = new RegExp(`^${LOCALE_PREFIX}/account(?:/|$)`);
+
+/**
+ * Whether a SIGNED-IN customer may see `pathname` while the shop is closed: their own account pages,
+ * in the preview frame (banner, no cart). Any method: the account pages post their own forms (Server
+ * Actions), which check the session and permissions themselves. The proxy only sees that a session
+ * cookie is there, not that it is valid: an invalid one gets the page's own "sign in" redirect, so
+ * this opens nothing but the frame (visibility, never authorization).
+ */
+export function signedInAllows(pathname: string): boolean {
+  return ACCOUNT_PAGES.test(pathname);
+}
+
 /** Whether a guest preview may see `pathname` with this method: browsing pages, GET or HEAD only. */
 export function previewAllows(pathname: string, method: string): boolean {
   if (method !== "GET" && method !== "HEAD") return false;

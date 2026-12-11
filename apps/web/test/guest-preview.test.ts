@@ -16,6 +16,7 @@ import {
   PREVIEW_TTL_S,
   createPreview,
   previewAllows,
+  signedInAllows,
   verifyPreview,
 } from "../src/preview";
 import proxy, { COMING_SOON_PATH } from "../src/proxy";
@@ -124,6 +125,44 @@ describe("the proxy with a guest preview", () => {
     expect(previewed(res)).toBe(false);
   });
 
+  it("lets a signed-in customer reach their account pages, in the preview frame", async () => {
+    configure({ CUSTOMER_AUTH_MODE: "app-auth" });
+    const signedIn = (path: string, extra = "", method = "GET") =>
+      proxy(
+        new NextRequest(`${BASE}${path}`, {
+          method,
+          headers: { cookie: `__Host-igs-c.sid=abc${extra}` },
+        }),
+      );
+    // after signing in from the preview or the coming-soon page, with or without a preview cookie
+    const cookie = createPreview(SECRET, Date.now());
+    for (const path of ["/en/account", "/nl/account/profile", "/fr/account/security"]) {
+      for (const extra of ["", `; ${PREVIEW_COOKIE}=${cookie}`]) {
+        const res = await signedIn(path, extra);
+        expect(closed(res), `${path}${extra}`).toBe(false);
+        expect(previewed(res), `${path}${extra}`).toBe(true);
+      }
+    }
+    // the account pages post their own forms
+    expect(closed(await signedIn("/nl/account/profile", "", "POST"))).toBe(false);
+    // the shop, ordering and the app's API stay as the gate decides
+    for (const path of ["/nl", "/nl/cart", "/nl/checkout/x", "/nl/orders/1"]) {
+      expect(closed(await signedIn(path)), path).toBe(true);
+    }
+    expect((await signedIn("/api/mobile/v1/products")).status).toBe(503);
+  });
+
+  it("keeps account pages closed without a session, or with the other sign-in's cookie", async () => {
+    configure({ CUSTOMER_AUTH_MODE: "app-auth" });
+    expect(closed(await call("/en/account"))).toBe(true);
+    const res = await proxy(
+      new NextRequest(`${BASE}/en/account`, {
+        headers: { cookie: "__Secure-igs-c.session_token=abc" },
+      }),
+    );
+    expect(closed(res)).toBe(true);
+  });
+
   it("lets anyone reach the route that starts a preview", async () => {
     configure();
     const res = await call(`${PREVIEW_PATH}?locale=fr`);
@@ -153,5 +192,16 @@ describe("GET /api/preview", () => {
     const off = await (await route())(new NextRequest(`${BASE}${PREVIEW_PATH}?locale=fr`));
     expect(off.headers.get("location")).toBe("/");
     expect(off.headers.get("set-cookie")).toBeNull();
+  });
+});
+
+describe("signedInAllows", () => {
+  it("is the account pages only", () => {
+    for (const ok of ["/account", "/en/account", "/nl/account/", "/de/account/orders/1"]) {
+      expect(signedInAllows(ok), ok).toBe(true);
+    }
+    for (const no of ["/nl", "/nl/accounts", "/nl/cart", "/nl/orders/1", "/nl/p/account"]) {
+      expect(signedInAllows(no), no).toBe(false);
+    }
   });
 });
