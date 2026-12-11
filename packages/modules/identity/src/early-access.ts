@@ -750,6 +750,13 @@ export async function inviteAddressToEarlyAccess(
   ctx: Ctx,
   email: string,
   duration: EarlyAccessDuration,
+  options: {
+    /**
+     * Field intake: never shorten what the person has (an active grant or open invitation ending
+     * later, or "until launch", is kept as it is). The early-access page sets the duration chosen.
+     */
+    readonly keepLonger?: boolean;
+  } = {},
 ): Promise<{
   readonly requestId: string;
   readonly customerId: string | null;
@@ -779,9 +786,12 @@ export async function inviteAddressToEarlyAccess(
       ),
     )
     .for("update");
+  const kept = options.keepLonger
+    ? await longerEnd(ctx, customer?.id ?? null, email, expiresAt)
+    : expiresAt;
   const requestId = customer
-    ? await grantToUser(ctx, customer.id, email, expiresAt)
-    : await upsertInvitation(ctx, email, expiresAt);
+    ? await grantToUser(ctx, customer.id, email, kept)
+    : await upsertInvitation(ctx, email, kept);
   await ctx.audit.record({
     action: IDENTITY_AUDIT.earlyAccessInvited,
     entityType: "early_access_request",
@@ -796,7 +806,37 @@ export async function inviteAddressToEarlyAccess(
       data: { requestId, userId: customer.id },
     });
   }
-  return { requestId, customerId: customer?.id ?? null, expiresAt };
+  return { requestId, customerId: customer?.id ?? null, expiresAt: kept };
+}
+
+/**
+ * The later of `expiresAt` and the end of what the person already has: the customer's active grant,
+ * or the open invitation of the address. `null` ("until launch") is the latest of all.
+ */
+async function longerEnd(
+  ctx: Ctx,
+  customerId: string | null,
+  email: string,
+  expiresAt: Date | null,
+): Promise<Date | null> {
+  if (expiresAt === null) return null;
+  const current = customerId
+    ? (await rowsOf(ctx, customerId)).find((row) => grantsAt(row, ctx.now))
+    : (
+        await ctx.tx
+          .select({ expiresAt: earlyAccessRequests.expiresAt })
+          .from(earlyAccessRequests)
+          .where(
+            and(
+              isNull(earlyAccessRequests.userId),
+              sql`lower(${earlyAccessRequests.invitedEmail}) = lower(${email})`,
+              eq(earlyAccessRequests.status, "approved"),
+            ),
+          )
+      )[0];
+  if (!current) return expiresAt;
+  if (current.expiresAt === null) return null;
+  return current.expiresAt > expiresAt ? current.expiresAt : expiresAt;
 }
 
 /**

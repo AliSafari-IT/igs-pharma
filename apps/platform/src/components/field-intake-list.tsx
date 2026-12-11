@@ -1,13 +1,14 @@
 "use client";
 
 import { Alert, Badge, Button, EmptyState } from "@igs/ui";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
 
 import { type FieldIntakeActionState, changeIntake } from "../app/field-intake/actions";
 import {
   INTAKE_LOCALE_LABELS,
-  INTAKE_PAGE_SIZE,
+  INTAKE_PAGE_LIMIT,
   INTAKE_STATE_LABELS,
   INTAKE_STATE_ORDER,
   type IntakeLocale,
@@ -37,6 +38,10 @@ interface Props {
   readonly items: readonly IntakeRow[];
   readonly counts: Readonly<Record<IntakeState, number>>;
   readonly total: number;
+  /** The state shown (from the URL); the server already filtered `items` by it. */
+  readonly filter: IntakeState | "all";
+  /** How many the server was asked for: "Show more" asks for more of the same state. */
+  readonly limit: number;
 }
 
 function PersonIcon() {
@@ -54,16 +59,22 @@ function PersonIcon() {
 }
 
 /**
- * The invitations, newest first: a filter by state (with counts), rows that open to their details,
- * and "Show more" in steps of {@link INTAKE_PAGE_SIZE}. Refresh reloads the server's list.
+ * The invitations, newest first: a filter by state (with counts, a link: the server filters before it
+ * limits, so an old open invitation is always reachable), rows that open to their details, and "Show
+ * more" asking the server for {@link INTAKE_PAGE_LIMIT} more of the same state. Refresh reloads it.
  */
-export function FieldIntakeList({ items, counts, total }: Props) {
+export function FieldIntakeList({ items, counts, total, filter, limit }: Props) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
-  const [filter, setFilter] = useState<IntakeState | "all">("all");
-  const [shown, setShown] = useState(INTAKE_PAGE_SIZE);
   const id = useId();
-  const visible = filter === "all" ? items : items.filter((item) => item.state === filter);
+  const inState = filter === "all" ? total : counts[filter];
+  const href = (state: IntakeState | "all", n: number) => {
+    const params = new URLSearchParams();
+    if (state !== "all") params.set("state", state);
+    if (n > INTAKE_PAGE_LIMIT) params.set("limit", String(n));
+    const query = params.toString();
+    return query ? `/field-intake?${query}` : "/field-intake";
+  };
 
   return (
     <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
@@ -81,20 +92,17 @@ export function FieldIntakeList({ items, counts, total }: Props) {
           Refresh
         </Button>
       </div>
-      <fieldset className="flex flex-wrap gap-2" aria-label="Show invitations by state">
+      <nav className="flex flex-wrap gap-2" aria-label="Show invitations by state">
         {(["all", ...INTAKE_STATE_ORDER] as const).map((value) => {
           const count = value === "all" ? total : counts[value];
-          if (value !== "all" && count === 0) return null;
+          if (value !== "all" && count === 0 && filter !== value) return null;
           const active = filter === value;
           return (
-            <button
+            <Link
               key={value}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setFilter(value);
-                setShown(INTAKE_PAGE_SIZE);
-              }}
+              href={href(value, INTAKE_PAGE_LIMIT)}
+              aria-current={active ? "page" : undefined}
+              scroll={false}
               className={`rounded-full border px-3 py-1 text-sm ${
                 active
                   ? "border-[var(--color-primary)] bg-[var(--color-primary-subtle)] text-[var(--color-primary)]"
@@ -102,39 +110,33 @@ export function FieldIntakeList({ items, counts, total }: Props) {
               }`}
             >
               {value === "all" ? "All" : INTAKE_STATE_LABELS[value].label} ({count})
-            </button>
+            </Link>
           );
         })}
-      </fieldset>
-      {visible.length === 0 ? (
+      </nav>
+      {items.length === 0 ? (
         <EmptyState
           title={filter === "all" ? "Nobody invited yet" : "None in this state"}
           data-testid="field-intake-empty"
         />
       ) : (
         <ul className="flex flex-col gap-2" data-testid="field-intake-list">
-          {visible.slice(0, shown).map((item) => (
+          {items.map((item) => (
             <IntakeItem key={item.id} item={item} />
           ))}
         </ul>
       )}
-      {visible.length > INTAKE_PAGE_SIZE ? (
-        <div className="flex justify-center">
-          {shown < visible.length ? (
-            <Button variant="ghost" onClick={() => setShown((n) => n + INTAKE_PAGE_SIZE)}>
-              Show more ({visible.length - shown} left)
-            </Button>
-          ) : (
-            <Button variant="ghost" onClick={() => setShown(INTAKE_PAGE_SIZE)}>
-              Show less
-            </Button>
-          )}
+      {items.length < inState ? (
+        <div className="flex flex-col items-center gap-1">
+          <Button asChild variant="ghost">
+            <Link href={href(filter, limit + INTAKE_PAGE_LIMIT)} scroll={false}>
+              Show more ({inState - items.length} left)
+            </Link>
+          </Button>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            Showing the newest {items.length} of {inState}.
+          </p>
         </div>
-      ) : null}
-      {items.length < total && filter === "all" && shown >= visible.length ? (
-        <p className="text-center text-sm text-[var(--color-text-muted)]">
-          Showing the newest {items.length} of {total}.
-        </p>
       ) : null}
     </section>
   );
@@ -218,14 +220,25 @@ function IntakeActions({ item }: { readonly item: IntakeRow }) {
     }
   }, [state.doneAt]);
 
+  // the passkey prompt runs before the server action, so `pending` cannot cover it: one at a time
+  const confirmingRef = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   async function confirmAndRetry() {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
+    setConfirming(true);
     setConfirmError(null);
-    const failed = await auth.confirmPasskey();
-    if (failed) {
-      setConfirmError(failed);
-      return;
+    try {
+      const failed = await auth.confirmPasskey();
+      if (failed) {
+        setConfirmError(failed);
+        return;
+      }
+      form.current?.requestSubmit();
+    } finally {
+      confirmingRef.current = false;
+      setConfirming(false);
     }
-    form.current?.requestSubmit();
   }
 
   return (
@@ -234,6 +247,7 @@ function IntakeActions({ item }: { readonly item: IntakeRow }) {
       {needsFreshProof ? <input type="hidden" name="intent" value={intent} /> : null}
       <input type="hidden" name="intakeId" value={item.id} />
       <input type="hidden" name="locale" value={item.locale} />
+      <input type="hidden" name="earlyAccess" value={item.earlyAccess ? "1" : "0"} />
       <input type="hidden" name="submissionId" value={submissionId} />
       {state.doneAt && !state.error ? (
         <output className="text-[var(--color-success-text)]">
@@ -256,12 +270,15 @@ function IntakeActions({ item }: { readonly item: IntakeRow }) {
       ) : null}
       <div className="flex flex-wrap gap-2">
         {needsFreshProof ? (
-          <Button type="button" onClick={confirmAndRetry} loading={pending}>
+          <Button type="button" onClick={confirmAndRetry} loading={pending || confirming}>
             Confirm with your passkey
           </Button>
         ) : confirmingCancel ? (
           <>
-            <span className="self-center">Cancel this invitation? The address is forgotten.</span>
+            <span className="self-center">
+              Cancel this invitation? The address is forgotten, and a mail not sent yet is not sent
+              (one already sent cannot be taken back).
+            </span>
             <Button type="button" variant="ghost" onClick={() => setConfirmingCancel(false)}>
               Keep it
             </Button>

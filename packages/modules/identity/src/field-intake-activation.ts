@@ -1,5 +1,5 @@
 import type { Ctx } from "@igs/kernel";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { IDENTITY_AUDIT } from "./audit";
 import { fieldIntakes } from "./schema";
@@ -16,6 +16,7 @@ export async function activateFieldIntakes(
   userId: string,
   email: string,
 ): Promise<number> {
+  await lockIntakeAddress(ctx, email);
   const activated = await ctx.tx
     .update(fieldIntakes)
     .set({ status: "activated", userId, email: null, endedAt: ctx.now, updatedAt: ctx.now })
@@ -30,4 +31,16 @@ export async function activateFieldIntakes(
     });
   }
   return activated.length;
+}
+
+/**
+ * Serialises everything that decides about one address's intake (registering it, and activating it
+ * when a customer confirms the address) until the transaction ends: whichever runs second sees what
+ * the first committed. Without it, a confirmation between the registration's account lookup and its
+ * insert would leave an `invited` row for an account that is already confirmed.
+ */
+export async function lockIntakeAddress(ctx: Pick<Ctx, "tx">, email: string): Promise<void> {
+  await ctx.tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`igs:field-intake:${email.toLowerCase()}`}, 0))`,
+  );
 }

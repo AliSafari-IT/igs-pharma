@@ -6,7 +6,7 @@ import { type IsolatedDatabase, createIsolatedDatabase } from "@igs/db/testing";
 import { type Actor, isDomainError, registerEvents } from "@igs/kernel";
 import { type KernelTestHandles, actors, configureKernelForTests } from "@igs/kernel/testing";
 import { createAuditPort, registerAuditAction } from "@igs/module-audit";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -161,13 +161,26 @@ describe("inviting an address with no account", () => {
       { email: email.toUpperCase(), locale: "de" },
       await staff("customer_service"),
     );
-    expect(again).toEqual({ intakeId: first.intakeId, outcome: "renewed" });
+    expect(again).toEqual({ intakeId: first.intakeId, outcome: "renewed", earlyAccessNow: false });
     expect(await intake(first.intakeId)).toMatchObject({
       locale: "de",
       sendCount: 2,
       invitedAt: at(DAY),
     });
     expect((await mailsTo(email)).map((m) => m.locale)).toEqual(["nl", "de"]);
+  });
+
+  it("entering the address again within the gap is refused, like Send again", async () => {
+    const email = address();
+    const someone = await staff("pharmacist");
+    await registerFieldIntake({ email, locale: "nl" }, someone);
+    setNow(at(60 * 1000));
+    expect(await codeOf(registerFieldIntake({ email, locale: "nl" }, someone))).toBe(
+      "identity.field_intake.sent_recently",
+    );
+    expect(await mailsTo(email)).toHaveLength(1);
+    setNow(at(FIELD_INTAKE_RESEND_GAP_MS));
+    expect((await registerFieldIntake({ email, locale: "nl" }, someone)).outcome).toBe("renewed");
   });
 
   it("every staff role may invite; a customer and bad input may not", async () => {
@@ -223,6 +236,26 @@ describe("an address that already has an account", () => {
     });
   });
 
+  it("a customer who has not confirmed the address: an open invitation, activated on confirmation", async () => {
+    const email = address();
+    const an = await customer({ email, emailVerified: false });
+    const { intakeId, outcome } = await registerFieldIntake(
+      { email, locale: "fr", link: LINK },
+      await staff("pharmacist"),
+    );
+    expect(outcome).toBe("invited");
+    expect(await intake(intakeId)).toMatchObject({ status: "invited", email, userId: null });
+    expect((await mailsTo(email)).map((m) => m.template)).toEqual(["customer_invited"]);
+
+    await iso.db.update(users).set({ emailVerified: true }).where(eq(users.id, an.id));
+    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
+    expect(await intake(intakeId)).toMatchObject({
+      status: "activated",
+      email: null,
+      userId: an.id,
+    });
+  });
+
   it("a staff address is refused", async () => {
     const email = address();
     await staff("pharmacist", 0, email);
@@ -258,6 +291,33 @@ describe("early access before launch", () => {
     await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
     expect((await intake(intakeId)).status).toBe("activated");
     expect((await issueEarlyAccessPass({}, an)).granted).toBe(true);
+  });
+
+  it("a confirmed customer gets the shop now, and a longer grant they have is never shortened", async () => {
+    const email = address();
+    const an = await customer({ email });
+    const owner = await staff("owner");
+    const first = await registerFieldIntake(
+      { email, locale: "nl", earlyAccess: true, earlyAccessLink: EA_LINK },
+      owner,
+    );
+    expect(first).toMatchObject({ outcome: "existing", earlyAccessNow: true });
+    const grant = () =>
+      iso.db.select().from(earlyAccessRequests).where(eq(earlyAccessRequests.userId, an.id));
+    expect((await grant())[0]?.expiresAt).toEqual(at(30 * DAY));
+
+    // an owner extended it to 90 days on the early-access page; field intake keeps that
+    await iso.db
+      .update(earlyAccessRequests)
+      .set({ expiresAt: at(90 * DAY) })
+      .where(eq(earlyAccessRequests.userId, an.id));
+    setNow(at(DAY));
+    await registerFieldIntake({ email, locale: "nl", earlyAccess: true }, await staff("owner"));
+    expect((await grant())[0]?.expiresAt).toEqual(at(90 * DAY));
+    const approvals = (
+      await iso.db.select().from(mailTokens).where(eq(mailTokens.userId, an.id))
+    ).filter((m) => m.template === "early_access_approved");
+    expect(approvals.at(-1)?.validUntil).toEqual(at(90 * DAY));
   });
 
   it("refused without the early-access permission, or without a fresh passkey: nothing stored", async () => {
@@ -348,8 +408,12 @@ describe("send again and cancel", () => {
 
   it("cancel forgets the address; an ended intake can be neither resent nor cancelled", async () => {
     const someone = await staff("pharmacist");
-    const { intakeId } = await registerFieldIntake({ email: address(), locale: "nl" }, someone);
+    const email = address();
+    const { intakeId } = await registerFieldIntake({ email, locale: "nl" }, someone);
+    expect(await mailsTo(email)).toHaveLength(1);
     await cancelFieldIntake({ intakeId }, someone);
+    // the invitation mail the worker has not sent yet is dropped with it
+    expect(await mailsTo(email)).toHaveLength(0);
     expect(await intake(intakeId)).toMatchObject({
       status: "cancelled",
       email: null,
@@ -397,6 +461,38 @@ describe("the list and the purge", () => {
     expect(await codeOf(listFieldIntakes({}, await customer()))).toBe("kernel.forbidden");
   });
 
+  it("filters by state before the limit: an old open invitation is never cut off", async () => {
+    await iso.db.delete(fieldIntakes);
+    const someone = await staff("pharmacist");
+    const old = await registerFieldIntake({ email: address(), locale: "nl" }, someone);
+    for (let i = 1; i <= 3; i++) {
+      setNow(at(i * 60 * 1000));
+      const { intakeId } = await registerFieldIntake({ email: address(), locale: "nl" }, someone);
+      await cancelFieldIntake({ intakeId }, someone);
+    }
+    const all = await listFieldIntakes({ limit: 2 }, someone);
+    expect(all.items.map((item) => item.id)).not.toContain(old.intakeId);
+    const invited = await listFieldIntakes({ limit: 2, state: "invited" }, someone);
+    expect(invited.items.map((item) => item.id)).toEqual([old.intakeId]);
+    expect(invited.counts).toMatchObject({ invited: 1, cancelled: 3 });
+
+    setNow(at((FIELD_INTAKE_WINDOW_DAYS + 1) * DAY));
+    expect(
+      (await listFieldIntakes({ state: "expired" }, someone)).items.map((item) => item.id),
+    ).toEqual([old.intakeId]);
+    // an empty page still has every count
+    const none = await listFieldIntakes({ state: "invited" }, someone);
+    expect(none.items).toHaveLength(0);
+    expect(none.counts).toEqual({
+      invited: 0,
+      expired: 1,
+      activated: 0,
+      existing: 0,
+      cancelled: 3,
+    });
+    expect(none.total).toBe(4);
+  });
+
   it("purges ended intakes after 12 months and unanswered ones 12 months after their window", async () => {
     const someone = await staff("pharmacist");
     const ended = await registerFieldIntake({ email: address(), locale: "nl" }, someone);
@@ -410,6 +506,40 @@ describe("the list and the purge", () => {
     expect(await codeOf(intake(open.intakeId))).toBe("ok");
     await purge(at(FIELD_INTAKE_RETENTION_MS + FIELD_INTAKE_WINDOW_DAYS * DAY + 1));
     await expect(intake(open.intakeId)).rejects.toThrow("no intake");
+  });
+});
+
+describe("registering and confirming the same address at once", () => {
+  it("a confirmation during a registration: the registration sees it and stores no open invitation", async () => {
+    const email = address();
+    const an = await customer({ email, emailVerified: false });
+    // the confirmation's transaction holds the address lock (as the redeeming hook does) ...
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const confirming = iso.db.transaction(async (tx) => {
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtextextended(${`igs:field-intake:${email.toLowerCase()}`}, 0))`,
+      );
+      await tx.update(users).set({ emailVerified: true }).where(eq(users.id, an.id));
+      locked();
+      await held;
+    });
+    await lockTaken;
+    // ... so the registration waits, then finds a confirmed customer
+    const registering = registerFieldIntake({ email, locale: "nl" }, await staff("pharmacist"));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    release();
+    await confirming;
+    expect((await registering).outcome).toBe("existing");
+    expect(
+      await iso.db.select().from(fieldIntakes).where(eq(fieldIntakes.status, "invited")),
+    ).toEqual(expect.not.arrayContaining([expect.objectContaining({ email })]));
   });
 });
 

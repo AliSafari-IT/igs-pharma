@@ -11,6 +11,7 @@ import {
   INTAKE_STATE_ORDER,
   checkIntakeForm,
   earlyAccessPath,
+  intakeListParams,
   intakeOutcomeMessage,
   isIntakeLocale,
   sendCountLabel,
@@ -76,7 +77,8 @@ describe("labels", () => {
     expect(intakeOutcomeMessage("invited", true)).toMatch(/before launch/);
     expect(intakeOutcomeMessage("renewed", false)).toMatch(/sent again/);
     expect(intakeOutcomeMessage("existing", false)).toMatch(/No mail was sent/);
-    expect(intakeOutcomeMessage("existing", true)).toMatch(/before launch/);
+    expect(intakeOutcomeMessage("existing", true, true)).toMatch(/can now see the shop/);
+    expect(intakeOutcomeMessage("existing", true, false)).toMatch(/cannot sign in right now/);
     expect([0, 1, 3].map(sendCountLabel)).toEqual(["No mail sent", "Sent once", "Sent 3 times"]);
   });
 
@@ -131,5 +133,21 @@ describe("navigation", () => {
       const items = visibleNav([role]).flatMap((group) => group.items.map((i) => i.href));
       expect(items, role).toContain("/field-intake");
     }
+  });
+});
+
+describe("intakeListParams", () => {
+  it("reads a known state and a limit, rounded into range", () => {
+    expect(intakeListParams({})).toEqual({ state: "all", limit: 25 });
+    expect(intakeListParams({ state: "invited", limit: "50" })).toEqual({
+      state: "invited",
+      limit: 50,
+    });
+    expect(intakeListParams({ state: "nope", limit: "3" })).toEqual({ state: "all", limit: 25 });
+    expect(intakeListParams({ state: ["invited"], limit: "9999" })).toEqual({
+      state: "all",
+      limit: 500,
+    });
+    expect(intakeListParams({ limit: "1.5" }).limit).toBe(25);
   });
 });

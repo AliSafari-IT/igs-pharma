@@ -59,14 +59,25 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
     if (Object.keys(found).length > 0) event.preventDefault();
   }
 
+  // the passkey prompt runs before the server action, so `pending` cannot cover it: one at a time
+  const confirmingRef = useRef(false);
+  const [confirming, setConfirming] = useState(false);
   async function confirmAndRetry() {
+    if (confirmingRef.current) return;
+    confirmingRef.current = true;
+    setConfirming(true);
     setConfirmError(null);
-    const failed = await auth.confirmPasskey();
-    if (failed) {
-      setConfirmError(failed);
-      return;
+    try {
+      const failed = await auth.confirmPasskey();
+      if (failed) {
+        setConfirmError(failed);
+        return;
+      }
+      form.current?.requestSubmit();
+    } finally {
+      confirmingRef.current = false;
+      setConfirming(false);
     }
-    form.current?.requestSubmit();
   }
 
   const succeeded = state.outcome && state.doneAt === lastDone;
@@ -161,7 +172,7 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
         ) : null}
         {succeeded && state.outcome ? (
           <Alert variant="success" title="Done" data-testid="field-intake-done">
-            {intakeOutcomeMessage(state.outcome, state.earlyAccess ?? false)}
+            {intakeOutcomeMessage(state.outcome, state.earlyAccess ?? false, state.earlyAccessNow)}
           </Alert>
         ) : needsFreshProof ? (
           <Alert variant="info" title="Confirm it's you first">
@@ -179,7 +190,7 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
           </Alert>
         ) : null}
         {needsFreshProof ? (
-          <Button type="button" onClick={confirmAndRetry} loading={pending}>
+          <Button type="button" onClick={confirmAndRetry} loading={pending || confirming}>
             Confirm with your passkey
           </Button>
         ) : (

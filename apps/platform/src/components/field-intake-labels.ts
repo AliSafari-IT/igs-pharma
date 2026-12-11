@@ -97,18 +97,23 @@ export function checkIntakeForm(values: IntakeFormValues): IntakeFormErrors {
 export function intakeOutcomeMessage(
   outcome: "invited" | "renewed" | "existing",
   earlyAccess: boolean,
+  /** The shop is open for them right now (a confirmed, active account). */
+  earlyAccessNow = false,
 ): string {
   switch (outcome) {
     case "invited":
       return earlyAccess
-        ? "Invitation sent. Once they sign up with this address, they can see the shop before launch."
+        ? "Invitation sent. Once they confirm this address, they can see the shop before launch."
         : "Invitation sent. They create their account with the link in the mail.";
     case "renewed":
       return "They were already invited: the mail was sent again and they have 30 more days.";
     case "existing":
-      return earlyAccess
+      if (!earlyAccess) {
+        return "This address already has an account. No mail was sent: they can sign in with it.";
+      }
+      return earlyAccessNow
         ? "This address already has an account. No invitation was needed; they can now see the shop before launch."
-        : "This address already has an account. No mail was sent: they can sign in with it.";
+        : "This address already has an account that cannot sign in right now. An early-access invitation was sent; the shop opens for them once their account is active again.";
   }
 }
 
@@ -116,5 +121,29 @@ export function intakeOutcomeMessage(
 export const sendCountLabel = (count: number) =>
   count === 0 ? "No mail sent" : count === 1 ? "Sent once" : `Sent ${count} times`;
 
-/** The items one click on "Show more" adds. */
-export const INTAKE_PAGE_SIZE = 8;
+/** How many the list asks the server for, and how many more one click on "Show more" adds. */
+export const INTAKE_PAGE_LIMIT = 25;
+
+/** The largest list the page asks for (the query allows 500). */
+export const INTAKE_LIMIT_MAX = 500;
+
+/**
+ * The list's state and size from the page's search params: an unknown state is "all", a limit is
+ * rounded into [{@link INTAKE_PAGE_LIMIT}, {@link INTAKE_LIMIT_MAX}].
+ */
+export function intakeListParams(params: Readonly<Record<string, string | string[] | undefined>>): {
+  readonly state: IntakeState | "all";
+  readonly limit: number;
+} {
+  const state = params["state"];
+  const limit = Number(params["limit"]);
+  return {
+    state:
+      typeof state === "string" && (INTAKE_STATE_ORDER as readonly string[]).includes(state)
+        ? (state as IntakeState)
+        : "all",
+    limit: Number.isInteger(limit)
+      ? Math.min(Math.max(limit, INTAKE_PAGE_LIMIT), INTAKE_LIMIT_MAX)
+      : INTAKE_PAGE_LIMIT,
+  };
+}

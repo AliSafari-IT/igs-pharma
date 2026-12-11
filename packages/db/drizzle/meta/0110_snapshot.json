@@ -1,6 +1,6 @@
 {
-  "id": "80943e4c-1545-4ff9-8564-ce02dcfcc495",
-  "prevId": "dff12cf8-e971-4502-a9c5-5aa9d20233f9",
+  "id": "3c33f075-12fe-4c78-ae9a-3a8ef8759631",
+  "prevId": "226c9ccc-fa73-47b7-9e6e-b1742528c266",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1482,8 +1482,8 @@
           "name": "field_intakes_one_open",
           "columns": [
             {
-              "expression": "lower(\"email\")",
-              "isExpression": true,
+              "expression": "email",
+              "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
@@ -1577,7 +1577,7 @@
         },
         "field_intakes_user_check": {
           "name": "field_intakes_user_check",
-          "value": "status NOT IN ('activated') OR user_id IS NOT NULL"
+          "value": "(status IN ('activated', 'existing')) = (user_id IS NOT NULL)"
         }
       },
       "isRLSEnabled": false

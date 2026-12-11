@@ -1,10 +1,11 @@
 import { type Ctx, command, conflict, notFound, query } from "@igs/kernel";
 import { PERMISSIONS } from "@igs/rbac";
-import { aliasedTable, and, count, desc, eq, lt, ne, or, sql } from "drizzle-orm";
+import { aliasedTable, and, desc, eq, gt, lt, lte, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
 import { inviteAddressToEarlyAccess } from "./early-access";
+import { lockIntakeAddress } from "./field-intake-activation";
 import { queueMail } from "./mail";
 import {
   FIELD_INTAKE_NOTE_MAX,
@@ -13,6 +14,7 @@ import {
   USER_LOCALES,
   type UserLocale,
   fieldIntakes,
+  mailTokens,
   users,
 } from "./schema";
 
@@ -24,7 +26,8 @@ import {
  * access may also open the shop for them (an early-access invitation of 30 days, fresh passkey).
  *
  * What is kept: the address and the language, and an optional short staff note; the address only
- * while the invitation is open. Audit entries carry identifiers and flags only (D-028); the mail goes
+ * while the invitation is open (an unanswered one keeps it until it is cancelled or purged,
+ * {@link FIELD_INTAKE_RETENTION_MS} after its window closed). Audit entries carry identifiers and flags only (D-028); the mail goes
  * through the outbox (D-019). Every staff role holds `customers.invite`.
  */
 
@@ -68,6 +71,8 @@ const link = z.string().url().max(2048).optional();
 const intakeOutput = z.object({
   intakeId: z.uuid(),
   outcome: z.enum(["invited", "renewed", "existing"]),
+  /** Early access asked for AND the shop is open for them now (a confirmed, active account). */
+  earlyAccessNow: z.boolean(),
 });
 
 /** The mail of an open invitation: with early access the early-access invitation, else the sign-up one. */
@@ -91,11 +96,12 @@ async function sendInvitation(
 }
 
 /**
- * Invites `email` to create a webshop account, in `locale`. An address nobody holds gets the
- * invitation mail; entering it again while it is open renews it (sent again, `renewed`). An address
- * that already has a customer account sends nothing and is listed as `existing` (with `earlyAccess`,
- * that customer gets the shop now and the approval mail, as on the early-access page). A staff
- * member's address is refused. `link` is the storefront's sign-up page in `locale`; `earlyAccessLink`
+ * Invites `email` to create a webshop account, in `locale`. An address nobody holds, or held by a
+ * customer who has not confirmed it yet, gets the invitation mail; entering it again while it is
+ * open renews it (sent again, `renewed`), but not within {@link FIELD_INTAKE_RESEND_GAP_MS} of the
+ * last send. An address of a confirmed customer sends nothing and is listed as `existing` (with
+ * `earlyAccess`, that customer gets the shop now and the approval mail, as on the early-access page).
+ * Early access never shortens what the person already has. A staff member's address is refused. `link` is the storefront's sign-up page in `locale`; `earlyAccessLink`
  * its early-access page.
  */
 export const registerFieldIntake = command({
@@ -111,20 +117,31 @@ export const registerFieldIntake = command({
   output: intakeOutput,
   permission: PERMISSIONS.customers.invite,
   async handler({ input, ctx }) {
+    // registering and activating one address never interleave (see `lockIntakeAddress`)
+    await lockIntakeAddress(ctx, input.email);
     const [holder] = await ctx.tx
-      .select({ id: users.id, kind: users.kind })
+      .select({
+        id: users.id,
+        kind: users.kind,
+        status: users.status,
+        emailVerified: users.emailVerified,
+      })
       .from(users)
       .where(eq(users.email, input.email));
     if (holder && holder.kind !== "customer") throw conflict("identity.field_intake.staff_address");
 
-    // before launch: the early-access half (permission, fresh passkey, grant or invitation)
-    const early = input.earlyAccess
-      ? await inviteAddressToEarlyAccess(ctx, input.email, INTAKE_EARLY_ACCESS)
-      : null;
-
     let intakeId: string;
     let outcome: "invited" | "renewed" | "existing";
-    if (holder) {
+    let earlyAccessNow = false;
+    // a customer who has not confirmed the address yet is tracked like an invitation: the
+    // confirmation activates it, as for a new account
+    if (holder?.emailVerified) {
+      // before launch: the early-access half (permission, fresh passkey, grant or invitation)
+      const early = input.earlyAccess
+        ? await inviteAddressToEarlyAccess(ctx, input.email, INTAKE_EARLY_ACCESS, {
+            keepLonger: true,
+          })
+        : null;
       const [row] = await ctx.tx
         .insert(fieldIntakes)
         .values({
@@ -144,6 +161,7 @@ export const registerFieldIntake = command({
       intakeId = row.id;
       outcome = "existing";
       if (early?.customerId) {
+        earlyAccessNow = true;
         await queueMail(ctx, {
           userId: early.customerId,
           template: "early_access_approved",
@@ -151,16 +169,29 @@ export const registerFieldIntake = command({
           validUntil: early.expiresAt,
         });
       } else if (early) {
-        // an account whose address is not confirmed yet: the invitation opens the shop once it is
+        // a suspended account: the invitation opens the shop if it can use it again
         await sendInvitation(ctx, input, input, early);
       }
     } else {
       // one open invitation per address (partial unique index): a second entry renews it
       const [open] = await ctx.tx
-        .select({ id: fieldIntakes.id, earlyAccess: fieldIntakes.earlyAccess })
+        .select({
+          id: fieldIntakes.id,
+          earlyAccess: fieldIntakes.earlyAccess,
+          invitedAt: fieldIntakes.invitedAt,
+        })
         .from(fieldIntakes)
         .where(and(eq(fieldIntakes.status, "invited"), eq(fieldIntakes.email, input.email)))
         .for("update");
+      // the same gap as "Send again": entering the address again is no way round it
+      if (open && ctx.now.getTime() - open.invitedAt.getTime() < FIELD_INTAKE_RESEND_GAP_MS) {
+        throw conflict("identity.field_intake.sent_recently");
+      }
+      const early = input.earlyAccess
+        ? await inviteAddressToEarlyAccess(ctx, input.email, INTAKE_EARLY_ACCESS, {
+            keepLonger: true,
+          })
+        : null;
       if (open) {
         await ctx.tx
           .update(fieldIntakes)
@@ -202,7 +233,7 @@ export const registerFieldIntake = command({
       entityId: intakeId,
       data: { intakeId, outcome, earlyAccess: input.earlyAccess, hasNote: input.note !== null },
     });
-    return { intakeId, outcome };
+    return { intakeId, outcome, earlyAccessNow };
   },
 });
 
@@ -246,7 +277,9 @@ export const resendFieldIntake = command({
     }
     const early =
       row.earlyAccess && ctx.can(PERMISSIONS.storefront.earlyAccessManage)
-        ? await inviteAddressToEarlyAccess(ctx, row.email, INTAKE_EARLY_ACCESS)
+        ? await inviteAddressToEarlyAccess(ctx, row.email, INTAKE_EARLY_ACCESS, {
+            keepLonger: true,
+          })
         : null;
     await ctx.tx
       .update(fieldIntakes)
@@ -268,8 +301,9 @@ export const resendFieldIntake = command({
 });
 
 /**
- * Withdraws an open invitation: the address is forgotten, and a later sign-up with it is an ordinary
- * one. An early-access invitation made with it stays: it is cancelled on the early-access page.
+ * Withdraws an open invitation: the address is forgotten, an invitation mail not sent yet is dropped
+ * (one already sent cannot be taken back), and a later sign-up with it is an ordinary one. An
+ * early-access invitation made with it stays, with its mail: it is cancelled on the early-access page.
  */
 export const cancelFieldIntake = command({
   name: "identity.field_intake.cancel",
@@ -282,6 +316,11 @@ export const cancelFieldIntake = command({
       .update(fieldIntakes)
       .set({ status: "cancelled", email: null, endedAt: ctx.now, updatedAt: ctx.now })
       .where(eq(fieldIntakes.id, row.id));
+    // an invitation mail the worker has not sent yet is not sent (a missing token is skipped); one
+    // already sent cannot be taken back
+    await ctx.tx
+      .delete(mailTokens)
+      .where(and(eq(mailTokens.template, "customer_invited"), eq(mailTokens.toEmail, row.email)));
     await ctx.audit.record({
       action: IDENTITY_AUDIT.fieldIntakeCancelled,
       entityType: "field_intake",
@@ -311,8 +350,15 @@ export interface FieldIntakeItem {
   readonly invitedBy: string | null;
 }
 
+/** One state's count, as the list query groups it. */
+interface IntakeGroup {
+  readonly status: FieldIntakeStatus;
+  readonly expired: boolean;
+  readonly n: number;
+}
+
 export interface FieldIntakeList {
-  /** The newest first, at most `limit`. */
+  /** The newest first, at most `limit`, only the `state` asked for (all without one). */
   readonly items: readonly FieldIntakeItem[];
   /** All intakes kept, by state (not limited). */
   readonly counts: Readonly<Record<FieldIntakeState, number>>;
@@ -322,10 +368,24 @@ export interface FieldIntakeList {
 /** The intakes for the back-office page, the newest first. */
 export const listFieldIntakes = query({
   name: "identity.field_intake.list",
-  input: z.object({ limit: z.number().int().min(1).max(200).default(100) }),
+  input: z.object({
+    limit: z.number().int().min(1).max(500).default(100),
+    /** Only this state (applied before the limit, so an old open invitation is never cut off). */
+    state: z.enum(["invited", "expired", "activated", "existing", "cancelled"]).optional(),
+  }),
   permission: PERMISSIONS.customers.invite,
   async handler({ input, ctx }): Promise<FieldIntakeList> {
     const inviter = aliasedTable(users, "inviter");
+    const cutoff = new Date(ctx.now.getTime() - FIELD_INTAKE_WINDOW_DAYS * DAY_MS);
+    const groupedCounts = sql`SELECT ${fieldIntakes.status} AS status, (${fieldIntakes.status} = 'invited' AND ${fieldIntakes.invitedAt} <= ${cutoff.toISOString()}::timestamptz) AS expired, count(*)::int AS n FROM ${fieldIntakes} GROUP BY 1, 2`;
+    const stateFilter =
+      input.state === "invited"
+        ? and(eq(fieldIntakes.status, "invited"), gt(fieldIntakes.invitedAt, cutoff))
+        : input.state === "expired"
+          ? and(eq(fieldIntakes.status, "invited"), lte(fieldIntakes.invitedAt, cutoff))
+          : input.state
+            ? eq(fieldIntakes.status, input.state)
+            : undefined;
     const rows = await ctx.tx
       .select({
         id: fieldIntakes.id,
@@ -339,21 +399,21 @@ export const listFieldIntakes = query({
         sendCount: fieldIntakes.sendCount,
         inviterName: inviter.name,
         inviterEmail: inviter.email,
+        // the counts in the same statement, so the rows and the counts are one snapshot
+        groups: sql<
+          readonly IntakeGroup[]
+        >`(SELECT coalesce(json_agg(g), '[]'::json) FROM (${groupedCounts}) g)`,
       })
       .from(fieldIntakes)
       .leftJoin(users, eq(users.id, fieldIntakes.userId))
       .leftJoin(inviter, eq(inviter.id, fieldIntakes.invitedBy))
+      .where(stateFilter)
       .orderBy(desc(fieldIntakes.invitedAt), desc(fieldIntakes.id))
       .limit(input.limit);
-    const cutoff = new Date(ctx.now.getTime() - FIELD_INTAKE_WINDOW_DAYS * DAY_MS);
-    const grouped = await ctx.tx
-      .select({
-        status: fieldIntakes.status,
-        expired: sql<boolean>`${fieldIntakes.status} = 'invited' AND ${fieldIntakes.invitedAt} <= ${cutoff.toISOString()}::timestamptz`,
-        n: count(),
-      })
-      .from(fieldIntakes)
-      .groupBy(sql`1`, sql`2`);
+    // an empty page has no rows to disagree with: then the counts are read on their own
+    const grouped: readonly IntakeGroup[] =
+      rows[0]?.groups ??
+      ((await ctx.tx.execute(groupedCounts)) as unknown as readonly IntakeGroup[]);
     const counts: Record<FieldIntakeState, number> = {
       invited: 0,
       expired: 0,
@@ -365,7 +425,7 @@ export const listFieldIntakes = query({
       counts[group.expired ? "expired" : group.status] += Number(group.n);
     }
     return {
-      items: rows.map(({ inviterName, inviterEmail, status, ...row }) => {
+      items: rows.map(({ inviterName, inviterEmail, status, groups: _groups, ...row }) => {
         const state = fieldIntakeState({ status, invitedAt: row.invitedAt }, ctx.now);
         return {
           ...row,

@@ -498,7 +498,10 @@ export const fieldIntakes = identity.table(
     updatedAt: updatedAt(),
   },
   (t) => [
-    uniqueIndex("field_intakes_one_open").on(sql`lower(${t.email})`).where(sql`status = 'invited'`),
+    // on the citext column itself: case-insensitive, and usable by `email = …` lookups
+    uniqueIndex("field_intakes_one_open")
+      .on(t.email)
+      .where(sql`status = 'invited'`),
     index("field_intakes_invited_at_idx").on(t.invitedAt),
     index("field_intakes_user_id_idx").on(t.userId),
     check("field_intakes_status_check", oneOf("status", FIELD_INTAKE_STATUSES)),
@@ -509,6 +512,10 @@ export const fieldIntakes = identity.table(
       "field_intakes_open_check",
       sql`(status = 'invited') = (email IS NOT NULL) AND (status = 'invited') = (ended_at IS NULL)`,
     ),
-    check("field_intakes_user_check", sql`status NOT IN ('activated') OR user_id IS NOT NULL`),
+    // an account for `activated` and `existing`; none while invited or once cancelled
+    check(
+      "field_intakes_user_check",
+      sql`(status IN ('activated', 'existing')) = (user_id IS NOT NULL)`,
+    ),
   ],
 );

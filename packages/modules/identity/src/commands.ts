@@ -65,10 +65,19 @@ const sensitiveOutput = z.object({ ok: z.literal(true) });
  */
 export function requireFreshMfa(ctx: Ctx): void {
   if (ctx.actor.type !== "user") throw forbidden("kernel.forbidden");
-  const checkedAt = ctx.actor.passkeyCheckedAt;
-  if (!checkedAt || ctx.now.getTime() - checkedAt.getTime() >= FRESH_MFA_MS) {
-    throw forbidden("identity.fresh_mfa_required");
-  }
+  if (!hasFreshMfa(ctx.actor, ctx.now)) throw forbidden("identity.fresh_mfa_required");
+}
+
+/**
+ * Whether `actor` checked their passkey within the fresh window at `now`: what {@link requireFreshMfa}
+ * enforces, for a caller that must know before it spends anything (a rate-limited form).
+ */
+export function hasFreshMfa(
+  actor: { readonly passkeyCheckedAt?: Date | null | undefined },
+  now: Date,
+): boolean {
+  const checkedAt = actor.passkeyCheckedAt;
+  return !!checkedAt && now.getTime() - checkedAt.getTime() < FRESH_MFA_MS;
 }
 
 const isPharmacistRole = (roleKey: RoleKey) => PHARMACIST_ROLES.includes(roleKey);

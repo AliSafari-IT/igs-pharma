@@ -500,7 +500,7 @@ const INTAKE_COPY = {
         subject: "Uw account bij de webwinkel van IGS-Pharma",
         lines: [
           "U vroeg ons in de apotheek of aan de telefoon om een account voor de webwinkel van IGS-Pharma.",
-          "Maak het aan met dit e-mailadres: u krijgt een code om het te bevestigen. Wij maken geen account aan zonder u, en we vragen nooit om een code of wachtwoord.",
+          "Maak het aan met dit e-mailadres en volg dan de instructies in de volgende e-mail om het te bevestigen. Wij maken geen account aan zonder u, en we vragen u nooit om een code of wachtwoord door te geven.",
         ],
         ignore:
           "Vroeg u hier niet om? Dan hoeft u niets te doen: er wordt geen account aangemaakt.",
@@ -509,7 +509,7 @@ const INTAKE_COPY = {
         subject: "Votre compte sur la boutique en ligne d'IGS-Pharma",
         lines: [
           "Vous nous avez demandé, à la pharmacie ou par téléphone, un compte pour la boutique en ligne d'IGS-Pharma.",
-          "Créez-le avec cette adresse e-mail : vous recevrez un code pour la confirmer. Nous ne créons aucun compte sans vous et ne vous demandons jamais de code ni de mot de passe.",
+          "Créez-le avec cette adresse e-mail, puis suivez les instructions de l'e-mail suivant pour la confirmer. Nous ne créons aucun compte sans vous et ne vous demandons jamais de nous communiquer un code ou un mot de passe.",
         ],
         ignore: "Vous n'avez rien demandé ? Vous n'avez rien à faire : aucun compte ne sera créé.",
       },
@@ -517,7 +517,7 @@ const INTAKE_COPY = {
         subject: "Ihr Konto im Webshop von IGS-Pharma",
         lines: [
           "Sie haben uns in der Apotheke oder am Telefon um ein Konto für den Webshop von IGS-Pharma gebeten.",
-          "Erstellen Sie es mit dieser E-Mail-Adresse: Sie erhalten einen Code, um sie zu bestätigen. Wir erstellen kein Konto ohne Sie und fragen nie nach einem Code oder Passwort.",
+          "Erstellen Sie es mit dieser E-Mail-Adresse und folgen Sie dann den Anweisungen in der nächsten E-Mail, um sie zu bestätigen. Wir erstellen kein Konto ohne Sie und bitten Sie nie, uns einen Code oder ein Passwort mitzuteilen.",
         ],
         ignore:
           "Sie haben nichts angefragt? Dann müssen Sie nichts tun: Es wird kein Konto erstellt.",
@@ -526,7 +526,7 @@ const INTAKE_COPY = {
         subject: "Your account on the IGS-Pharma webshop",
         lines: [
           "You asked us, at the pharmacy or on the phone, for an account on the IGS-Pharma webshop.",
-          "Create it with this e-mail address: you will get a code to confirm it. We never create an account without you, and we never ask for a code or a password.",
+          "Create it with this e-mail address, then follow the instructions in the next e-mail to confirm it. We never create an account without you, and we never ask you to tell us a code or a password.",
         ],
         ignore: "Did not ask for this? You do not need to do anything: no account is created.",
       },
