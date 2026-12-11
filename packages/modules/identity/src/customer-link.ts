@@ -108,3 +108,14 @@ export async function customerLinkState(
     .where(eq(users.id, userId));
   return row ?? null;
 }
+
+/**
+ * Whether `email` belongs to a STAFF row (any spelling: citext). The storefront asks it when an
+ * app-auth sign-in found no identity row for its id: a staff member who signed in to the webshop with
+ * their staff address gets an app-auth account of its own, which can never be linked
+ * (`identity.customer_email_taken`), and is told to use the back-office instead.
+ */
+export async function staffHoldsEmail(db: Pick<Db, "select">, email: string): Promise<boolean> {
+  const [row] = await db.select({ kind: users.kind }).from(users).where(eq(users.email, email));
+  return row?.kind === "staff";
+}

@@ -9,18 +9,22 @@ const getDb = vi.fn(() => ({}));
 vi.mock("@igs/db/client", () => ({ getDb }));
 
 const userFromToken = vi.fn();
+const revokeUser = vi.fn(async () => 1);
 const appAuth = {
   userFromToken,
+  revokeUser,
   handle: vi.fn(),
   cookieNames: { session: "__Host-igs-c.sid", pending: "p", challenge: "c" },
 };
 vi.mock("@asafarim/app-auth/server", () => ({ createAppAuth: vi.fn(() => appAuth) }));
 
 const customerLinkState = vi.fn();
+const staffHoldsEmail = vi.fn(async () => false);
 const loadActor = vi.fn();
 vi.mock("@igs/module-identity", async (original) => ({
   ...(await original<typeof import("@igs/module-identity")>()),
   customerLinkState,
+  staffHoldsEmail,
   loadActor,
   ensureRbacCatalogue: vi.fn(async () => {}),
 }));
@@ -133,5 +137,47 @@ describe("resolveCustomerSession (CUSTOMER_AUTH_MODE=app-auth)", () => {
     Reflect.deleteProperty(process.env, "CUSTOMER_AUTH_SECRET");
     const again = await setUp();
     expect(() => again.mod.getCustomerAppAuth()).toThrow(/CUSTOMER_AUTH_SECRET is not set/);
+  });
+});
+
+describe("a staff account signed in to the storefront (CUSTOMER_AUTH_MODE=app-auth)", () => {
+  const cookie = () => headers(`__Host-igs-c.sid=${TOKEN}`);
+
+  it("is recognised by its staff row, or by its address held by a staff row", async () => {
+    const { mod } = await setUp();
+    userFromToken.mockResolvedValue(USER);
+    customerLinkState.mockResolvedValue({ kind: "staff", emailVerified: true });
+    expect(await mod.customerSessionIsStaff(cookie())).toBe(true);
+
+    customerLinkState.mockResolvedValue(null);
+    staffHoldsEmail.mockResolvedValueOnce(true);
+    expect(await mod.customerSessionIsStaff(cookie())).toBe(true);
+    expect(staffHoldsEmail).toHaveBeenCalledWith(expect.anything(), USER.email);
+    // never a lookup that keeps the session alive
+    expect(userFromToken).toHaveBeenCalledWith(TOKEN, { touch: false });
+  });
+
+  it("a customer, an unknown address, an ended session or no cookie: not staff", async () => {
+    const { mod } = await setUp();
+    userFromToken.mockResolvedValue(USER);
+    customerLinkState.mockResolvedValue({ kind: "customer", emailVerified: true });
+    expect(await mod.customerSessionIsStaff(cookie())).toBe(false);
+    customerLinkState.mockResolvedValue(null);
+    expect(await mod.customerSessionIsStaff(cookie())).toBe(false);
+    userFromToken.mockResolvedValue(null);
+    expect(await mod.customerSessionIsStaff(cookie())).toBe(false);
+    expect(await mod.customerSessionIsStaff(headers())).toBe(false);
+  });
+
+  it("ends only a staff account's storefront sessions", async () => {
+    const { mod } = await setUp();
+    userFromToken.mockResolvedValue(USER);
+    customerLinkState.mockResolvedValue({ kind: "customer", emailVerified: true });
+    await mod.endStaffCustomerSession(cookie());
+    expect(revokeUser).not.toHaveBeenCalled();
+
+    customerLinkState.mockResolvedValue({ kind: "staff", emailVerified: true });
+    await mod.endStaffCustomerSession(cookie());
+    expect(revokeUser).toHaveBeenCalledWith(USER.id);
   });
 });
