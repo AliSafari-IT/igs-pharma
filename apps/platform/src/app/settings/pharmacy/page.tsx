@@ -33,6 +33,7 @@ export default async function PharmacyDetailsPage() {
       <main className="py-10">
         <Stack gap={6}>
           <PageHeader
+            back={{ href: "/settings", label: "All settings" }}
             title="Pharmacy details"
             description="Who runs the shop, where it is and when it is open. Customers see these on every page of the shop, in the checkout and in the app; Belgian law requires them."
           />

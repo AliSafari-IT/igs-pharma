@@ -23,6 +23,7 @@ import {
   registerAuditActions as registerOrdersAuditActions,
 } from "@igs/module-orders";
 import { registerAuditActions as registerPharmacyAuditActions } from "@igs/module-pharmacy";
+import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { configureStorefront } from "@igs/module-storefront";
 import { logger } from "@igs/observability/logger";
 
@@ -71,6 +72,7 @@ export function ensureAuthConfigured(): void {
   // inventory's reservation commands, which audit too
   registerOrdersAuditActions(registerAuditAction);
   registerPharmacyAuditActions(registerAuditAction);
+  registerPromoAuditActions(registerAuditAction);
   registerInventoryAuditActions(registerAuditAction);
   configureKernel({ audit: createAuditPort({ hmacKey: env.AUDIT_HMAC_KEY }) });
   // The name says "auth" but this is the web app's one synchronous composition root: every request

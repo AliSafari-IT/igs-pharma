@@ -22,6 +22,7 @@
     "@igs/module-inventory": "workspace:*",
     "@igs/module-orders": "workspace:*",
     "@igs/module-pharmacy": "workspace:*",
+    "@igs/module-promo": "workspace:*",
     "@igs/module-pricing": "workspace:*",
     "@igs/module-privacy": "workspace:*",
     "@igs/module-storefront": "workspace:*",

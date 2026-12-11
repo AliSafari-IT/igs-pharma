@@ -52,6 +52,7 @@ describe("hasPermission (code catalogue installed)", () => {
     "staff.manage",
     "storefront.early_access.manage",
     "storefront.pharmacy_details.manage",
+    "storefront.promo.manage",
   ];
 
   it("the owner's permission set is pinned exactly (C7, D-030)", () => {

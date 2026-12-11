@@ -38,6 +38,7 @@ export default async function DeliverySettingsPage() {
       <main className="py-10">
         <Stack gap={6}>
           <PageHeader
+            back={{ href: "/settings", label: "All settings" }}
             title="Delivery"
             description="What home delivery costs and from which order value it is free. Collecting the order at the pharmacy is always free."
           />

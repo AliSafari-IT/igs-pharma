@@ -21,6 +21,7 @@ import { pgboss } from "./pgboss";
 import { pharmacy } from "./pharmacy";
 import { pricing } from "./pricing";
 import { privacy } from "./privacy";
+import { promo } from "./promo";
 import { system } from "./system";
 import type { SchemaGrants } from "./types";
 
@@ -36,5 +37,6 @@ export const APP_SCHEMAS: readonly SchemaGrants[] = [
   pharmacy,
   pricing,
   privacy,
+  promo,
   system,
 ];

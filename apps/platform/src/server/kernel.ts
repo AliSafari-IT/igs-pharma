@@ -29,6 +29,7 @@ import {
 import { registerAuditActions as registerPharmacyAuditActions } from "@igs/module-pharmacy";
 import { registerAuditActions as registerPricingAuditActions } from "@igs/module-pricing";
 import { registerAuditActions as registerPrivacyAuditActions } from "@igs/module-privacy";
+import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { logger } from "@igs/observability/logger";
 
 /** The actor Better Auth's factor changes are audited as (36b); `system_auth` can do nothing else. */
@@ -73,6 +74,7 @@ export function ensureAuthConfigured(): void {
   registerInventoryAuditActions(registerAuditAction);
   registerOrdersAuditActions(registerAuditAction);
   registerPharmacyAuditActions(registerAuditAction);
+  registerPromoAuditActions(registerAuditAction);
   registerPricingAuditActions(registerAuditAction);
   registerPrivacyAuditActions(registerAuditAction);
   configureKernel({ audit: createAuditPort({ hmacKey: env.AUDIT_HMAC_KEY }) });

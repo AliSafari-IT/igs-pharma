@@ -1,4 +1,5 @@
 import { getFeatureFlags } from "@igs/config";
+import { PROMO_LOCALES, type PromoLocale } from "@igs/config";
 import { locales } from "@igs/i18n";
 import type { StorefrontCategoryNode } from "@igs/module-storefront";
 import { logger } from "@igs/observability/logger";
@@ -10,12 +11,15 @@ import type { ReactNode } from "react";
 import type { ContentLocale } from "@igs/module-catalog";
 import { EARLY_ACCESS_HEADER, GATE_HEADER } from "../early-access";
 import { hasCustomerSessionCookie } from "../lib/account-area";
+import { promoAllowedOnPath, promoHref } from "../lib/promo-area";
 import { PREVIEW_HEADER } from "../preview";
 import { cartItemCount } from "../server/cart";
+import { livePromo } from "../server/promo";
 import { categoryTree } from "../server/storefront";
 import { BrandIcon } from "./brand";
 import { CategoryNav } from "./category-nav";
 import { ON_DUTY_DISPLAY, ON_DUTY_TEL } from "./pharmacy-panel";
+import { PromoModal } from "./promo-modal";
 import { SearchForm } from "./search-form";
 import { SiteFooter } from "./site-footer";
 
@@ -247,6 +251,14 @@ export async function StorefrontFrame({
     );
   }
 
+  // the "What's new" promo (#268): only on an open shop (no early-access, preview or gate frame),
+  // never on the cart, checkout, orders or account pages
+  const promo =
+    !early && !guest && promoAllowedOnPath(path) && PROMO_LOCALES.includes(locale as PromoLocale)
+      ? await livePromo(locale as PromoLocale)
+      : null;
+  const tPromo = promo ? await getTranslations({ locale, namespace: "promo" }) : null;
+
   // pb-16: room under the footer for the phone tab bar
   return (
     <div data-testid="shell" className="flex min-h-screen flex-col pb-16 md:pb-0">
@@ -421,6 +433,26 @@ export async function StorefrontFrame({
           ) : null}
         </ul>
       </nav>
+      {promo && tPromo ? (
+        <PromoModal
+          promo={{
+            version: promo.version,
+            title: promo.title,
+            text: promo.text,
+            button: promo.button && {
+              label: promo.button.label,
+              href: promoHref(promo.button.href, locale, locales),
+            },
+            videoSrc: promo.videoSrc,
+          }}
+          locale={locale}
+          labels={{
+            close: tPromo("close"),
+            soundOn: tPromo("soundOn"),
+            soundOff: tPromo("soundOff"),
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -443,5 +443,10 @@
     "resultRateLimited": "Te veel pogingen. Probeer het later opnieuw.",
     "resultPassRefused": "U heeft op dit moment geen vroege toegang.",
     "resultFailed": "Er ging iets mis. Probeer het opnieuw."
+  },
+  "promo": {
+    "close": "Sluiten",
+    "soundOn": "Geluid aan",
+    "soundOff": "Geluid uit"
   }
 }

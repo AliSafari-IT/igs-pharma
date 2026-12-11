@@ -443,5 +443,10 @@
     "resultRateLimited": "Too many attempts. Please try again later.",
     "resultPassRefused": "You do not have early access at the moment.",
     "resultFailed": "Something went wrong. Please try again."
+  },
+  "promo": {
+    "close": "Close",
+    "soundOn": "Turn sound on",
+    "soundOff": "Turn sound off"
   }
 }
