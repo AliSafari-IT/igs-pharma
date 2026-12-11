@@ -36,7 +36,7 @@ export {
   suspendUser,
 } from "./commands";
 export { MailRequested, requestMail, requestSignInCode } from "./mail";
-export { customerLinkState, linkAppAuthCustomer } from "./customer-link";
+export { customerLinkState, linkAppAuthCustomer, staffHoldsEmail } from "./customer-link";
 export { type RateLimit, consumeRateLimit } from "./rate-limit";
 export {
   DEFAULT_EARLY_ACCESS_DURATION,

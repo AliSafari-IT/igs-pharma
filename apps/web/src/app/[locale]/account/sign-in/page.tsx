@@ -1,4 +1,5 @@
 import { customerAuthMode } from "@igs/auth";
+import { Alert } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
 import { AccountPage } from "../../../../components/account/account-page";
@@ -10,6 +11,7 @@ import { currentStorefrontGate } from "../../../../launch-gate";
 import { safeNext } from "../../../../lib/account-area";
 import { accountLocale, accountMetadata } from "../../../../server/account";
 import { backOfficeSignInUrl } from "../../../../server/back-office-url";
+import { showsStaffMessage } from "../../../../staff-session";
 
 interface Props {
   readonly params: Promise<{ locale: string }>;
@@ -29,7 +31,9 @@ export async function generateMetadata({ params }: Props) {
 export default async function SignInPage({ params, searchParams }: Props) {
   const locale = accountLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "account" });
-  const next = safeNext((await searchParams)["next"]);
+  const query = await searchParams;
+  const next = safeNext(query["next"]);
+  const staffAccount = showsStaffMessage(query);
   const appAuth = customerAuthMode() === "app-auth";
   const staffUrl = backOfficeSignInUrl();
   // app-auth lands on the account home, the password form on the storefront home, unless `next`
@@ -38,6 +42,23 @@ export default async function SignInPage({ params, searchParams }: Props) {
   return (
     <StorefrontFrame locale={locale} path="/account/sign-in">
       <AccountPage title={t("signInTitle")} {...(appAuth ? { intro: t("signInIntroCode") } : {})}>
+        {staffAccount ? (
+          <Alert
+            variant="error"
+            role="alert"
+            title={t("staffAccountTitle")}
+            data-testid="staff-account"
+          >
+            <p>{t("staffAccountBody")}</p>
+            {staffUrl ? (
+              <p>
+                <a href={staffUrl} className="underline underline-offset-2">
+                  {t("staffSignIn")}
+                </a>
+              </p>
+            ) : null}
+          </Alert>
+        ) : null}
         {appAuth ? (
           <AppAuthSignIn locale={locale} returnTo={returnTo} />
         ) : (

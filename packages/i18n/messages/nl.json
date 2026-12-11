@@ -142,6 +142,8 @@
     "signInTitle": "Aanmelden",
     "staffPrompt": "Medewerker van de apotheek?",
     "staffSignIn": "Aanmelden in de back-office",
+    "staffAccountTitle": "Dit is een personeelsaccount",
+    "staffAccountBody": "Personeelsaccounts werken niet in de webwinkel, daarom bent u hier afgemeld. Meld u aan in de back-office. Om als klant te winkelen, gebruikt u een account met een ander e-mailadres.",
     "forgotTitle": "Wachtwoord vergeten",
     "forgotIntro": "Vul uw e-mailadres in. Als er een account bij hoort, sturen we u een link om een nieuw wachtwoord te kiezen.",
     "resetTitle": "Nieuw wachtwoord kiezen",
