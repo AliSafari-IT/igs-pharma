@@ -4,8 +4,8 @@ import { logger } from "@igs/observability/logger";
 import { pharmacyIdentity } from "./server/pharmacy";
 
 /**
- * The storefront's gate with the launch check (igs-pharma#238), for the proxy, `/robots.txt` and the
- * early-access pass route: they must agree, so they all ask here. `SITE_GATE=off` is refused while a
+ * The storefront's gate with the launch check (igs-pharma#238), for the proxy and `/robots.txt`: they
+ * must agree, so they both ask here. `SITE_GATE=off` is refused while a
  * launch item is missing and `LAUNCH_CHECK` enforces (the default in production).
  *
  * Loud on purpose: the first request after a start (and every change of state) logs an `error` when

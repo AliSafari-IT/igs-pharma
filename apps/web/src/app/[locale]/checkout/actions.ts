@@ -19,6 +19,7 @@ import {
 } from "../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { requestOrigin } from "../../../server/customer";
+import { inGuestPreview } from "../../../server/preview-mode";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -62,6 +63,9 @@ export async function placeOrderAction(_previous: PlaceState, form: FormData): P
   if (Object.keys(errors).length > 0 || Object.keys(problems).length > 0) {
     return { values, errors, failure: null, ...shown };
   }
+  // before launch the shop is a preview: everything up to here works, but no order is placed (no
+  // stock taken, nothing to pay: payments are not active yet)
+  if (await inGuestPreview()) return { values, errors, failure: "notOpenYet", ...shown };
 
   const { actor, token } = await cartActor();
   let orderId: string | null = null;

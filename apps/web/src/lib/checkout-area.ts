@@ -84,6 +84,7 @@ export type PlaceFailure =
   | "notFound"
   | "invalid"
   | "feeChanged"
+  | "notOpenYet"
   | "failed";
 
 export function placeFailureOf(code: string): PlaceFailure {

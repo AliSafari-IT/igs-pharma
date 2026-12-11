@@ -10,14 +10,6 @@ export const MAIL_TEMPLATES = [
   "verify_email",
   "reset_password",
   "account_exists",
-  // early access to the shop before launch (igs-pharma#199)
-  "early_access_received",
-  "early_access_approved",
-  "early_access_rejected",
-  "early_access_revoked",
-  "early_access_staff_notice",
-  // an owner invited this address (igs-pharma#211); it may have no account yet
-  "early_access_invited",
   // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address, in a language
   "sign_in_code",
   "register_code",
@@ -32,10 +24,8 @@ export type MailTemplateName = (typeof MAIL_TEMPLATES)[number];
 export interface MailData {
   /** The person's name, for the greeting. */
   readonly name: string;
-  /** The link to follow; required by `verify_email` and `reset_password`, optional for early access. */
+  /** The link to follow; required by `verify_email` and `reset_password`, optional for an invitation. */
   readonly url?: string | undefined;
-  /** The end of an early-access approval; absent = until the shop opens to everyone. */
-  readonly validUntil?: Date | undefined;
   /** The 6-digit code; required by `sign_in_code`, `register_code` and `staff_enrol_code`, never in the subject. */
   readonly code?: string | undefined;
 }
@@ -49,11 +39,10 @@ export interface RenderedMail {
 interface Copy {
   readonly subject: string;
   readonly greeting: (name: string) => string;
-  /** The body; a function when it states a date (`until` is formatted, or `null` = until launch). */
-  readonly lines: readonly string[] | ((until: string | null) => readonly string[]);
+  readonly lines: readonly string[];
   /** Label of the link, when the template has one. */
   readonly action?: string;
-  /** The link is shown when given, but the mail may go without it (early access). */
+  /** The link is shown when given, but the mail may go without it (an invitation). */
   readonly linkOptional?: true;
   /** The mail carries a 6-digit code (shown on its own line, after `lines`); it never goes without one. */
   readonly code?: true;
@@ -73,20 +62,8 @@ const SIGN: Record<MailLocale, string> = {
   de: "Das Team von IGS-Pharma",
   en: "The IGS-Pharma team",
 };
-const SHOP_LINK: Record<MailLocale, string> = {
-  nl: "Naar de webwinkel",
-  fr: "Vers la boutique en ligne",
-  de: "Zum Webshop",
-  en: "Go to the webshop",
-};
-const STATUS_LINK: Record<MailLocale, string> = {
-  nl: "Bekijk uw aanvraag",
-  fr: "Voir votre demande",
-  de: "Ihre Anfrage ansehen",
-  en: "See your request",
-};
-
-const earlyAccess = (
+/** A mail with an optional link (shown when given). */
+const linkMail = (
   copy: Record<MailLocale, Pick<Copy, "subject" | "lines" | "ignore">>,
   link?: Record<MailLocale, string>,
 ): Record<MailLocale, Copy> => {
@@ -101,265 +78,6 @@ const earlyAccess = (
   }
   return out;
 };
-
-/**
- * The early-access mails (igs-pharma#199). They say what happened and nothing more: never the note,
- * never a staff member's reason (the person reads that on their own page, signed in).
- */
-const EARLY_ACCESS_COPY = {
-  early_access_received: earlyAccess(
-    {
-      nl: {
-        subject: "We hebben uw aanvraag voor vroege toegang ontvangen",
-        lines: [
-          "U vroeg om de webwinkel van IGS-Pharma te bekijken voor de officiële opening.",
-          "Een medewerker bekijkt uw aanvraag. U krijgt een e-mail zodra er een beslissing is.",
-        ],
-        ignore: "Heeft u dit niet zelf gevraagd? Neem dan contact op met de apotheek.",
-      },
-      fr: {
-        subject: "Nous avons reçu votre demande d'accès anticipé",
-        lines: [
-          "Vous avez demandé à voir la boutique en ligne d'IGS-Pharma avant son ouverture officielle.",
-          "Un membre de l'équipe examine votre demande. Vous recevrez un e-mail dès qu'une décision sera prise.",
-        ],
-        ignore: "Vous n'êtes pas à l'origine de cette demande ? Contactez la pharmacie.",
-      },
-      de: {
-        subject: "Wir haben Ihre Anfrage für den frühen Zugang erhalten",
-        lines: [
-          "Sie haben gebeten, den Webshop von IGS-Pharma vor der offiziellen Eröffnung zu sehen.",
-          "Ein Mitarbeiter prüft Ihre Anfrage. Sie erhalten eine E-Mail, sobald eine Entscheidung gefallen ist.",
-        ],
-        ignore: "Sie haben das nicht selbst veranlasst? Wenden Sie sich bitte an die Apotheke.",
-      },
-      en: {
-        subject: "We received your early access request",
-        lines: [
-          "You asked to see the IGS-Pharma webshop before it officially opens.",
-          "A member of staff will look at your request. You will get an e-mail once it has been decided.",
-        ],
-        ignore: "Did not ask for this? Please contact the pharmacy.",
-      },
-    },
-    STATUS_LINK,
-  ),
-  early_access_approved: earlyAccess(
-    {
-      nl: {
-        subject: "U heeft vroege toegang tot de webwinkel",
-        lines: (until) => [
-          "Uw aanvraag is goedgekeurd: u kunt de webwinkel van IGS-Pharma nu al bekijken.",
-          until
-            ? `Meld u aan met uw account. De toegang loopt tot ${until}.`
-            : "Meld u aan met uw account. De toegang loopt tot de webwinkel voor iedereen opengaat.",
-        ],
-        ignore: "Heeft u dit niet zelf gevraagd? Neem dan contact op met de apotheek.",
-      },
-      fr: {
-        subject: "Vous avez un accès anticipé à la boutique en ligne",
-        lines: (until) => [
-          "Votre demande a été acceptée : vous pouvez déjà voir la boutique en ligne d'IGS-Pharma.",
-          until
-            ? `Connectez-vous avec votre compte. L'accès est valable jusqu'au ${until}.`
-            : "Connectez-vous avec votre compte. L'accès est valable jusqu'à l'ouverture de la boutique à tous.",
-        ],
-        ignore: "Vous n'êtes pas à l'origine de cette demande ? Contactez la pharmacie.",
-      },
-      de: {
-        subject: "Sie haben frühen Zugang zum Webshop",
-        lines: (until) => [
-          "Ihre Anfrage wurde angenommen: Sie können den Webshop von IGS-Pharma schon jetzt sehen.",
-          until
-            ? `Melden Sie sich mit Ihrem Konto an. Der Zugang gilt bis zum ${until}.`
-            : "Melden Sie sich mit Ihrem Konto an. Der Zugang gilt, bis der Webshop für alle öffnet.",
-        ],
-        ignore: "Sie haben das nicht selbst veranlasst? Wenden Sie sich bitte an die Apotheke.",
-      },
-      en: {
-        subject: "You have early access to the webshop",
-        lines: (until) => [
-          "Your request was approved: you can see the IGS-Pharma webshop already.",
-          until
-            ? `Sign in with your account. Your access lasts until ${until}.`
-            : "Sign in with your account. Your access lasts until the webshop opens to everyone.",
-        ],
-        ignore: "Did not ask for this? Please contact the pharmacy.",
-      },
-    },
-    SHOP_LINK,
-  ),
-  early_access_rejected: earlyAccess(
-    {
-      nl: {
-        subject: "Uw aanvraag voor vroege toegang",
-        lines: [
-          "Uw aanvraag om de webwinkel van IGS-Pharma voor de opening te bekijken, werd niet goedgekeurd.",
-          "Meld u aan op de webwinkel om de toelichting te lezen. U bent welkom zodra de webwinkel voor iedereen opengaat.",
-        ],
-        ignore: "Heeft u dit niet zelf gevraagd? Dan kunt u deze e-mail negeren.",
-      },
-      fr: {
-        subject: "Votre demande d'accès anticipé",
-        lines: [
-          "Votre demande de voir la boutique en ligne d'IGS-Pharma avant son ouverture n'a pas été acceptée.",
-          "Connectez-vous sur la boutique pour lire l'explication. Vous êtes le bienvenu dès que la boutique ouvre à tous.",
-        ],
-        ignore: "Vous n'êtes pas à l'origine de cette demande ? Vous pouvez ignorer cet e-mail.",
-      },
-      de: {
-        subject: "Ihre Anfrage für den frühen Zugang",
-        lines: [
-          "Ihre Anfrage, den Webshop von IGS-Pharma vor der Eröffnung zu sehen, wurde nicht angenommen.",
-          "Melden Sie sich im Webshop an, um die Erläuterung zu lesen. Sie sind willkommen, sobald der Webshop für alle öffnet.",
-        ],
-        ignore: "Sie haben das nicht selbst veranlasst? Dann können Sie diese E-Mail ignorieren.",
-      },
-      en: {
-        subject: "Your early access request",
-        lines: [
-          "Your request to see the IGS-Pharma webshop before it opens was not approved.",
-          "Sign in on the webshop to read why. You are welcome as soon as the webshop opens to everyone.",
-        ],
-        ignore: "Did not ask for this? You can ignore this e-mail.",
-      },
-    },
-    STATUS_LINK,
-  ),
-  early_access_revoked: earlyAccess(
-    {
-      nl: {
-        subject: "Uw vroege toegang tot de webwinkel is beëindigd",
-        lines: [
-          "Uw vroege toegang tot de webwinkel van IGS-Pharma werd beëindigd. Binnen een kwartier ziet u de pagina 'Binnenkort geopend'.",
-          "Meld u aan op de webwinkel om de toelichting te lezen. Uw account en uw bestellingen blijven bewaard.",
-        ],
-        ignore: "Vragen? Neem contact op met de apotheek.",
-      },
-      fr: {
-        subject: "Votre accès anticipé à la boutique a pris fin",
-        lines: [
-          "Votre accès anticipé à la boutique en ligne d'IGS-Pharma a pris fin. D'ici un quart d'heure, vous verrez la page « Bientôt ouvert ».",
-          "Connectez-vous sur la boutique pour lire l'explication. Votre compte et vos commandes sont conservés.",
-        ],
-        ignore: "Des questions ? Contactez la pharmacie.",
-      },
-      de: {
-        subject: "Ihr früher Zugang zum Webshop wurde beendet",
-        lines: [
-          "Ihr früher Zugang zum Webshop von IGS-Pharma wurde beendet. Innerhalb einer Viertelstunde sehen Sie die Seite „Bald geöffnet“.",
-          "Melden Sie sich im Webshop an, um die Erläuterung zu lesen. Ihr Konto und Ihre Bestellungen bleiben erhalten.",
-        ],
-        ignore: "Fragen? Wenden Sie sich bitte an die Apotheke.",
-      },
-      en: {
-        subject: "Your early access to the webshop has ended",
-        lines: [
-          "Your early access to the IGS-Pharma webshop has ended. Within a quarter of an hour you will see the 'Opening soon' page.",
-          "Sign in on the webshop to read why. Your account and your orders are kept.",
-        ],
-        ignore: "Questions? Please contact the pharmacy.",
-      },
-    },
-    STATUS_LINK,
-  ),
-  // to staff (always rendered in English, like the back-office); it names nobody
-  early_access_staff_notice: earlyAccess({
-    nl: {
-      subject: "Nieuwe aanvraag voor vroege toegang",
-      lines: [
-        "Er wacht een nieuwe aanvraag voor vroege toegang tot de webwinkel.",
-        "Open 'Early access' in de back-office om ze te bekijken.",
-      ],
-      ignore: "U krijgt deze e-mail omdat uw adres op de meldingslijst voor vroege toegang staat.",
-    },
-    fr: {
-      subject: "Nouvelle demande d'accès anticipé",
-      lines: [
-        "Une nouvelle demande d'accès anticipé à la boutique en ligne attend une décision.",
-        "Ouvrez « Early access » dans le back-office pour la voir.",
-      ],
-      ignore:
-        "Vous recevez cet e-mail parce que votre adresse figure sur la liste de notification de l'accès anticipé.",
-    },
-    de: {
-      subject: "Neue Anfrage für den frühen Zugang",
-      lines: [
-        "Eine neue Anfrage für den frühen Zugang zum Webshop wartet auf eine Entscheidung.",
-        "Öffnen Sie „Early access“ im Back-Office, um sie anzusehen.",
-      ],
-      ignore:
-        "Sie erhalten diese E-Mail, weil Ihre Adresse auf der Benachrichtigungsliste für den frühen Zugang steht.",
-    },
-    en: {
-      subject: "New early access request",
-      lines: [
-        "A new request for early access to the webshop is waiting for a decision.",
-        "Open 'Early access' in the back-office to see it.",
-      ],
-      ignore: "You get this e-mail because your address is on the early access notification list.",
-    },
-  }),
-  /**
-   * igs-pharma#211: to an address an owner invited. No token: the person creates an account with THIS
-   * address and confirms it, and the shop opens. Greets nobody by name (there may be no account).
-   */
-  early_access_invited: earlyAccess(
-    {
-      nl: {
-        subject: "U bent uitgenodigd om de webwinkel van IGS-Pharma vóór de opening te bekijken",
-        lines: (until) => [
-          "IGS-Pharma nodigt u uit om de webwinkel te bekijken voor hij officieel opengaat.",
-          "Maak een account aan met dit e-mailadres en bevestig het, binnen 30 dagen. Daarna ziet u de webwinkel meteen. Heeft u al een account met dit adres? Meld u dan gewoon aan.",
-          until
-            ? `De toegang loopt tot ${until}.`
-            : "De toegang loopt tot de webwinkel voor iedereen opengaat.",
-        ],
-        ignore: "Verwachtte u deze uitnodiging niet? Dan hoeft u niets te doen.",
-      },
-      fr: {
-        subject:
-          "Vous êtes invité à découvrir la boutique en ligne d'IGS-Pharma avant son ouverture",
-        lines: (until) => [
-          "IGS-Pharma vous invite à voir sa boutique en ligne avant son ouverture officielle.",
-          "Créez un compte avec cette adresse e-mail et confirmez-la, dans les 30 jours. Vous verrez ensuite la boutique tout de suite. Vous avez déjà un compte avec cette adresse ? Connectez-vous simplement.",
-          until
-            ? `L'accès est valable jusqu'au ${until}.`
-            : "L'accès est valable jusqu'à l'ouverture de la boutique à tous.",
-        ],
-        ignore: "Vous n'attendiez pas cette invitation ? Vous n'avez rien à faire.",
-      },
-      de: {
-        subject: "Sie sind eingeladen, den Webshop von IGS-Pharma vor der Eröffnung zu sehen",
-        lines: (until) => [
-          "IGS-Pharma lädt Sie ein, den Webshop vor der offiziellen Eröffnung zu sehen.",
-          "Erstellen Sie innerhalb von 30 Tagen ein Konto mit dieser E-Mail-Adresse und bestätigen Sie sie. Danach sehen Sie den Webshop sofort. Sie haben schon ein Konto mit dieser Adresse? Melden Sie sich einfach an.",
-          until
-            ? `Der Zugang gilt bis zum ${until}.`
-            : "Der Zugang gilt, bis der Webshop für alle öffnet.",
-        ],
-        ignore: "Sie haben diese Einladung nicht erwartet? Dann müssen Sie nichts tun.",
-      },
-      en: {
-        subject: "You are invited to see the IGS-Pharma webshop before it opens",
-        lines: (until) => [
-          "IGS-Pharma invites you to see its webshop before it officially opens.",
-          "Create an account with this e-mail address and confirm it, within 30 days. You then see the webshop straight away. Already have an account with this address? Just sign in.",
-          until
-            ? `Your access lasts until ${until}.`
-            : "Your access lasts until the webshop opens to everyone.",
-        ],
-        ignore: "Not expecting this invitation? You do not need to do anything.",
-      },
-    },
-    {
-      nl: "Account aanmaken of aanmelden",
-      fr: "Créer un compte ou se connecter",
-      de: "Konto erstellen oder anmelden",
-      en: "Create an account or sign in",
-    },
-  ),
-} satisfies Record<string, Record<MailLocale, Copy>>;
 
 /**
  * The sign-in code mails (customer sign-in with `@asafarim/app-auth`). The code is the only secret in
@@ -496,7 +214,7 @@ const CODE_COPY = {
  * address and confirms it themselves. The link is the storefront's sign-up page.
  */
 const INTAKE_COPY = {
-  customer_invited: earlyAccess(
+  customer_invited: linkMail(
     {
       nl: {
         subject: "Uw account bij de webwinkel van IGS-Pharma",
@@ -545,7 +263,7 @@ const INTAKE_COPY = {
    * account (they could not find the confirmation mail, or forgot how to sign in). The link opens the
    * webshop's sign-in page; the person signs in themselves, nothing is done for them.
    */
-  customer_sign_in: earlyAccess(
+  customer_sign_in: linkMail(
     {
       nl: {
         subject: "Aanmelden bij de webwinkel van IGS-Pharma",
@@ -585,7 +303,6 @@ const INTAKE_COPY = {
 } satisfies Record<"customer_invited" | "customer_sign_in", Record<MailLocale, Copy>>;
 
 const COPY: Record<MailTemplateName, Record<MailLocale, Copy>> = {
-  ...EARLY_ACCESS_COPY,
   ...CODE_COPY,
   ...INTAKE_COPY,
   verify_email: {
@@ -739,14 +456,6 @@ const escapeHtml = (value: string): string => value.replace(/[&<>"']/g, (c) => E
 /** Strips line breaks from a header-ish value (a name never starts a new line in the greeting). */
 const oneLine = (value: string): string => value.replace(/[\r\n]+/g, " ").trim();
 
-/** A date as the person reads it: "31 oktober 2026", in Brussels time. */
-function formatDate(date: Date, locale: MailLocale): string {
-  return new Intl.DateTimeFormat(`${locale}-BE`, {
-    dateStyle: "long",
-    timeZone: "Europe/Brussels",
-  }).format(date);
-}
-
 export const isMailLocale = (value: string): value is MailLocale =>
   (MAIL_LOCALES as readonly string[]).includes(value);
 
@@ -770,10 +479,7 @@ export function renderMail(
   if (copy.code && !(code && /^[0-9]{6}$/.test(code))) {
     throw new Error(`mail.code_missing: template ${template}`);
   }
-  const lines =
-    typeof copy.lines === "function"
-      ? copy.lines(data.validUntil ? formatDate(data.validUntil, language) : null)
-      : copy.lines;
+  const lines = copy.lines;
   const name = oneLine(data.name) || "";
   const greeting = copy.greeting(name).replace(/\s+,/, ",");
 

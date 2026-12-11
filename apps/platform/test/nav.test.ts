@@ -22,13 +22,12 @@ describe("visibleNav", () => {
       PERMISSIONS.privacy.consentRead,
       PERMISSIONS.staff.manage,
       PERMISSIONS.customers.read,
-      PERMISSIONS.storefront.earlyAccessManage,
       PERMISSIONS.orders.deliverySettingsManage,
     );
     expect(labels(visibleNav([], all))).toEqual([
       "Shop: Orders, Stock, Recalls",
       "Catalogue: Products, Categories",
-      "Admin: Data requests, Consents, Staff, Customers, Early access, Your account",
+      "Admin: Data requests, Consents, Staff, Customers, Your account",
       "Settings: All settings, Delivery, Launch checklist",
     ]);
   });

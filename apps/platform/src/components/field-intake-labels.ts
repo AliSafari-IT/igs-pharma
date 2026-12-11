@@ -64,7 +64,6 @@ export const isIntakeLocale = (value: string): value is IntakeLocale =>
 
 /** The storefront page the invitation links to, in the person's language. */
 export const signUpPath = (locale: IntakeLocale) => `/${locale}/account/sign-up`;
-export const earlyAccessPath = (locale: IntakeLocale) => `/${locale}/early-access`;
 
 /** The longest note (mirrors `FIELD_INTAKE_NOTE_MAX`). */
 export const INTAKE_NOTE_MAX = 200;
@@ -94,26 +93,14 @@ export function checkIntakeForm(values: IntakeFormValues): IntakeFormErrors {
 }
 
 /** What the form says after a successful submit. */
-export function intakeOutcomeMessage(
-  outcome: "invited" | "renewed" | "existing",
-  earlyAccess: boolean,
-  /** The shop is open for them right now (a confirmed, active account). */
-  earlyAccessNow = false,
-): string {
+export function intakeOutcomeMessage(outcome: "invited" | "renewed" | "existing"): string {
   switch (outcome) {
     case "invited":
-      return earlyAccess
-        ? "Invitation sent. Once they confirm this address, they can see the shop before launch."
-        : "Invitation sent. They create their account with the link in the mail.";
+      return "Invitation sent. They create their account with the link in the mail.";
     case "renewed":
       return "They were already invited: the mail was sent again and they have 30 more days.";
     case "existing":
-      if (!earlyAccess) {
-        return "This address already has an account. No mail was sent: they can sign in with it.";
-      }
-      return earlyAccessNow
-        ? "This address already has an account. No invitation was needed; they can now see the shop before launch."
-        : "This address already has an account that cannot sign in right now. An early-access invitation was sent; the shop opens for them once their account is active again.";
+      return "This address already has an account. No mail was sent: they can sign in with it.";
   }
 }
 

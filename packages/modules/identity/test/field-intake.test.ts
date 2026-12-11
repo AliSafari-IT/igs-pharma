@@ -1,6 +1,6 @@
 // Field intake against real Postgres, with the RBAC catalogue loaded from the database and the real
 // audit port: inviting an address (the mail in the person's language, identifiers-only audit), the
-// one-open-invitation rule, an existing account, a staff address, early access before launch,
+// one-open-invitation rule, an existing account, a staff address,
 // activation on a confirmed address, resend and cancel, the list and the purge.
 import { type IsolatedDatabase, createIsolatedDatabase } from "@igs/db/testing";
 import { type Actor, isDomainError, registerEvents } from "@igs/kernel";
@@ -14,18 +14,17 @@ import {
   FIELD_INTAKE_RETENTION_MS,
   FIELD_INTAKE_WINDOW_DAYS,
   MailRequested,
+  activateConfirmedFieldIntakes,
   cancelFieldIntake,
   fieldIntakeState,
-  issueEarlyAccessPass,
   listFieldIntakes,
   loadRbacCatalogue,
   purgeEndedFieldIntakes,
-  redeemEarlyAccessInvitation,
   registerAuditActions,
   registerFieldIntake,
   resendFieldIntake,
 } from "../src";
-import { earlyAccessRequests, fieldIntakes, mailTokens, userRoles, users } from "../src/schema";
+import { fieldIntakes, mailTokens, userRoles, users } from "../src/schema";
 
 let iso: IsolatedDatabase;
 let kernel: KernelTestHandles;
@@ -41,7 +40,6 @@ const setNow = (date: Date) => {
 };
 const HOOK = actors.system({ id: "better-auth", roles: ["system_auth"] });
 const LINK = "https://shop.example.test/fr/account/sign-up";
-const EA_LINK = "https://shop.example.test/fr/early-access";
 
 beforeAll(async () => {
   iso = await createIsolatedDatabase();
@@ -135,7 +133,6 @@ describe("inviting an address with no account", () => {
       invitedBy: assistant.id,
       invitedAt: NOW,
       sendCount: 1,
-      earlyAccess: false,
       userId: null,
       endedAt: null,
     });
@@ -146,7 +143,7 @@ describe("inviting an address with no account", () => {
     expect(audit).toEqual([
       {
         action: "identity.field_intake.registered",
-        data: { intakeId, outcome: "invited", earlyAccess: false, hasNote: true },
+        data: { intakeId, outcome: "invited", hasNote: true },
       },
     ]);
     expect(JSON.stringify(audit)).not.toContain(email);
@@ -161,7 +158,7 @@ describe("inviting an address with no account", () => {
       { email: email.toUpperCase(), locale: "de" },
       await staff("customer_service"),
     );
-    expect(again).toEqual({ intakeId: first.intakeId, outcome: "renewed", earlyAccessNow: false });
+    expect(again).toEqual({ intakeId: first.intakeId, outcome: "renewed" });
     expect(await intake(first.intakeId)).toMatchObject({
       locale: "de",
       sendCount: 2,
@@ -248,7 +245,7 @@ describe("an address that already has an account", () => {
     expect((await mailsTo(email)).map((m) => m.template)).toEqual(["customer_invited"]);
 
     await iso.db.update(users).set({ emailVerified: true }).where(eq(users.id, an.id));
-    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
+    await activateConfirmedFieldIntakes({ userId: an.id }, HOOK);
     expect(await intake(intakeId)).toMatchObject({
       status: "activated",
       email: null,
@@ -265,83 +262,6 @@ describe("an address that already has an account", () => {
   });
 });
 
-describe("early access before launch", () => {
-  it("an owner (fresh passkey) also opens the shop: the early-access invitation and its mail", async () => {
-    const email = address();
-    const { intakeId } = await registerFieldIntake(
-      { email, locale: "en", earlyAccess: true, link: LINK, earlyAccessLink: EA_LINK },
-      await staff("owner"),
-    );
-    expect((await intake(intakeId)).earlyAccess).toBe(true);
-    const mails = await mailsTo(email);
-    expect(mails).toHaveLength(1);
-    expect(mails[0]).toMatchObject({
-      template: "early_access_invited",
-      url: EA_LINK,
-      validUntil: at(30 * DAY),
-    });
-    const invitations = await iso.db
-      .select()
-      .from(earlyAccessRequests)
-      .where(eq(earlyAccessRequests.invitedEmail, email));
-    expect(invitations).toHaveLength(1);
-
-    // they sign up and confirm: the intake is activated and the shop opens
-    const an = await customer({ email, emailVerified: true });
-    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
-    expect((await intake(intakeId)).status).toBe("activated");
-    expect((await issueEarlyAccessPass({}, an)).granted).toBe(true);
-  });
-
-  it("a confirmed customer gets the shop now, and a longer grant they have is never shortened", async () => {
-    const email = address();
-    const an = await customer({ email });
-    const owner = await staff("owner");
-    const first = await registerFieldIntake(
-      { email, locale: "nl", earlyAccess: true, earlyAccessLink: EA_LINK },
-      owner,
-    );
-    expect(first).toMatchObject({ outcome: "existing", earlyAccessNow: true });
-    const grant = () =>
-      iso.db.select().from(earlyAccessRequests).where(eq(earlyAccessRequests.userId, an.id));
-    expect((await grant())[0]?.expiresAt).toEqual(at(30 * DAY));
-
-    // an owner extended it to 90 days on the early-access page; field intake keeps that
-    await iso.db
-      .update(earlyAccessRequests)
-      .set({ expiresAt: at(90 * DAY) })
-      .where(eq(earlyAccessRequests.userId, an.id));
-    setNow(at(DAY));
-    await registerFieldIntake({ email, locale: "nl", earlyAccess: true }, await staff("owner"));
-    expect((await grant())[0]?.expiresAt).toEqual(at(90 * DAY));
-    const approvals = (
-      await iso.db.select().from(mailTokens).where(eq(mailTokens.userId, an.id))
-    ).filter((m) => m.template === "early_access_approved");
-    expect(approvals.at(-1)?.validUntil).toEqual(at(90 * DAY));
-  });
-
-  it("refused without the early-access permission, or without a fresh passkey: nothing stored", async () => {
-    const email = address();
-    expect(
-      await codeOf(
-        registerFieldIntake({ email, locale: "nl", earlyAccess: true }, await staff("pharmacist")),
-      ),
-    ).toBe("kernel.forbidden");
-    expect(
-      await codeOf(
-        registerFieldIntake(
-          { email, locale: "nl", earlyAccess: true },
-          await staff("owner", 11 * 60 * 1000),
-        ),
-      ),
-    ).toBe("identity.fresh_mfa_required");
-    expect(
-      await iso.db.select().from(fieldIntakes).where(eq(fieldIntakes.email, email)),
-    ).toHaveLength(0);
-    expect(await mailsTo(email)).toHaveLength(0);
-  });
-});
-
 describe("activation", () => {
   it("a customer confirming the invited address activates it and forgets the address", async () => {
     const email = address();
@@ -351,12 +271,12 @@ describe("activation", () => {
     );
     // signed up, not confirmed yet: still open
     const an = await customer({ email: email.toUpperCase(), emailVerified: false });
-    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
+    await activateConfirmedFieldIntakes({ userId: an.id }, HOOK);
     expect((await intake(intakeId)).status).toBe("invited");
 
     setNow(at(2 * DAY));
     await iso.db.update(users).set({ emailVerified: true }).where(eq(users.id, an.id));
-    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
+    await activateConfirmedFieldIntakes({ userId: an.id }, HOOK);
     expect(await intake(intakeId)).toMatchObject({
       status: "activated",
       userId: an.id,
@@ -380,7 +300,7 @@ describe("activation", () => {
     expect(list.items.find((item) => item.id === intakeId)?.state).toBe("expired");
     expect(list.counts.expired).toBeGreaterThan(0);
     const an = await customer({ email });
-    await redeemEarlyAccessInvitation({ userId: an.id }, HOOK);
+    await activateConfirmedFieldIntakes({ userId: an.id }, HOOK);
     expect((await intake(intakeId)).status).toBe("activated");
   });
 });
@@ -513,7 +433,7 @@ describe("registering and confirming the same address at once", () => {
   it("a confirmation during a registration: the registration sees it and stores no open invitation", async () => {
     const email = address();
     const an = await customer({ email, emailVerified: false });
-    // the confirmation's transaction holds the address lock (as the redeeming hook does) ...
+    // the confirmation's transaction holds the address lock (as the activating hook does) ...
     let release!: () => void;
     const held = new Promise<void>((resolve) => {
       release = resolve;

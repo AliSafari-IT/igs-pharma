@@ -239,7 +239,7 @@ const nl = {
       {
         icon: "eu",
         title: "Zorgvuldig met uw gegevens",
-        text: "Gehost in de Europese Unie, geen tracking, en tijdens de test alleen vroege toegang op uitnodiging.",
+        text: "Gehost in de Europese Unie, geen tracking, en tot de opening in 2027 vrij te bekijken als preview.",
       },
     ],
   },
@@ -563,7 +563,7 @@ const fr = {
       {
         icon: "eu",
         title: "Soin de vos données",
-        text: "Hébergé dans l'Union européenne, sans pistage, et un accès anticipé sur invitation pendant le test.",
+        text: "Hébergé dans l'Union européenne, sans pistage, et ouvert à tous en aperçu jusqu'à son ouverture en 2027.",
       },
     ],
   },
@@ -891,7 +891,7 @@ const de = {
       {
         icon: "eu",
         title: "Sorgfältig mit Ihren Daten",
-        text: "In der Europäischen Union gehostet, ohne Tracking, und in der Testphase ein früher Zugang nur auf Einladung.",
+        text: "In der Europäischen Union gehostet, ohne Tracking, und bis zur Eröffnung 2027 für alle als Vorschau offen.",
       },
     ],
   },
@@ -1209,7 +1209,7 @@ const en = {
       {
         icon: "eu",
         title: "Careful with your data",
-        text: "Hosted in the European Union, no tracking, and an invitation-only early access while it is in test.",
+        text: "Hosted in the European Union, no tracking, and open to everyone as a preview until it launches in 2027.",
       },
     ],
   },

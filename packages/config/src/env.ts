@@ -272,8 +272,8 @@ export const siteGateEnv = z.object({
 });
 
 /**
- * The guest preview of the closed storefront (igs-pharma#264): `on` (the default) lets any visitor
- * look around from the coming-soon page, browsing only; `off` removes the offer and opens nothing.
+ * The preview of the storefront before it opens: `on` (the default) lets every visitor use the shop
+ * up to payment (the Opening-soon page once a week); `off` shows the Opening-soon page for every page.
  */
 export const guestPreviewEnv = z.object({
   GUEST_PREVIEW: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["on", "off"]).optional()),
@@ -403,24 +403,6 @@ export const mailEnv = z.object({
   SMTP_URL: z.preprocess((v) => (v === "" ? undefined : v), z.string().url().optional()),
   /** The From header, e.g. `IGS-Pharma <no-reply@example.be>`. */
   MAIL_FROM: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(3).max(200).optional()),
-  /**
-   * Who is told about a new early-access request (igs-pharma#199): a comma-separated list of at most
-   * 10 addresses, e.g. `owner@example.be,pharmacy@example.be`. Unset: no staff notice (the worker
-   * logs an alarm instead); the request still shows in the back-office.
-   */
-  EARLY_ACCESS_NOTIFY_TO: z.preprocess(
-    (v) => (typeof v === "string" ? (v.trim() === "" ? undefined : v) : v),
-    z
-      .string()
-      .transform((v) =>
-        v
-          .split(",")
-          .map((address) => address.trim())
-          .filter((address) => address !== ""),
-      )
-      .pipe(z.array(z.email()).max(10))
-      .optional(),
-  ),
 });
 
 /**

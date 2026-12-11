@@ -1,19 +1,19 @@
-import { getFeatureFlags } from "@igs/config";
 import { locales } from "@igs/i18n";
 import { getTranslations } from "next-intl/server";
+import { headers } from "next/headers";
 
 import { BrandLogo } from "../../components/brand";
-import { PREVIEW_PATH, guestPreviewEnabled } from "../../preview";
+import { RETURN_HEADER, guestPreviewEnabled, lookAroundHref } from "../../preview";
 
 /**
- * Static "coming soon" page, in Dutch, French, German and English (igs-pharma#46). With customer
- * accounts on, each language block links to the early-access page (igs-pharma#199): the only hint
- * that the shop can be seen before it opens. Unless `GUEST_PREVIEW=off`, each block also lets any
- * visitor look around without an account (igs-pharma#264): browsing only, no ordering.
+ * The "Opening soon" page, in Dutch, French, German and English (igs-pharma#46). The proxy shows it
+ * once a week before the preview (`preview.ts`), and for the pages the preview keeps closed. Unless
+ * `GUEST_PREVIEW=off`, each language block links to the page the visitor asked for, in that language:
+ * anyone may look around, as a guest or signed in; ordering is not possible yet.
  */
 export default async function ComingSoonPage() {
-  const { customerAccounts } = getFeatureFlags();
   const preview = guestPreviewEnabled();
+  const returnPath = (await headers()).get(RETURN_HEADER);
   const blocks = await Promise.all(
     locales.map(async (locale) => ({
       locale,
@@ -37,7 +37,7 @@ export default async function ComingSoonPage() {
                   <p className="mt-2 text-sm text-[var(--color-text-subtle)]">{t("previewNote")}</p>
                   <p className="mt-2">
                     <a
-                      href={`${PREVIEW_PATH}?locale=${locale}`}
+                      href={lookAroundHref(returnPath, locale)}
                       hrefLang={locale}
                       rel="nofollow"
                       data-testid={`preview-link-${locale}`}
@@ -47,18 +47,6 @@ export default async function ComingSoonPage() {
                     </a>
                   </p>
                 </>
-              ) : null}
-              {customerAccounts ? (
-                <p className="mt-2">
-                  <a
-                    href={`/${locale}/early-access`}
-                    hrefLang={locale}
-                    data-testid={`early-access-link-${locale}`}
-                    className="text-[var(--color-primary)] underline underline-offset-2"
-                  >
-                    {t("earlyAccessLink")}
-                  </a>
-                </p>
               ) : null}
             </section>
           ))}

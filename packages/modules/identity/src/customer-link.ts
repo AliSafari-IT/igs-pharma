@@ -11,7 +11,7 @@ import { USER_LOCALES, userRoles, users } from "./schema";
  * The link between a customer signed in with `@asafarim/app-auth` (`CUSTOMER_AUTH_MODE=app-auth`) and
  * their `identity.users` row: THE SAME id. app-auth keeps only the account's address, sessions and
  * passkeys (schema `customer_auth`); everything IGS knows about the person (kind, status, locale,
- * roles, orders, consents, early access) stays keyed by `identity.users.id`.
+ * roles, orders, consents) stays keyed by `identity.users.id`.
  *
  * - Existing customers were copied into app-auth with their own id by the migrate entry, so a
  *   sign-in finds their row here: `existing` (or `confirmed`, the first time an address that was
@@ -23,7 +23,7 @@ import { USER_LOCALES, userRoles, users } from "./schema";
  *
  * Status is not touched: a suspended or deleted customer keeps that status, and `loadActor` refuses
  * them on every request. Run by the storefront's composition root as `system_auth`; the caller
- * redeems an early-access invitation after `created` and `confirmed` (an address just proven).
+ * activates a field intake after `created` and `confirmed` (an address just proven).
  */
 export const linkAppAuthCustomer = command({
   name: "identity.customer.link",

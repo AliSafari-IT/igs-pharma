@@ -7,9 +7,8 @@ import { fieldIntakes } from "./schema";
 /**
  * Field intake: a customer just confirmed `email` (the sign-up, or the first confirmation under
  * app-auth), so the open invitation to that address is answered. The row now points at the account
- * and forgets the address (minimisation). Run inside the redeeming hook's transaction
- * (`redeemEarlyAccessInvitation`, `system_auth`), so it needs no permission of its own. Kept apart from
- * `field-intake.ts` so `early-access.ts` can call it without an import cycle.
+ * and forgets the address (minimisation). Run inside the hook's command
+ * (`activateConfirmedFieldIntakes`, `system_auth`), so it needs no permission of its own.
  */
 export async function activateFieldIntakes(
   ctx: Ctx,

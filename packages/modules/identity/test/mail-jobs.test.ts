@@ -220,6 +220,7 @@ describe("registerIdentityJobs", () => {
     const boss = {
       getQueue: vi.fn(async (_name: string) => ({})),
       schedule: vi.fn(async () => {}),
+      unschedule: vi.fn(async () => {}),
       work: vi.fn(async (name: string, handler: (jobs: never[]) => Promise<void>) => {
         worked.set(name, handler);
       }),
@@ -237,9 +238,10 @@ describe("registerIdentityJobs", () => {
         tz: "Europe/Brussels",
       },
     );
-    // igs-pharma#199: the early-access retention purge, daily outside the DST hour
+    // the field-intake retention purge, daily outside the DST hour; the old early-access one is gone
+    expect(boss.unschedule).toHaveBeenCalledWith("identity.early_access.purge");
     expect(boss.schedule).toHaveBeenCalledWith(
-      "identity.early_access.purge",
+      "identity.field_intake.purge",
       "37 4 * * *",
       undefined,
       {
@@ -251,14 +253,19 @@ describe("registerIdentityJobs", () => {
         MailRequested.topic,
         "identity.mail.purge",
         "identity.mail.purge.failed",
-        "identity.early_access.purge",
-        "identity.early_access.purge.failed",
+        "identity.field_intake.purge",
+        "identity.field_intake.purge.failed",
       ].sort(),
     );
   });
 
   it("refuses to start when a queue is missing (the migrate entry has not run)", async () => {
-    const boss = { getQueue: async () => null, schedule: vi.fn(), work: vi.fn() };
+    const boss = {
+      getQueue: async () => null,
+      schedule: vi.fn(),
+      unschedule: vi.fn(),
+      work: vi.fn(),
+    };
     await expect(registerIdentityJobs(boss as never, recorder().send)).rejects.toThrow(
       /kernel\.queue_missing/,
     );

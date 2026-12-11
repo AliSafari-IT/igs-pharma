@@ -13,7 +13,6 @@ import {
   accountCard,
   auditCard,
   deliveryCard,
-  earlyAccessCard,
   launchCard,
   pharmacyCard,
   promoCard,
@@ -28,7 +27,6 @@ export const SETTINGS_OVERVIEW_PERMISSIONS: readonly Permission[] = [
   PERMISSIONS.storefront.promoManage,
   PERMISSIONS.orders.deliverySettingsManage,
   PERMISSIONS.staff.manage,
-  PERMISSIONS.storefront.earlyAccessManage,
   PERMISSIONS.audit.eventsRead,
 ];
 
@@ -78,7 +76,6 @@ export async function loadSettingsOverview(
   if (promo) cards.push(promoCard(promo, now));
   if (launch) cards.push(launchCard(launch));
   if (staff) cards.push(staffCard(staff));
-  if (can(PERMISSIONS.storefront.earlyAccessManage)) cards.push(earlyAccessCard);
   if (canReadAudit) cards.push(auditCard);
   cards.push(accountCard);
 

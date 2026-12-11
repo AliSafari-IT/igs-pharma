@@ -37,7 +37,6 @@ export const ENV_SENSITIVITY = {
   SAM_OTC_DELIVERY_MODUS_CODES: "not-sensitive",
   SAM_EXPORT_MAX_BYTES: "not-sensitive",
   MAIL_FROM: "not-sensitive",
-  EARLY_ACCESS_NOTIFY_TO: "not-sensitive", // staff addresses for the early-access notice (#199)
   // crypto
   ENCRYPTION_KEY: "sensitive",
   KMS_KEY_ID: "sensitive", // names the key that wraps the data keys
@@ -59,7 +58,7 @@ export const ENV_SENSITIVITY = {
   UI_GALLERY: "not-sensitive",
   DEPLOY_STAGE: "not-sensitive", // staging | production: the back-office badge
   SITE_GATE: "not-sensitive",
-  GUEST_PREVIEW: "not-sensitive", // off: the coming-soon page offers no guest preview (#264)
+  GUEST_PREVIEW: "not-sensitive", // off: every page is the Opening-soon page, no preview
   LAUNCH_CHECK: "not-sensitive", // enforce | report: whether a missing launch item keeps the shop closed (#238)
   STOREFRONT_LOW_STOCK_THRESHOLD: "not-sensitive",
   IGS_ALLOW_SYNTHETIC_SEED: "not-sensitive",

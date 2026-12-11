@@ -52,7 +52,6 @@ describe("hasPermission (code catalogue installed)", () => {
     "privacy.dsr.read",
     "staff.invite",
     "staff.manage",
-    "storefront.early_access.manage",
     "storefront.pharmacy_details.manage",
     "storefront.promo.manage",
   ];
@@ -158,13 +157,10 @@ describe("hasPermission (code catalogue installed)", () => {
     expect(hasPermission(["pharmacist"], PERMISSIONS.pharmacy.pharmacistsManage)).toBe(false);
   });
 
-  it("only the owner decides early access; customers ask for their own (#199)", () => {
-    const manage = PERMISSIONS.storefront.earlyAccessManage;
-    const self = PERMISSIONS.storefront.earlyAccessSelf;
-    for (const role of ROLE_KEYS) {
-      expect(hasPermission([role], manage), role).toBe(role === "owner");
-      expect(hasPermission([role], self), role).toBe(role === "customer");
-    }
+  it("only the sign-in hooks activate a field intake", () => {
+    expect(
+      ROLE_KEYS.filter((r) => hasPermission([r], PERMISSIONS.customers.intakeActivate)),
+    ).toEqual(["system_auth"]);
   });
 
   it("only the owner and the pharmacist-titular set the delivery price and threshold (#202)", () => {
@@ -239,7 +235,6 @@ describe("hasPermission (code catalogue installed)", () => {
       "account.self.update",
       "privacy.self.consent.manage",
       "privacy.self.dsr.create",
-      "storefront.early_access.self.request",
     ]);
     for (const permission of self) {
       const holders = ROLE_KEYS.filter((role) => hasPermission([role], permission));

@@ -2,8 +2,8 @@ import { authEnv } from "@igs/config";
 import { getFeatureFlags } from "@igs/config/feature-flags";
 import { NextResponse } from "next/server";
 
-import { passSecret } from "../../../../../early-access";
 import { LIST_LINK_PARAM, createListToken, listCnks } from "../../../../../list-link";
+import { signingSecret } from "../../../../../request-helpers";
 import { mobileError } from "../../../../../server/mobile-api";
 import { localeOf } from "../../../../../server/storefront";
 
@@ -43,7 +43,7 @@ async function readBounded(request: Request, limit: number): Promise<string | nu
  */
 export async function POST(request: Request) {
   const storefront = authEnv.shape.STOREFRONT_URL.safeParse(process.env["STOREFRONT_URL"]);
-  const secret = passSecret(process.env);
+  const secret = signingSecret(process.env);
   if (!getFeatureFlags().cart || !storefront.success || !storefront.data || !secret) {
     return mobileError("unavailable", 503);
   }

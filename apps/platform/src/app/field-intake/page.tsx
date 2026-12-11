@@ -1,6 +1,5 @@
 import { isDomainError } from "@igs/kernel";
 import { type FieldIntakeList as List, listFieldIntakes } from "@igs/module-identity";
-import { PERMISSIONS, hasPermission } from "@igs/rbac";
 import { Alert, Container, Stack } from "@igs/ui";
 
 import { FieldIntakeForm } from "../../components/field-intake-form";
@@ -53,12 +52,7 @@ export default async function FieldIntakePage({
             </Alert>
           ) : (
             <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-              <FieldIntakeForm
-                canGrantEarlyAccess={hasPermission(
-                  actor.roles,
-                  PERMISSIONS.storefront.earlyAccessManage,
-                )}
-              />
+              <FieldIntakeForm />
               <FieldIntakeList
                 items={list.items}
                 counts={list.counts}

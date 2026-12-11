@@ -7,9 +7,8 @@ import postgres from "postgres";
 import { smokeDatabaseUrl, smokeEnv } from "../smoke-env";
 
 /**
- * Field intake in the back-office against the production build: a pharmacy assistant (no early-access
- * permission, so no "before launch" option) invites an address in French, sees it listed as Invited,
- * opens it and cancels it; an address that already has an account is listed as "Already a customer"
+ * Field intake in the back-office against the production build: a pharmacy assistant invites an
+ * address in French, sees it listed as Invited, opens it and cancels it; an address that already has an account is listed as "Already a customer"
  * with no mail. The form checks itself before anything is sent. The sign-up half (the customer
  * confirms the address, the intake turns "Signed up") runs in the module's real-Postgres tests.
  * Needs SMOKE_DATABASE_URL (a migrated database).
@@ -94,15 +93,11 @@ test("signed out: the Field intake page sends you to sign in", async ({ page }) 
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
-test("an assistant sees the page in the nav, without the before-launch option; axe clean", async ({
-  page,
-  context,
-}) => {
+test("an assistant sees the page in the nav; axe clean", async ({ page, context }) => {
   await signIn(context);
   await page.goto(`${PLATFORM}/field-intake`, { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Field intake", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Field intake" })).toBeVisible();
-  await expect(page.getByText("see the shop before launch")).toHaveCount(0);
   await expectAxeClean(page);
 });
 

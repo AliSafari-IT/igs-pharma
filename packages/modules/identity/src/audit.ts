@@ -19,16 +19,6 @@ export const IDENTITY_AUDIT = {
   backupCodesRegenerated: "identity.mfa.backup_codes_regenerated",
   mailRequested: "identity.mail.requested",
   profileUpdated: "identity.profile.updated",
-  earlyAccessRequested: "identity.early_access.requested",
-  earlyAccessApproved: "identity.early_access.approved",
-  earlyAccessRejected: "identity.early_access.rejected",
-  earlyAccessRevoked: "identity.early_access.revoked",
-  earlyAccessPassIssued: "identity.early_access.pass_issued",
-  earlyAccessPassRefused: "identity.early_access.pass_refused",
-  // igs-pharma#211
-  earlyAccessInvited: "identity.early_access.invited",
-  earlyAccessInvitationCancelled: "identity.early_access.invitation_cancelled",
-  earlyAccessInvitationRedeemed: "identity.early_access.invitation_redeemed",
   // a customer signed in with @asafarim/app-auth got (created) or confirmed their identity row
   customerLinked: "identity.customer.linked",
   // field intake: staff invited someone to create their webshop account
@@ -57,40 +47,12 @@ const profileUpdated = z.object({
   nameChanged: z.boolean(),
   localeChanged: z.boolean(),
 });
-// early access (igs-pharma#199): identifiers and flags only, never the note or a reason (D-028)
-const earlyAccessRequested = z.object({
-  requestId: z.uuid(),
-  userId: z.uuid(),
-  updated: z.boolean(),
-  hasNote: z.boolean(),
-});
-const earlyAccessApproved = z.object({
-  requestId: z.uuid(),
-  userId: z.uuid(),
-  duration: z.enum(["7d", "30d", "90d", "until_launch"]),
-  extended: z.boolean(),
-});
-const earlyAccessEnded = z.object({
-  requestId: z.uuid(),
-  userId: z.uuid(),
-  hasReason: z.boolean(),
-});
-const earlyAccessPass = z.object({ userId: z.uuid() });
-// igs-pharma#211: the invited address only as a hash, salted with the invitation id
-const earlyAccessInvited = z.object({
-  requestId: z.uuid(),
-  addressHash: z.string().regex(/^[0-9a-f]{64}$/),
-  duration: z.enum(["7d", "30d", "90d", "until_launch"]),
-});
-const earlyAccessInvitationCancelled = z.object({ requestId: z.uuid() });
-const earlyAccessInvitationRedeemed = z.object({ requestId: z.uuid(), userId: z.uuid() });
 const bootstrapped = z.object({ userId: z.uuid(), roleKey: z.string() });
 const customerLinked = z.object({ userId: z.uuid(), created: z.boolean() });
 // field intake: identifiers and flags only, never the address or the note (D-028)
 const fieldIntakeRegistered = z.object({
   intakeId: z.uuid(),
   outcome: z.enum(["invited", "renewed", "existing"]),
-  earlyAccess: z.boolean(),
   hasNote: z.boolean(),
 });
 const fieldIntakeChanged = z.object({ intakeId: z.uuid() });
@@ -123,15 +85,6 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.backupCodesRegenerated, userChange);
   register(IDENTITY_AUDIT.mailRequested, mailRequest);
   register(IDENTITY_AUDIT.profileUpdated, profileUpdated);
-  register(IDENTITY_AUDIT.earlyAccessRequested, earlyAccessRequested);
-  register(IDENTITY_AUDIT.earlyAccessApproved, earlyAccessApproved);
-  register(IDENTITY_AUDIT.earlyAccessRejected, earlyAccessEnded);
-  register(IDENTITY_AUDIT.earlyAccessRevoked, earlyAccessEnded);
-  register(IDENTITY_AUDIT.earlyAccessPassIssued, earlyAccessPass);
-  register(IDENTITY_AUDIT.earlyAccessPassRefused, earlyAccessPass);
-  register(IDENTITY_AUDIT.earlyAccessInvited, earlyAccessInvited);
-  register(IDENTITY_AUDIT.earlyAccessInvitationCancelled, earlyAccessInvitationCancelled);
-  register(IDENTITY_AUDIT.earlyAccessInvitationRedeemed, earlyAccessInvitationRedeemed);
   register(IDENTITY_AUDIT.customerLinked, customerLinked);
   register(IDENTITY_AUDIT.fieldIntakeRegistered, fieldIntakeRegistered);
   register(IDENTITY_AUDIT.fieldIntakeResent, fieldIntakeChanged);

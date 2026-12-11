@@ -47,7 +47,6 @@ export type SettingsCardId =
   | "promo"
   | "launch"
   | "staff"
-  | "early_access"
   | "account"
   | "audit"
   | "server";
@@ -248,18 +247,6 @@ export function staffCard(result: TileResult<readonly StaffMember[]>): SettingsC
     ],
   };
 }
-
-export const earlyAccessCard: SettingsCard = {
-  id: "early_access",
-  group: "people",
-  title: "Early access",
-  description: "Who may see the webshop before it opens to everyone.",
-  href: "/early-access",
-  linkLabel: "Open early access",
-  keywords: ["preview", "beta", "invite", "testers", "coming soon"],
-  facts: [],
-  historyAction: "identity.early_access.",
-};
 
 export const accountCard: SettingsCard = {
   id: "account",

@@ -314,15 +314,6 @@ export const MAIL_TEMPLATES = [
   "verify_email",
   "reset_password",
   "account_exists",
-  // early access (igs-pharma#199): to the requester, and the staff notice (sent to the configured
-  // staff list, never to the requester; it names nobody)
-  "early_access_received",
-  "early_access_approved",
-  "early_access_rejected",
-  "early_access_revoked",
-  "early_access_staff_notice",
-  // igs-pharma#211: to an invited address that may have no account yet (`to_email`, `locale`)
-  "early_access_invited",
   // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address (`to_email`,
   // `locale`), with the code in `code`; the address may have no account yet (registration)
   "sign_in_code",
@@ -342,15 +333,15 @@ export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
  * job or log. The mail worker (PR 2) reads the row, sends the mail and deletes it; rows past
  * `expires_at` are never sent. `url` is NULL for templates without a link (`account_exists`).
  *
- * A mail goes to a user (`user_id`: their address, name and language) or, for an early-access
- * invitation (igs-pharma#211), to an address that may have no account yet (`to_email` in `locale`).
+ * A mail goes to a user (`user_id`: their address, name and language) or, for an invitation, to an
+ * address that may have no account yet (`to_email` in `locale`).
  */
 export const mailTokens = identity.table(
   "mail_tokens",
   {
     id: id(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    /** igs-pharma#211: the address of a mail to no user (an invitation); NULL when `user_id` is set. */
+    /** The address of a mail to no user (an invitation); NULL when `user_id` is set. */
     toEmail: citext("to_email"),
     /** The language of a `to_email` mail (one of {@link USER_LOCALES}). */
     locale: text("locale"),
@@ -362,11 +353,6 @@ export const mailTokens = identity.table(
      * `@asafarim/app-auth` itself keeps only an HMAC of it.
      */
     code: text("code"),
-    /**
-     * The end date the mail states (igs-pharma#199: an early-access approval). NULL = none, or, for
-     * `early_access_approved`, "until the shop opens".
-     */
-    validUntil: timestamp("valid_until", { withTimezone: true }),
     createdAt: createdAt(),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   },
@@ -385,69 +371,6 @@ export const mailTokens = identity.table(
       "mail_tokens_code_check",
       sql`(template IN ('sign_in_code', 'register_code', 'staff_enrol_code')) = (code IS NOT NULL) AND (code IS NULL OR code ~ '^[0-9]{6}$')`,
     ),
-  ],
-);
-
-// ── Early access (igs-pharma#199) ───────────────────────────────────────────────────────────────
-
-export const EARLY_ACCESS_STATUSES = ["pending", "approved", "rejected", "revoked"] as const;
-export type EarlyAccessStatus = (typeof EARLY_ACCESS_STATUSES)[number];
-
-/** The longest note or decision reason, in characters. */
-export const EARLY_ACCESS_TEXT_MAX = 500;
-
-/**
- * A person's request to see the gated storefront before launch, and the staff decision on it. The
- * GRANT is a row with status `approved` whose `expires_at` is in the future (or NULL: until launch);
- * it is read from here on every pass issue, never from anything the browser holds.
- *
- * One OPEN (`pending`) request per user (partial unique index): asking again updates its note. A
- * decided row stays as history; a new request after a rejection, revocation or expiry is a new row.
- * `invited_email` is for staff invitations (igs-pharma#211): an owner invites an address, the row is
- * `approved` with no `user_id` (an open INVITATION), and when a customer confirms that address the
- * row gets their `user_id` (redeemed). One open invitation per address (partial unique index on
- * `lower(invited_email)`): inviting again updates it. A row has a user, an invited address, or both.
- * Deleted with the user (erasure); decided rows are purged 12 months after they end, unredeemed
- * invitations 12 months after their window closed.
- */
-export const earlyAccessRequests = identity.table(
-  "early_access_requests",
-  {
-    id: id(),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    invitedEmail: citext("invited_email"),
-    status: text("status").$type<EarlyAccessStatus>().default("pending").notNull(),
-    note: text("note"),
-    requestedAt: timestamp("requested_at", { withTimezone: true }).defaultNow().notNull(),
-    decidedBy: uuid("decided_by").references(() => users.id, { onDelete: "set null" }),
-    decidedAt: timestamp("decided_at", { withTimezone: true }),
-    decisionReason: text("decision_reason"),
-    /** Approved only: when the access ends; NULL = until the shop opens to everyone. */
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
-    createdAt: createdAt(),
-    updatedAt: updatedAt(),
-  },
-  (t) => [
-    uniqueIndex("early_access_requests_one_pending").on(t.userId).where(sql`status = 'pending'`),
-    uniqueIndex("early_access_requests_one_invitation")
-      .on(sql`lower(${t.invitedEmail})`)
-      .where(sql`user_id IS NULL AND status IN ('pending', 'approved')`),
-    index("early_access_requests_user_id_idx").on(t.userId),
-    index("early_access_requests_status_idx").on(t.status, t.requestedAt),
-    check("early_access_requests_status_check", oneOf("status", EARLY_ACCESS_STATUSES)),
-    check(
-      "early_access_requests_subject_check",
-      sql`user_id IS NOT NULL OR invited_email IS NOT NULL`,
-    ),
-    check(
-      "early_access_requests_note_length",
-      sql.raw(`char_length(note) <= ${EARLY_ACCESS_TEXT_MAX}`),
-    ),
-    check(
-      "early_access_requests_reason_length",
-      sql.raw(`char_length(decision_reason) <= ${EARLY_ACCESS_TEXT_MAX}`),
-    ),
-    check("early_access_requests_decision_check", sql`(status = 'pending') = (decided_at IS NULL)`),
   ],
 );
 
@@ -486,8 +409,6 @@ export const fieldIntakes = identity.table(
     email: citext("email"),
     locale: text("locale").$type<UserLocale>().notNull(),
     note: text("note"),
-    /** The invitation also opened the shop before launch (an early-access invitation, 30 days). */
-    earlyAccess: boolean("early_access").default(false).notNull(),
     status: text("status").$type<FieldIntakeStatus>().default("invited").notNull(),
     userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
     invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),

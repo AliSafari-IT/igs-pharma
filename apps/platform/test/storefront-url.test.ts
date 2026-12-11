@@ -9,7 +9,7 @@ describe("storefrontUrl", () => {
   it("links to the configured storefront, the origin only", () => {
     vi.stubEnv("STOREFRONT_URL", "https://igs-pharma.be/some/path?x=1");
     expect(storefrontUrl()).toBe("https://igs-pharma.be/");
-    expect(storefrontUrl("/early-access")).toBe("https://igs-pharma.be/early-access");
+    expect(storefrontUrl("/nl/account/sign-up")).toBe("https://igs-pharma.be/nl/account/sign-up");
   });
 
   it("gives no link without a valid address", () => {

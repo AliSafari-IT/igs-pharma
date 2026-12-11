@@ -21,8 +21,6 @@ export const identity: SchemaGrants = {
     // the worker gets its own grant on mail_tokens with the mail jobs
     table("identity.rate_limits", "mutable", { app: ALL, since: 44 }),
     table("identity.mail_tokens", "mutable", { app: ALL, since: 44 }),
-    // early access to the gated storefront (igs-pharma#199); DELETE for the worker's retention purge
-    table("identity.early_access_requests", "mutable", { app: ALL, since: 77 }),
     // field intake (back-office): staff invitations to create a webshop account; DELETE for the purge
     table("identity.field_intakes", "mutable", { app: ALL, since: 109 }),
     table("identity.roles", "catalogue", { app: ["SELECT"] }),
