@@ -3,8 +3,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  PASS_PATH,
   PASS_REFRESH_WINDOW_S,
   PASS_TTL_S,
+  afterSignInPath,
   createPass,
   passSecret,
   relativeRedirect,
@@ -156,5 +158,25 @@ describe("passSecret and relativeRedirect", () => {
     const res = relativeRedirect("/nl/early-access");
     expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe("/nl/early-access");
+  });
+});
+
+describe("afterSignInPath", () => {
+  it("goes straight to the page while the shop is open", () => {
+    expect(afterSignInPath("/en/account", false)).toBe("/en/account");
+  });
+
+  it("goes through the pass route while the shop is closed, and the route accepts the page", () => {
+    const path = afterSignInPath("/en/account", true);
+    expect(path).toBe(`${PASS_PATH}?next=%2Fen%2Faccount`);
+    const next = new URL(path, "https://igs.example").searchParams.get("next");
+    expect(safeReturnPath(next)).toBe("/en/account");
+  });
+
+  it("goes straight to the early-access page, which opens without a pass", () => {
+    expect(afterSignInPath("/nl/early-access", true)).toBe("/nl/early-access");
+    expect(afterSignInPath("/nl/early-access-x", true)).toBe(
+      `${PASS_PATH}?next=%2Fnl%2Fearly-access-x`,
+    );
   });
 });
