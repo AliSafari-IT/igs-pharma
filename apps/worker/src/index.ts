@@ -42,6 +42,7 @@ import {
   registerAuditActions as registerPrivacyAuditActions,
   registerPrivacyJobs,
 } from "@igs/module-privacy";
+import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { createMollieClient } from "@igs/payments";
 import { createSendcloudClient } from "@igs/shipping";
 import PgBoss from "pg-boss";
@@ -76,6 +77,7 @@ async function main() {
   registerInventoryAuditActions(registerAuditAction); // the reservation expiry audits each hold it ends
   registerOrdersAuditActions(registerAuditAction); // payment reconciliation and unpaid-order expiry
   registerPharmacyAuditActions(registerAuditAction); // the audit chain verifies every action
+  registerPromoAuditActions(registerAuditAction);
   registerCatalogAuditActions(registerAuditAction); // the weekly SAM import audits its counts (#237)
   configureKernel({ audit: createAuditPort(), logger });
   registerWorkerEvents(); // the topics the relay publishes; migrate creates their queues (./events)

@@ -36,5 +36,7 @@ export default function proxy(request: NextRequest) {
 
 export const config = {
   // Match all paths except Next.js internals and static files
-  matcher: ["/((?!_next|.*\\..*).*)"],
+  // the promo upload is a large multipart body: the proxy would buffer (and cap) it for nothing, and the
+  // route answers JSON, which needs no CSP; it authenticates in the handler like every route (D-005)
+  matcher: ["/((?!_next|api/promo/media$|.*\\..*).*)"],
 };

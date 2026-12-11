@@ -55,6 +55,12 @@ export const NAV: readonly NavGroup[] = [
         href: "/settings/pharmacy",
         permission: PERMISSIONS.storefront.pharmacyDetailsManage,
       },
+      // igs-pharma#268: the "What's new" promo video shown to webshop visitors
+      {
+        label: "What's new video",
+        href: "/settings/promo",
+        permission: PERMISSIONS.storefront.promoManage,
+      },
       {
         label: "Delivery",
         href: "/settings/delivery",

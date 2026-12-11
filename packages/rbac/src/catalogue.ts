@@ -141,6 +141,8 @@ export const PERMISSIONS = {
     earlyAccessRedeem: "storefront.early_access.redeem",
     /** igs-pharma#259: the pharmacy's public details (address, VAT number, opening hours…); owner only. */
     pharmacyDetailsManage: "storefront.pharmacy_details.manage",
+    /** igs-pharma#268: the webshop's "What's new" promo video (content, schedule, version); owner and titular pharmacist. */
+    promoManage: "storefront.promo.manage",
   },
   staff: {
     invite: "staff.invite",
@@ -307,6 +309,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.staff.manage,
     PERMISSIONS.storefront.earlyAccessManage,
     PERMISSIONS.storefront.pharmacyDetailsManage,
+    PERMISSIONS.storefront.promoManage,
     PERMISSIONS.audit.eventsRead,
   ],
   pharmacist_titular: [
@@ -325,6 +328,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.catalog.stopSalesManage,
     PERMISSIONS.inventory.settingsManage,
     PERMISSIONS.pharmacy.pharmacistsManage,
+    PERMISSIONS.storefront.promoManage,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
   pharmacist: [
