@@ -45,7 +45,7 @@ export default async function FieldIntakePage({
         <Stack gap={8}>
           <PageHeader
             title="Field intake"
-            description="Invite someone at the counter or on the phone to create their webshop account. We keep their e-mail address, the language of the mail and your optional note. The address is cleared when they sign up or you cancel; an unanswered invitation is deleted about 13 months after its 30 days ran out, and an ended one 12 months after it ended."
+            description="Invite someone at the counter or on the phone to create their webshop account. We keep their e-mail address, the language of the mail and your optional note. The address is cleared when they sign up or you cancel; an unanswered invitation is deleted 12 months after its 30 days ran out, and an ended one 12 months after it ended."
           />
           {error || !list ? (
             <Alert variant="error" title="You can't use field intake">
