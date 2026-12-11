@@ -115,6 +115,18 @@ describe("renderMail", () => {
     expect(renderMail("customer_invited", "en", { name: "" }).text).not.toContain("http");
   });
 
+  it("customer sign-in help (#279): greets the customer, the sign-in link, never asks for a code", () => {
+    const link = "https://igs.example.test/nl/account/sign-in";
+    for (const locale of MAIL_LOCALES) {
+      const mail = renderMail("customer_sign_in", locale, { name: "An", url: link });
+      expect(mail.text, locale).toContain(link);
+      expect(mail.text.split("\n")[0], locale).toContain("An,");
+      expect(mail.subject, locale).toContain("IGS-Pharma");
+    }
+    // a customer created by a code sign-in has no name yet: no dangling space before the comma
+    expect(renderMail("customer_sign_in", "en", { name: "", url: link }).text).toMatch(/^Hello,/);
+  });
+
   it("speaks the person's language and falls back to Dutch for an unknown one", () => {
     expect(renderMail("verify_email", "fr", { name: "An", url: URL_TEXT }).subject).toBe(
       "Confirmez votre adresse e-mail",

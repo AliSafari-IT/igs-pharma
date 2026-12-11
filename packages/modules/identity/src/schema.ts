@@ -331,6 +331,8 @@ export const MAIL_TEMPLATES = [
   "staff_enrol_code",
   // field intake: staff invited this address to create a webshop account (`to_email`, `locale`)
   "customer_invited",
+  // igs-pharma#279: staff sent a customer the webshop sign-in link again (Customers page)
+  "customer_sign_in",
 ] as const;
 export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
 

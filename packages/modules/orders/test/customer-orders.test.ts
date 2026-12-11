@@ -19,7 +19,10 @@ import { registerAuditActions as registerPricingAudit, setPrice } from "@igs/mod
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  countOrdersByCustomer,
+  findOrderCustomer,
   getOrder,
+  listCustomerOrders,
   listOwnOrders,
   newCartToken,
   placeOrder,
@@ -153,5 +156,52 @@ describe("my orders", () => {
   it("is for signed-in customers only", async () => {
     expect(await codeOf(listOwnOrders({}, actors.anonymous()))).toBe("kernel.forbidden");
     expect(await codeOf(listOwnOrders({}, owner))).toBe("kernel.forbidden");
+  });
+});
+
+describe("a customer's orders in the back-office (#279)", () => {
+  it("counts per customer, finds the buyer by order number, lists one customer's orders", async () => {
+    const alice = customer();
+    const bob = customer();
+    const first = await placed(alice, undefined);
+    kernel.clock.set(new Date(Date.now() + 60_000));
+    const second = await placed(alice, undefined);
+    await placed(bob, undefined);
+    const guest = await placed();
+
+    const counts = await countOrdersByCustomer(
+      { customerIds: [alice.id, bob.id, randomUUID()] },
+      owner,
+    );
+    expect(Object.fromEntries(counts)).toEqual({ [alice.id]: 2, [bob.id]: 1 });
+
+    const [row] = await iso.sql<{ reference: string }[]>`
+      SELECT reference FROM orders.orders WHERE id = ${first.orderId}`;
+    const reference = row?.reference as string;
+    expect(await findOrderCustomer({ reference: reference.toLowerCase() }, pharmacist)).toBe(
+      alice.id,
+    );
+    const [guestRow] = await iso.sql<{ reference: string }[]>`
+      SELECT reference FROM orders.orders WHERE id = ${guest.orderId}`;
+    // a guest order has no customer to list
+    expect(await findOrderCustomer({ reference: guestRow?.reference as string }, owner)).toBeNull();
+    expect(await findOrderCustomer({ reference: "IGS-1999-000001" }, owner)).toBeNull();
+
+    const theirs = await listCustomerOrders({ customerId: alice.id }, pharmacist);
+    expect(theirs.items.map((o) => o.orderId)).toEqual([second.orderId, first.orderId]);
+    expect(theirs.total).toBe(2);
+    expect(theirs.items[0]).toMatchObject({ reference: expect.stringMatching(/^IGS-/) });
+  });
+
+  it("is for staff who read orders: never a customer or a visitor", async () => {
+    const alice = customer();
+    for (const actor of [alice, actors.anonymous()]) {
+      expect(await codeOf(listCustomerOrders({ customerId: alice.id }, actor))).toBe(
+        "kernel.forbidden",
+      );
+      expect(await codeOf(countOrdersByCustomer({ customerIds: [alice.id] }, actor))).toBe(
+        "kernel.forbidden",
+      );
+    }
   });
 });

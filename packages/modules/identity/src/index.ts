@@ -80,6 +80,20 @@ export {
 } from "./field-intake";
 export { type OwnAccount, getOwnAccount, updateOwnProfile } from "./self";
 export {
+  CUSTOMER_SEARCH_MAX,
+  CUSTOMER_SIGN_IN_MAIL_GAP_MS,
+  CUSTOMER_STATUSES,
+  type CustomerDetail,
+  type CustomerListItem,
+  type CustomerPage,
+  type CustomerStatus,
+  listCustomers,
+  reactivateCustomer,
+  sendCustomerSignInMail,
+  suspendCustomer,
+  viewCustomer,
+} from "./customers";
+export {
   IDENTITY_JOBS,
   IDENTITY_QUEUES,
   type IdentityJobScheduler,

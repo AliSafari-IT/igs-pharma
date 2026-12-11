@@ -54,6 +54,14 @@ const ERRORS: Record<string, string> = {
     "You sent many invitations in the last hour. Wait a while, then try again.",
   "identity.field_intake.storefront_missing":
     "The webshop address is not set up for the back-office (STOREFRONT_URL), so the mail would have no link. Nothing was sent: ask whoever runs the server to set it.",
+  // the Customers pages (igs-pharma#279)
+  "identity.customer_not_found": "That customer was not found. They may have been erased.",
+  "identity.customer_not_active":
+    "The account is suspended: reactivate it first, then send the sign-in mail.",
+  "identity.customer_mail_sent_recently":
+    "The sign-in mail went out less than 10 minutes ago. Give it a moment, and ask them to check their spam folder.",
+  "identity.customer_storefront_missing":
+    "The webshop address is not set up for the back-office (STOREFRONT_URL), so the mail would have no link. Nothing was sent: ask whoever runs the server to set it.",
   "kernel.forbidden": "You are not allowed to do that.",
   "kernel.invalid_input": "That request was not valid. Reload the page and try again.",
   "kernel.validation_failed": "Check what you entered (an e-mail address?) and try again.",

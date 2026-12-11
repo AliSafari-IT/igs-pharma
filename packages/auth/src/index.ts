@@ -24,6 +24,7 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError } from "better-auth/api";
 import { twoFactor } from "better-auth/plugins";
+import type pg from "pg";
 
 import { createAdmin } from "@asafarim/app-auth/admin";
 import type { AppAuth } from "@asafarim/app-auth/server";
@@ -39,8 +40,10 @@ import {
   type RequestSignInCode,
   appAuthSessionId,
   createCustomerAppAuth,
+  customerLastSignIns,
   readCookie,
 } from "./customer-app-auth";
+import { customerAuthPool } from "./customer-install";
 import {
   MFA_ERROR_CODES,
   type OnSecurityEvent,
@@ -616,6 +619,47 @@ export function getCustomerAppAuth(): AppAuth {
     });
   }
   return _customerAppAuth;
+}
+
+let _customerAdminPool: pg.Pool | undefined;
+
+/**
+ * A small pool on `customer_auth` for the back-office (igs-pharma#279), which never answers customer
+ * sign-ins itself: it only reads when customers last signed in and disables or re-enables an account.
+ * Needs no `CUSTOMER_AUTH_SECRET`. Lazy; never at module top level.
+ */
+function customerAdminPool(): pg.Pool {
+  if (!_customerAdminPool) {
+    const env = getEnv();
+    _customerAdminPool = customerAuthPool({
+      connectionString: env.DATABASE_URL,
+      ssl: buildDbSsl(env).options,
+      max: 2,
+    });
+  }
+  return _customerAdminPool;
+}
+
+/**
+ * When these customers last signed in with app-auth (`CUSTOMER_AUTH_MODE=app-auth`), for the
+ * Customers pages; an empty map in `better-auth` mode (their sessions are in `identity.sessions`).
+ */
+export async function customerAppAuthLastSignIns(
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, Date>> {
+  if (customerAuthMode() !== "app-auth") return new Map();
+  return customerLastSignIns(customerAdminPool(), userIds);
+}
+
+/**
+ * Keeps a customer's app-auth account in step with the identity status after the Customers page
+ * suspended or reactivated them (`app-auth` mode; nothing to do otherwise): a suspended one is disabled
+ * there (their sessions end, no sign-in code is sent), a reactivated one enabled again. `identity`
+ * stays the authority: `loadActor` refuses any status but `active` anyway. Safe to repeat.
+ */
+export async function syncCustomerAppAuthStatus(userId: string, active: boolean): Promise<void> {
+  if (customerAuthMode() !== "app-auth") return;
+  await createAdmin(customerAdminPool()).setDisabled(userId, !active);
 }
 
 /** A signed-in customer, as the storefront's Server Actions need them. */

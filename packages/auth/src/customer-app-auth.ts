@@ -4,6 +4,8 @@ import { createHash } from "node:crypto";
 
 import { type AppAuth, type Logger, createAppAuth } from "@asafarim/app-auth/server";
 
+import type pg from "pg";
+
 import { type CustomerAuthConnection, customerAuthPool } from "./customer-install";
 
 /**
@@ -92,4 +94,23 @@ export function readCookie(header: string | null, name: string): string | undefi
  */
 export function appAuthSessionId(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/**
+ * The newest sign-in each of these customers still has on record in `customer_auth` (igs-pharma#279,
+ * the back-office Customers pages): app-auth keeps sessions until they are purged, so this is the
+ * latest KNOWN sign-in, not a full history. Absent from the map: none on record.
+ */
+export async function customerLastSignIns(
+  pool: Pick<pg.Pool, "query">,
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, Date>> {
+  const last = new Map<string, Date>();
+  if (userIds.length === 0) return last;
+  const { rows } = await pool.query<{ user_id: string; at: Date }>(
+    "SELECT user_id, max(authenticated_at) AS at FROM app_auth_sessions WHERE user_id = ANY($1::uuid[]) GROUP BY user_id",
+    [userIds],
+  );
+  for (const row of rows) last.set(row.user_id, row.at);
+  return last;
 }

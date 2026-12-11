@@ -36,6 +36,8 @@ export const IDENTITY_AUDIT = {
   fieldIntakeResent: "identity.field_intake.resent",
   fieldIntakeCancelled: "identity.field_intake.cancelled",
   fieldIntakeActivated: "identity.field_intake.activated",
+  // igs-pharma#279: a staff member opened a customer's page (who looked at whom)
+  customerViewed: "identity.customer.viewed",
 } as const;
 
 const roleChange = z.object({
@@ -135,4 +137,5 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.fieldIntakeResent, fieldIntakeChanged);
   register(IDENTITY_AUDIT.fieldIntakeCancelled, fieldIntakeChanged);
   register(IDENTITY_AUDIT.fieldIntakeActivated, fieldIntakeActivated);
+  register(IDENTITY_AUDIT.customerViewed, userChange);
 }

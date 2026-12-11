@@ -183,6 +183,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "identity.field_intake.resent": "Field intake invitation sent again",
   "identity.field_intake.cancelled": "Field intake invitation cancelled",
   "identity.field_intake.activated": "Invited customer signed up",
+  "identity.customer.viewed": "Customer record opened",
   "inventory.settings.expiry_buffer_set": "Expiry buffer set",
   "inventory.stock.import_prepared": "Stock import prepared",
   "orders.delivery_settings.set": "Delivery settings changed",

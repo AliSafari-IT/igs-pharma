@@ -1,6 +1,6 @@
 import { type Tx, notFound, query } from "@igs/kernel";
 import { PERMISSIONS } from "@igs/rbac";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import type { DeliveryMethod } from "./delivery-domain";
@@ -186,6 +186,94 @@ export const listOrdersForStaff = query({
       page: input.page,
       pageSize: input.pageSize,
       counts,
+    };
+  },
+});
+
+// ── per customer (the back-office Customers pages, igs-pharma#279) ─────────────────────────────────
+
+/**
+ * How many orders each of these customers placed (every status), for the Customers list. A customer
+ * with none is absent from the map.
+ */
+export const countOrdersByCustomer = query({
+  name: "orders.order.count_by_customer",
+  input: z.object({ customerIds: z.array(z.uuid()).max(100) }),
+  permission: PERMISSIONS.orders.read,
+  async handler({ input, ctx }): Promise<ReadonlyMap<string, number>> {
+    if (input.customerIds.length === 0) return new Map();
+    const rows = await ctx.tx
+      .select({ customerId: ordersTable.customerId, n: count() })
+      .from(ordersTable)
+      .where(inArray(ordersTable.customerId, input.customerIds))
+      .groupBy(ordersTable.customerId);
+    return new Map(rows.flatMap((row) => (row.customerId ? [[row.customerId, row.n]] : [])));
+  },
+});
+
+/**
+ * The customer who placed the order with this reference (`IGS-2026-000123`, any case), or `null`: no
+ * such order, or a guest order. The Customers search looks an order number up through it.
+ */
+export const findOrderCustomer = query({
+  name: "orders.order.find_customer",
+  input: z.object({ reference: z.string().trim().toUpperCase().max(40) }),
+  permission: PERMISSIONS.orders.read,
+  async handler({ input, ctx }): Promise<string | null> {
+    const [row] = await ctx.tx
+      .select({ customerId: ordersTable.customerId })
+      .from(ordersTable)
+      .where(and(eq(ordersTable.reference, input.reference), isNotNull(ordersTable.customerId)));
+    return row?.customerId ?? null;
+  },
+});
+
+/** One order on a customer's page. */
+export interface CustomerOrderItem {
+  readonly orderId: string;
+  readonly reference: string;
+  readonly status: OrderStatus;
+  readonly totalCents: number;
+  readonly createdAt: Date;
+  readonly paymentStatus: PaymentStatus | null;
+}
+
+/** One customer's orders, newest first (the Customers detail page). */
+export const listCustomerOrders = query({
+  name: "orders.order.list_customer",
+  input: z.object({
+    customerId: z.uuid(),
+    page: z.coerce.number().int().min(1).max(10_000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(25),
+  }),
+  permission: PERMISSIONS.orders.read,
+  async handler({
+    input,
+    ctx,
+  }): Promise<{ readonly items: readonly CustomerOrderItem[]; readonly total: number }> {
+    const theirs = eq(ordersTable.customerId, input.customerId);
+    const rows = await ctx.tx
+      .select({
+        orderId: ordersTable.id,
+        reference: ordersTable.reference,
+        status: ordersTable.status,
+        totalCents: ordersTable.totalCents,
+        createdAt: ordersTable.createdAt,
+        paymentStatus: latestPaymentStatus,
+      })
+      .from(ordersTable)
+      .where(theirs)
+      .orderBy(desc(ordersTable.createdAt), desc(ordersTable.id))
+      .limit(input.pageSize)
+      .offset((input.page - 1) * input.pageSize);
+    const [counted] = await ctx.tx.select({ n: count() }).from(ordersTable).where(theirs);
+    return {
+      items: rows.map((row) => ({
+        ...row,
+        status: row.status as OrderStatus,
+        paymentStatus: row.paymentStatus as PaymentStatus | null,
+      })),
+      total: counted?.n ?? 0,
     };
   },
 });
