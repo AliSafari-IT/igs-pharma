@@ -60,7 +60,7 @@ export default defineConfig({
       url: "http://localhost:3000/nl",
       // the open storefront; production defaults to the coming-soon gate (#46), and refuses to open
       // while owner-only launch items are missing (#238): this test shop reports them instead
-      env: { ...env, SITE_GATE: "off", LAUNCH_CHECK: "report" },
+      env: { ...env, SITE_GATE: "off", LAUNCH_CHECK: "report", PROMO_CACHE_SECONDS: "1" },
       reuseExistingServer: false,
     },
     {

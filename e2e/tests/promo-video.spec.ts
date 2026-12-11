@@ -47,7 +47,28 @@ test.afterAll(async () => {
   await sql.end();
 });
 
-const modal = (page: import("@playwright/test").Page) => page.getByRole("dialog");
+type Page = import("@playwright/test").Page;
+const modal = (page: Page) => page.getByRole("dialog");
+
+/**
+ * Opens a page of the open shop until the promo shows. The storefront keeps its read of the promo for a
+ * moment (one second in this run), and an earlier page load may have cached "no promo": the first load
+ * after seeding can still be the old answer.
+ */
+async function openWithPromo(page: Page, url: string) {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await page.goto(url, { waitUntil: "networkidle" });
+    if (
+      await page
+        .getByTestId("promo-modal")
+        .evaluate((el: HTMLDialogElement) => el.open, undefined, { timeout: 1500 })
+        .catch(() => false)
+    ) {
+      return;
+    }
+    await page.waitForTimeout(1200);
+  }
+}
 
 test("nothing is shown while no promo is switched on", async ({ page }) => {
   await page.goto(`${OPEN}/fr`, { waitUntil: "networkidle" });
@@ -86,7 +107,7 @@ test.describe("a live promo", () => {
   test("shows once: Escape closes it, the same version stays closed after a reload", async ({
     page,
   }) => {
-    await page.goto(`${OPEN}/nl`, { waitUntil: "networkidle" });
+    await openWithPromo(page, `${OPEN}/nl`);
     const dialog = modal(page);
     await expect(dialog).toBeVisible();
     await expect(dialog).toHaveAccessibleName("Welkom in onze vernieuwde webshop");
@@ -106,7 +127,7 @@ test.describe("a live promo", () => {
   });
 
   test("a new version shows it again, and the button counts as seen", async ({ page }) => {
-    await page.goto(`${OPEN}/nl`, { waitUntil: "networkidle" });
+    await openWithPromo(page, `${OPEN}/nl`);
     await page.evaluate(() => localStorage.setItem("igs-promo-seen", "0"));
     await page.reload({ waitUntil: "networkidle" });
     await expect(modal(page)).toBeVisible();
@@ -117,7 +138,7 @@ test.describe("a live promo", () => {
   });
 
   test("a language without a translation falls back to Dutch", async ({ page }) => {
-    await page.goto(`${OPEN}/de`, { waitUntil: "networkidle" });
+    await openWithPromo(page, `${OPEN}/de`);
     await expect(modal(page)).toHaveAccessibleName("Welkom in onze vernieuwde webshop");
     await modal(page).getByTestId("promo-close").click();
     await expect(modal(page)).toBeHidden();
@@ -129,7 +150,7 @@ test.describe("a live promo", () => {
       reducedMotion: "reduce",
     });
     const page = await context.newPage();
-    await page.goto(`${OPEN}/en`, { waitUntil: "networkidle" });
+    await openWithPromo(page, `${OPEN}/en`);
     const dialog = modal(page);
     await expect(dialog).toBeVisible();
     const box = await dialog.boundingBox();

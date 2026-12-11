@@ -12,7 +12,11 @@ import { STOREFRONT_ACTOR } from "./storefront";
  * error page, never a stale promo past a failed read), and a failed read is retried after a few seconds.
  * The first read of a language is awaited for at most `WAIT_MS`: a slow database never slows a page.
  */
-const FRESH_MS = 120_000;
+// PROMO_CACHE_SECONDS (default 120) lets the smoke run, which seeds a promo while other specs already
+// loaded the pages, see a change within a second
+const seconds = Number(process.env["PROMO_CACHE_SECONDS"]);
+const FRESH_MS =
+  Number.isFinite(seconds) && seconds >= 1 && seconds <= 300 ? seconds * 1000 : 120_000;
 const RETRY_MS = 5_000;
 const WAIT_MS = 1_500;
 
