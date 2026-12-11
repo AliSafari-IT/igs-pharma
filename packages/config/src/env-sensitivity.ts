@@ -70,3 +70,26 @@ export type EnvName = keyof typeof ENV_SENSITIVITY;
 export const SENSITIVE_ENV_NAMES: readonly EnvName[] = (
   Object.keys(ENV_SENSITIVITY) as EnvName[]
 ).filter((name) => ENV_SENSITIVITY[name] === "sensitive");
+
+/** One server setting as the back-office's settings page lists it: never its value. */
+export interface EnvPresence {
+  readonly name: EnvName;
+  readonly sensitive: boolean;
+  /** The variable holds a non-blank value in this process. */
+  readonly set: boolean;
+}
+
+/**
+ * Which classified variables this process holds (the back-office's settings page). Only whether
+ * each one is set, never its value: a secret's presence is safe to show, its value never is. A
+ * blank value counts as unset, as the schemas in `env.ts` treat it.
+ */
+export function envPresence(
+  input: Readonly<Record<string, string | undefined>> = process.env,
+): readonly EnvPresence[] {
+  return (Object.keys(ENV_SENSITIVITY) as EnvName[]).map((name) => ({
+    name,
+    sensitive: ENV_SENSITIVITY[name] === "sensitive",
+    set: (input[name] ?? "").trim() !== "",
+  }));
+}

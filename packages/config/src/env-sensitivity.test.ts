@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import * as envModule from "./env";
-import { ENV_SENSITIVITY, SENSITIVE_ENV_NAMES } from "./env-sensitivity";
+import { ENV_SENSITIVITY, SENSITIVE_ENV_NAMES, envPresence } from "./env-sensitivity";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const envSource = readFileSync(fileURLToPath(new URL("./env.ts", import.meta.url)), "utf8");
@@ -171,5 +171,28 @@ describe("the guards themselves (synthetic fixtures)", () => {
 
   it("a script with no name list covers nothing", () => {
     expect(scriptNames("echo hello")).toEqual([]);
+  });
+});
+
+describe("envPresence", () => {
+  it("lists every classified variable, set or not, and never a value", () => {
+    const presence = envPresence({
+      AUTH_SECRET: "synthetic-not-a-secret",
+      LOG_LEVEL: "  ",
+      OTHER: "x",
+    });
+    expect(presence.map((p) => p.name)).toEqual(Object.keys(ENV_SENSITIVITY));
+    expect(presence.find((p) => p.name === "AUTH_SECRET")).toEqual({
+      name: "AUTH_SECRET",
+      sensitive: true,
+      set: true,
+    });
+    // blank is unset, as the schemas read it
+    expect(presence.find((p) => p.name === "LOG_LEVEL")).toEqual({
+      name: "LOG_LEVEL",
+      sensitive: false,
+      set: false,
+    });
+    expect(JSON.stringify(presence)).not.toContain("synthetic-not-a-secret");
   });
 });

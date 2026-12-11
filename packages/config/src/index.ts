@@ -27,6 +27,8 @@ export {
   ENV_SENSITIVITY,
   SENSITIVE_ENV_NAMES,
   type EnvName,
+  type EnvPresence,
+  envPresence,
 } from "./env-sensitivity";
 export { getFeatureFlags, type FeatureFlags } from "./feature-flags";
 export {
