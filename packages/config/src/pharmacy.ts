@@ -83,7 +83,7 @@ export const PHARMACY_IDENTITY: PharmacyIdentity = {
   },
   phone: "[phone number]",
   email: "[e-mail address]",
-  pharmacistTitular: "Djavad Salehi",
+  pharmacistTitular: "Ikram Laâroussi",
   authorisationNumber: "[authorisation number]",
   vatNumber: "BE 0739.742.487",
   openingWeek: null,

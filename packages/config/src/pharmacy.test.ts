@@ -77,7 +77,7 @@ describe("the pharmacy identity", () => {
   });
 
   it("holds the real pharmacist-titular and VAT number (igs-pharma#203), and still counts as a placeholder", () => {
-    expect(PHARMACY_IDENTITY.pharmacistTitular).toBe("Djavad Salehi");
+    expect(PHARMACY_IDENTITY.pharmacistTitular).toBe("Ikram Laâroussi");
     expect(PHARMACY_IDENTITY.vatNumber).toBe("BE 0739.742.487");
     // the company's legal name (#238 item 1.7), the address, phone, e-mail, authorisation number and
     // opening hours are still to come from the owner: they stay marked stand-ins, so the identity stays a placeholder and the note stays on
@@ -121,7 +121,7 @@ describe("validatePharmacyDetails (igs-pharma#259)", () => {
     city: "Brussels",
     phone: "+32 2 000 00 00",
     email: "Info@Example.be",
-    pharmacistTitular: "Djavad Salehi",
+    pharmacistTitular: "Ikram Laâroussi",
     authorisationNumber: "123456",
     vatNumber: "be0739742487",
     openingWeek: WEEK,

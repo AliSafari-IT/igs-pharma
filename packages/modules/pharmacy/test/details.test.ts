@@ -68,7 +68,7 @@ const REAL = {
   city: "Antwerpen",
   phone: "+32 3 000 00 00",
   email: "Info@IGS-Pharma.be",
-  pharmacistTitular: "Djavad Salehi",
+  pharmacistTitular: "Ikram Laâroussi",
   authorisationNumber: "AFMPS 123456",
   vatNumber: "BE0739742487",
   openingWeek: {
