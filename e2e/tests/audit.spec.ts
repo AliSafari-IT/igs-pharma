@@ -89,7 +89,7 @@ test("the owner finds a refused action and who it was; the titular sees nothing"
   await expect(tPage.getByRole("link", { name: "Audit trail" })).toHaveCount(0);
   await tPage.goto(`${PLATFORM}/audit`, { waitUntil: "networkidle" });
   await expect(tPage.getByText("You can't see the audit trail")).toBeVisible();
-  await expect(tPage.getByTestId("audit-table")).toHaveCount(0);
+  await expect(tPage.getByTestId("audit-trail")).toHaveCount(0);
   await asTitular.close();
 
   // the owner searches the refused actions
@@ -103,10 +103,15 @@ test("the owner finds a refused action and who it was; the titular sees nothing"
   await page.getByLabel("Who").selectOption({ label: titularName });
   await page.getByRole("button", { name: "Search" }).click();
   await expect(page).toHaveURL(/refused=1/);
-  const rows = page.getByTestId("audit-table").getByRole("row").filter({ hasText: titularName });
+  const rows = page
+    .getByTestId("audit-trail")
+    .getByTestId("audit-entry")
+    .filter({ hasText: titularName });
   // both refusals: the early-access page, and the audit trail itself
   const earlyAccess = rows.filter({ hasText: "identity.early_access.list" });
   await expect(earlyAccess).toHaveCount(1);
+  // an entry opens to show the action code and what was refused
+  await earlyAccess.locator("summary").click();
   await expect(earlyAccess).toContainText("kernel.access.denied");
   await expect(earlyAccess).toContainText("kernel.forbidden");
   await expect(rows.filter({ hasText: "audit.events.list" })).toHaveCount(1);
