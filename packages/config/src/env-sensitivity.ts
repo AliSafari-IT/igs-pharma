@@ -53,6 +53,7 @@ export const ENV_SENSITIVITY = {
   NEXT_PUBLIC_FEATURE_CART: "not-sensitive",
   NEXT_PUBLIC_FEATURE_HOME_DELIVERY: "not-sensitive",
   STOREFRONT_URL: "not-sensitive",
+  PROMO_CACHE_SECONDS: "not-sensitive",
   CSP_REPORTING: "not-sensitive",
   UI_GALLERY: "not-sensitive",
   DEPLOY_STAGE: "not-sensitive", // staging | production: the back-office badge

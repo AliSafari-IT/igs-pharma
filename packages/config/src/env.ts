@@ -210,6 +210,14 @@ export const storefrontEnv = z.object({
     (v) => (v === "" ? undefined : v),
     z.coerce.number().int().min(0).max(50).optional(),
   ),
+  /**
+   * How long the storefront keeps the "What's new" promo it read (igs-pharma#268), in seconds, 1–300;
+   * unset = 120. The smoke run sets 1 so a promo it seeds shows at once.
+   */
+  PROMO_CACHE_SECONDS: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.coerce.number().int().min(1).max(300).optional(),
+  ),
 });
 
 /**

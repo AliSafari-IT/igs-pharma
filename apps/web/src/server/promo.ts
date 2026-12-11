@@ -1,4 +1,5 @@
 import type { PromoLocale, PublicPromo } from "@igs/config";
+import { storefrontEnv } from "@igs/config/env";
 import { getPublicPromo } from "@igs/module-promo";
 import { logger } from "@igs/observability/logger";
 
@@ -14,9 +15,10 @@ import { STOREFRONT_ACTOR } from "./storefront";
  */
 // PROMO_CACHE_SECONDS (default 120) lets the smoke run, which seeds a promo while other specs already
 // loaded the pages, see a change within a second
-const seconds = Number(process.env["PROMO_CACHE_SECONDS"]);
-const FRESH_MS =
-  Number.isFinite(seconds) && seconds >= 1 && seconds <= 300 ? seconds * 1000 : 120_000;
+const seconds = storefrontEnv.shape.PROMO_CACHE_SECONDS.safeParse(
+  process.env["PROMO_CACHE_SECONDS"],
+);
+const FRESH_MS = seconds.success && seconds.data ? seconds.data * 1000 : 120_000;
 const RETRY_MS = 5_000;
 const WAIT_MS = 1_500;
 
