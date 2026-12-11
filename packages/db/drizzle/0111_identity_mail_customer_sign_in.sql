@@ -1,0 +1,2 @@
+ALTER TABLE "identity"."mail_tokens" DROP CONSTRAINT "mail_tokens_template_check";--> statement-breakpoint
+ALTER TABLE "identity"."mail_tokens" ADD CONSTRAINT "mail_tokens_template_check" CHECK (template IN ('verify_email', 'reset_password', 'account_exists', 'early_access_received', 'early_access_approved', 'early_access_rejected', 'early_access_revoked', 'early_access_staff_notice', 'early_access_invited', 'sign_in_code', 'register_code', 'staff_enrol_code', 'customer_invited', 'customer_sign_in'));

@@ -173,6 +173,18 @@ export const PERMISSIONS = {
      * see, send again or cancel those invitations. Every staff role: the people at the counter.
      */
     invite: "customers.invite",
+    /**
+     * igs-pharma#279: the Customers pages (a list of personal data, GDPR): every webshop account with
+     * its status, orders, consents and open data requests. Opening one customer is audited. The owner
+     * and the pharmacists only.
+     */
+    read: "customers.read",
+    /**
+     * igs-pharma#279: suspend or reactivate a customer's webshop account and send them the sign-in
+     * mail again. Never their e-mail address and never erasure (that goes through Data requests).
+     * The owner only.
+     */
+    manage: "customers.manage",
   },
 } as const;
 
@@ -319,6 +331,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.storefront.promoManage,
     PERMISSIONS.audit.eventsRead,
     PERMISSIONS.customers.invite,
+    PERMISSIONS.customers.read,
+    PERMISSIONS.customers.manage,
   ],
   pharmacist_titular: [
     PERMISSIONS.orders.read,
@@ -337,6 +351,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.inventory.settingsManage,
     PERMISSIONS.pharmacy.pharmacistsManage,
     PERMISSIONS.customers.invite,
+    PERMISSIONS.customers.read,
     PERMISSIONS.storefront.promoManage,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
@@ -354,6 +369,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.inventory.recallsManage,
     PERMISSIONS.catalog.stopSalesManage,
     PERMISSIONS.customers.invite,
+    PERMISSIONS.customers.read,
   ],
   pharmacy_assistant: [
     PERMISSIONS.orders.read,

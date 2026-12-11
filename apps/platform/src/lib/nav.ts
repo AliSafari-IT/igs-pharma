@@ -50,6 +50,8 @@ export const NAV: readonly NavGroup[] = [
       },
       { label: "Consents", href: "/privacy/consents", permission: PERMISSIONS.privacy.consentRead },
       { label: "Staff", href: "/staff", permission: PERMISSIONS.staff.manage },
+      // igs-pharma#279: the webshop accounts (personal data: the owner and the pharmacists)
+      { label: "Customers", href: "/customers", permission: PERMISSIONS.customers.read },
       {
         label: "Early access",
         href: "/early-access",

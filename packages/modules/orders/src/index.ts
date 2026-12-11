@@ -151,11 +151,15 @@ export {
   reReserveOrder,
 } from "./fulfilment";
 export {
+  type CustomerOrderItem,
   type StaffOrderListItem,
   type StaffOrderPage,
   type StaffOrderView,
   type StockShortWaiting,
+  countOrdersByCustomer,
+  findOrderCustomer,
   getOrderForStaff,
+  listCustomerOrders,
   getStockShortSummary,
   listOrdersForStaff,
   stockShortWaiting,

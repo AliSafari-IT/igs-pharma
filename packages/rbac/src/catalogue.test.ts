@@ -35,6 +35,8 @@ describe("hasPermission (code catalogue installed)", () => {
     "catalog.read",
     "catalog.storefront.read",
     "customers.invite",
+    "customers.manage",
+    "customers.read",
     "inventory.availability.read",
     "inventory.stock.manage",
     "inventory.stock.read",
@@ -120,6 +122,19 @@ describe("hasPermission (code catalogue installed)", () => {
     const invite = PERMISSIONS.customers.invite;
     for (const role of ROLE_KEYS) {
       expect(hasPermission([role], invite), role).toBe(ROLES[role].kind === "staff");
+    }
+  });
+
+  it("the Customers pages (#279): the owner and the pharmacists read them; only the owner acts", () => {
+    const readers = ROLE_KEYS.filter((role) => hasPermission([role], PERMISSIONS.customers.read));
+    expect(readers.sort()).toEqual(["owner", "pharmacist", "pharmacist_titular"]);
+    const managers = ROLE_KEYS.filter((role) =>
+      hasPermission([role], PERMISSIONS.customers.manage),
+    );
+    expect(managers).toEqual(["owner"]);
+    // the people at the counter invite customers, but never browse the customer list
+    for (const role of ["pharmacy_assistant", "customer_service", "content_editor"] as const) {
+      expect(hasPermission([role], PERMISSIONS.customers.read), role).toBe(false);
     }
   });
 

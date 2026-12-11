@@ -24,6 +24,8 @@ export const MAIL_TEMPLATES = [
   "staff_enrol_code",
   // field intake (igs-pharma, back-office): staff invited this address to create a webshop account
   "customer_invited",
+  // igs-pharma#279: staff sent a customer the way to sign in to the webshop again (Customers page)
+  "customer_sign_in",
 ] as const;
 export type MailTemplateName = (typeof MAIL_TEMPLATES)[number];
 
@@ -538,7 +540,49 @@ const INTAKE_COPY = {
       en: "Create an account",
     },
   ),
-} satisfies Record<"customer_invited", Record<MailLocale, Copy>>;
+  /**
+   * igs-pharma#279: staff on the Customers page sent an existing customer the way back into their
+   * account (they could not find the confirmation mail, or forgot how to sign in). The link opens the
+   * webshop's sign-in page; the person signs in themselves, nothing is done for them.
+   */
+  customer_sign_in: earlyAccess(
+    {
+      nl: {
+        subject: "Aanmelden bij de webwinkel van IGS-Pharma",
+        lines: [
+          "U vroeg ons om hulp bij het aanmelden op de webwinkel van IGS-Pharma.",
+          "Meld u aan met dit e-mailadres via de onderstaande link: u krijgt dan een code per e-mail. Wij vragen u nooit om een code of wachtwoord door te geven.",
+        ],
+        ignore: "Vroeg u hier niet om? Dan hoeft u niets te doen: er werd niets gewijzigd.",
+      },
+      fr: {
+        subject: "Se connecter à la boutique en ligne d'IGS-Pharma",
+        lines: [
+          "Vous nous avez demandé de l'aide pour vous connecter à la boutique en ligne d'IGS-Pharma.",
+          "Connectez-vous avec cette adresse e-mail grâce au lien ci-dessous : vous recevrez un code par e-mail. Nous ne vous demandons jamais de nous communiquer un code ou un mot de passe.",
+        ],
+        ignore: "Vous n'avez rien demandé ? Vous n'avez rien à faire : rien n'a été modifié.",
+      },
+      de: {
+        subject: "Anmelden im Webshop von IGS-Pharma",
+        lines: [
+          "Sie haben uns um Hilfe bei der Anmeldung im Webshop von IGS-Pharma gebeten.",
+          "Melden Sie sich mit dieser E-Mail-Adresse über den Link unten an: Sie erhalten dann einen Code per E-Mail. Wir bitten Sie nie, uns einen Code oder ein Passwort mitzuteilen.",
+        ],
+        ignore: "Sie haben nichts angefragt? Dann müssen Sie nichts tun: Es wurde nichts geändert.",
+      },
+      en: {
+        subject: "Signing in to the IGS-Pharma webshop",
+        lines: [
+          "You asked us for help signing in to the IGS-Pharma webshop.",
+          "Sign in with this e-mail address through the link below: you then get a code by e-mail. We never ask you to tell us a code or a password.",
+        ],
+        ignore: "Did not ask for this? You do not need to do anything: nothing was changed.",
+      },
+    },
+    { nl: "Aanmelden", fr: "Se connecter", de: "Anmelden", en: "Sign in" },
+  ),
+} satisfies Record<"customer_invited" | "customer_sign_in", Record<MailLocale, Copy>>;
 
 const COPY: Record<MailTemplateName, Record<MailLocale, Copy>> = {
   ...EARLY_ACCESS_COPY,

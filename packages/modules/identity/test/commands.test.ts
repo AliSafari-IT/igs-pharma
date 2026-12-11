@@ -350,6 +350,7 @@ describe("registerAuditActions", () => {
       "identity.field_intake.resent",
       "identity.field_intake.cancelled",
       "identity.field_intake.activated",
+      "identity.customer.viewed",
     ]);
   });
 });

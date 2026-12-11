@@ -47,6 +47,7 @@ const MAIL_TTL_MS: Record<MailTemplate, number> = {
   register_code: 10 * 60 * 1000,
   staff_enrol_code: 10 * 60 * 1000,
   customer_invited: DAY_MS,
+  customer_sign_in: DAY_MS,
 };
 
 /** Who a mail goes to: a user, or (an invitation) an address in a language. */
