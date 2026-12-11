@@ -85,8 +85,11 @@ export type VatClass = (typeof VAT_CLASSES)[number];
 export const CONTENT_LOCALES = ["nl", "fr", "de", "en"] as const;
 export type ContentLocale = (typeof CONTENT_LOCALES)[number];
 
-/** v1 writes `manual` only; `medipim` and `sam` arrive with the imports. */
-export const CONTENT_SOURCES = ["manual", "medipim", "sam"] as const;
+/**
+ * Where a text comes from: typed in the back-office (`manual`), the SAM import (`sam`, #237), a
+ * catalogue file (`file`, #276), Medipim (later). An import never overwrites a `manual` or `medipim` text.
+ */
+export const CONTENT_SOURCES = ["manual", "medipim", "sam", "file"] as const;
 
 /**
  * Why a product's sale is stopped (igs-pharma#187, REQ-SAF-01): a recall. While a stop-sale is

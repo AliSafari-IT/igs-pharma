@@ -121,3 +121,32 @@ export {
   registerSamImportJob,
   runSamImportFrom,
 } from "./sam/jobs";
+export {
+  IMPORT_FIELDS,
+  IMPORT_ROW_ERRORS,
+  type ImportField,
+  type ImportMapping,
+  type ImportRowError,
+  MAX_IMPORT_FILE_BYTES,
+  MAX_IMPORT_FILE_ROWS,
+  decodeImportFile,
+  isStockHeader,
+} from "./file-import/parse";
+export {
+  IMPORT_PREVIEW_TTL_MS,
+  type ImportCounts,
+  type ImportLocale,
+  type ImportSkipReason,
+  type ImportStatus,
+  type PlanOutcome,
+  type PlanRow,
+} from "./file-import/plan";
+export {
+  FILE_IMPORT_NEW_PRODUCT,
+  type ProductImportView,
+  applyProductImport,
+  discardProductImport,
+  getProductImport,
+  previewProductImport,
+  startProductImport,
+} from "./file-import/commands";

@@ -20,6 +20,9 @@ export const CATALOG_AUDIT = {
   productSaleStopped: "catalog.product.sale_stopped",
   productSaleResumed: "catalog.product.sale_resumed",
   samImportCompleted: "catalog.sam_import.completed",
+  productImportStarted: "catalog.product_import.started",
+  productImportApplied: "catalog.product_import.applied",
+  productImportDiscarded: "catalog.product_import.discarded",
 } as const;
 
 const cnk = z.string().regex(CNK_PATTERN);
@@ -75,6 +78,19 @@ const stopSale = z.object({
   referenceId: z.uuid(),
 });
 
+/** igs-pharma#276: a catalogue file import, the import id and counts only (no CNK, no text). */
+const count = z.number().int().min(0);
+const productImportCounts = z.object({
+  importId: z.uuid(),
+  rows: count,
+  create: count,
+  update: count,
+  unchanged: count,
+  skip: count,
+  prices: count,
+});
+const productImportDiscarded = z.object({ importId: z.uuid() });
+
 /** The signature of `registerAuditAction` from `@igs/module-audit`. */
 export type RegisterAuditAction = (action: string, data: z.ZodObject<z.ZodRawShape>) => void;
 
@@ -86,6 +102,9 @@ export type RegisterAuditAction = (action: string, data: z.ZodObject<z.ZodRawSha
 export function registerAuditActions(register: RegisterAuditAction): void {
   // igs-pharma#237: one event per SAM import run, counts only (no CNK, no text)
   register(CATALOG_AUDIT.samImportCompleted, samRunAudit);
+  register(CATALOG_AUDIT.productImportStarted, productImportCounts);
+  register(CATALOG_AUDIT.productImportApplied, productImportCounts);
+  register(CATALOG_AUDIT.productImportDiscarded, productImportDiscarded);
   register(CATALOG_AUDIT.productCreated, productChange);
   register(CATALOG_AUDIT.productUpdated, productChange);
   register(CATALOG_AUDIT.productCnkChanged, cnkChange);

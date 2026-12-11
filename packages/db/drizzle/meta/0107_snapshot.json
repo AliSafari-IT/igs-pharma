@@ -1,6 +1,6 @@
 {
-  "id": "0c33d370-68fa-4236-b16b-5c2b2ffbb48e",
-  "prevId": "b68bc71e-21b0-43c0-9d44-281c782cdb75",
+  "id": "fc0c5272-d83c-405b-8d30-e32b26153061",
+  "prevId": "1adafb52-d035-4e56-907d-4b4efac1591a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -590,7 +590,137 @@
         },
         "product_content_source_check": {
           "name": "product_content_source_check",
-          "value": "source IN ('manual', 'medipim', 'sam')"
+          "value": "source IN ('manual', 'medipim', 'sam', 'file')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "catalog.product_imports": {
+      "name": "product_imports",
+      "schema": "catalog",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_name": {
+          "name": "file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "file_text": {
+          "name": "file_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "headers": {
+          "name": "headers",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mapping": {
+          "name": "mapping",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows": {
+          "name": "rows",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counts": {
+          "name": "counts",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by_type": {
+          "name": "started_by_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_by_id": {
+          "name": "started_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "previewed_at": {
+          "name": "previewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ended_by_type": {
+          "name": "ended_by_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_by_id": {
+          "name": "ended_by_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "product_imports_open_idx": {
+          "name": "product_imports_open_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"catalog\".\"product_imports\".\"status\" = 'open'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "product_imports_status_check": {
+          "name": "product_imports_status_check",
+          "value": "status IN ('open', 'applied', 'discarded')"
+        },
+        "product_imports_ended_check": {
+          "name": "product_imports_ended_check",
+          "value": "(\"catalog\".\"product_imports\".\"status\" = 'open') = (\"catalog\".\"product_imports\".\"ended_at\" IS NULL) AND (\"catalog\".\"product_imports\".\"ended_at\" IS NULL) = (\"catalog\".\"product_imports\".\"ended_by_id\" IS NULL) AND (\"catalog\".\"product_imports\".\"ended_at\" IS NULL) = (\"catalog\".\"product_imports\".\"ended_by_type\" IS NULL)"
         }
       },
       "isRLSEnabled": false
@@ -1259,199 +1389,6 @@
       },
       "isRLSEnabled": false
     },
-    "identity.field_intakes": {
-      "name": "field_intakes",
-      "schema": "identity",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "citext",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "early_access": {
-          "name": "early_access",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'invited'"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invited_by": {
-          "name": "invited_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invited_at": {
-          "name": "invited_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "send_count": {
-          "name": "send_count",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "ended_at": {
-          "name": "ended_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "field_intakes_one_open": {
-          "name": "field_intakes_one_open",
-          "columns": [
-            {
-              "expression": "lower(\"email\")",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "status = 'invited'",
-          "concurrently": false
-        },
-        "field_intakes_invited_at_idx": {
-          "name": "field_intakes_invited_at_idx",
-          "columns": [
-            {
-              "expression": "invited_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "field_intakes_user_id_idx": {
-          "name": "field_intakes_user_id_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "field_intakes_user_id_users_id_fk": {
-          "name": "field_intakes_user_id_users_id_fk",
-          "tableFrom": "field_intakes",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "field_intakes_invited_by_users_id_fk": {
-          "name": "field_intakes_invited_by_users_id_fk",
-          "tableFrom": "field_intakes",
-          "columnsFrom": [
-            "invited_by"
-          ],
-          "tableTo": "users",
-          "schemaTo": "identity",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "field_intakes_status_check": {
-          "name": "field_intakes_status_check",
-          "value": "status IN ('invited', 'activated', 'existing', 'cancelled')"
-        },
-        "field_intakes_locale_check": {
-          "name": "field_intakes_locale_check",
-          "value": "locale IN ('nl', 'fr', 'de', 'en')"
-        },
-        "field_intakes_note_length": {
-          "name": "field_intakes_note_length",
-          "value": "char_length(note) <= 200"
-        },
-        "field_intakes_open_check": {
-          "name": "field_intakes_open_check",
-          "value": "(status = 'invited') = (email IS NOT NULL) AND (status = 'invited') = (ended_at IS NULL)"
-        },
-        "field_intakes_user_check": {
-          "name": "field_intakes_user_check",
-          "value": "status NOT IN ('activated') OR user_id IS NOT NULL"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "identity.mail_tokens": {
       "name": "mail_tokens",
       "schema": "identity",
@@ -1572,7 +1509,7 @@
       "checkConstraints": {
         "mail_tokens_template_check": {
           "name": "mail_tokens_template_check",
-          "value": "template IN ('verify_email', 'reset_password', 'account_exists', 'early_access_received', 'early_access_approved', 'early_access_rejected', 'early_access_revoked', 'early_access_staff_notice', 'early_access_invited', 'sign_in_code', 'register_code', 'staff_enrol_code', 'customer_invited')"
+          "value": "template IN ('verify_email', 'reset_password', 'account_exists', 'early_access_received', 'early_access_approved', 'early_access_rejected', 'early_access_revoked', 'early_access_staff_notice', 'early_access_invited', 'sign_in_code', 'register_code', 'staff_enrol_code')"
         },
         "mail_tokens_recipient_check": {
           "name": "mail_tokens_recipient_check",

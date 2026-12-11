@@ -747,22 +747,15 @@
     {
       "idx": 106,
       "version": "7",
-      "when": 1797008818772,
-      "tag": "0106_identity_field_intakes",
+      "when": 1797011540341,
+      "tag": "0106_catalog_product_imports",
       "breakpoints": true
     },
     {
       "idx": 107,
       "version": "7",
-      "when": 1797008824782,
-      "tag": "0107_identity_field_intakes_grants",
-      "breakpoints": true
-    },
-    {
-      "idx": 108,
-      "version": "7",
-      "when": 1797008825699,
-      "tag": "0108_rbac_seed_customers_invite",
+      "when": 1797011544208,
+      "tag": "0107_catalog_product_imports_grants",
       "breakpoints": true
     }
   ]

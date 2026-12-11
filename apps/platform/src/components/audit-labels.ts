@@ -169,6 +169,9 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "catalog.product.categories_set": "Product categories set",
   "catalog.product.regulated_changed": "Regulated product fields changed",
   "catalog.sam_import.completed": "SAM import completed",
+  "catalog.product_import.started": "Product file previewed",
+  "catalog.product_import.applied": "Product file imported",
+  "catalog.product_import.discarded": "Product file discarded",
   "identity.factors.reset": "Sign-in factors reset",
   "identity.mail.requested": "Sign-in mail sent",
   "identity.mfa.backup_codes_regenerated": "Backup codes regenerated",
@@ -259,6 +262,7 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   stock_reconciliation: "Stock count",
   consent_event: "Consent",
   sam_import: "SAM import",
+  product_import: "Product file import",
   promo_media: "Promo video",
   pharmacy_details: "Pharmacy details",
   delivery_settings: "Delivery settings",
@@ -286,6 +290,8 @@ export function entityHref(entityType: string | null, entityId: string | null): 
       return `/privacy/requests/${id}`;
     case "stock_reconciliation":
       return `/stock/counts/${id}`;
+    case "product_import":
+      return `/products/import/${id}`;
     case "early_access_request":
       return "/early-access";
     case "field_intake":

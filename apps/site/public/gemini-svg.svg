@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000" width="1000" height="1000" role="img" aria-label="IGS Pharma - Pharmacie Laaroussi">
+  <defs>
+    
+    <g id="botanical-leaf">
+      <path d="M 0,-32 C -19,-17 -19,17 0,32 Z" fill="#73B396" />
+      <path d="M 0,-32 C 19,-17 19,17 0,32 Z" fill="#356344" />
+    </g>
+
+    
+    <g id="emblem-quadrant">
+      
+      <path d="M 448,195 L 448,353 L 290,353 L 290,345 A 16,16 0 0 1 306,329 L 424,329 L 424,211 A 16,16 0 0 1 440,195 Z" fill="#F4EAD5" />
+
+      
+      <use href="#botanical-leaf" transform="translate(310, 224) rotate(-45)" />
+      
+      <use href="#botanical-leaf" transform="translate(382, 222)" />
+      
+      <use href="#botanical-leaf" transform="translate(314, 293) rotate(-90) scale(-1, 1)" />
+      
+      <use href="#botanical-leaf" transform="translate(383, 290) rotate(-45) scale(-1.16, 1.16)" />
+    </g>
+  </defs>
+
+  
+  <rect width="1000" height="1000" fill="#DCE6EE" />
+
+  
+  <use href="#emblem-quadrant" />
+  <use href="#emblem-quadrant" transform="rotate(90 500 405)" />
+  <use href="#emblem-quadrant" transform="rotate(180 500 405)" />
+  <use href="#emblem-quadrant" transform="rotate(270 500 405)" />
+
+  
+  <rect x="448" y="195" width="104" height="420" fill="#5EA586" />
+  <rect x="290" y="353" width="420" height="104" fill="#5EA586" />
+
+  
+  <circle cx="500" cy="405" r="88" fill="#DCE6EE" />
+
+  
+  <g transform="translate(500, 405)">
+    
+    <use href="#botanical-leaf" transform="translate(-23, -29) rotate(-36) scale(0.56)" />
+    <use href="#botanical-leaf" transform="translate(-1, -34) rotate(30) scale(0.46)" />
+
+    
+    <path d="M 3,-6 L 26,-40 A 8.5,8.5 0 1 1 39,-30 L 16,-6 Z" fill="#0E4D6B" />
+
+    
+    <rect x="-48" y="-7" width="96" height="9" rx="4.5" fill="#0E4D6B" />
+    <path d="M -44,4 C -44,24 -32,37 -18,41 L 18,41 C 32,37 44,24 44,4 Z" fill="#0E4D6B" />
+    <rect x="-26" y="40" width="52" height="8" rx="4" fill="#0E4D6B" />
+
+    
+    <path d="M -33,10 C -32,21 -26,29 -18,33" fill="none" stroke="#DCE6EE" stroke-width="3.2" stroke-linecap="round" />
+  </g>
+
+  
+  <text x="500" y="728" text-anchor="middle" fill="#0E4D6B" font-family="Inter, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" letter-spacing="3">IGS PHARMA</text>
+  <text x="500" y="794" text-anchor="middle" fill="#0E4D6B" font-family="Inter, -apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Helvetica, Arial, sans-serif" font-size="42" font-weight="400" letter-spacing="0.5">Pharmacie LAAROUSSI</text>
+</svg>

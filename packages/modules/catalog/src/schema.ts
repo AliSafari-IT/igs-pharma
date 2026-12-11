@@ -6,6 +6,7 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgSchema,
   primaryKey,
   text,
@@ -25,6 +26,8 @@ import {
   STOP_SALE_REASONS,
   VAT_CLASSES,
 } from "./domain";
+import type { ImportMapping } from "./file-import/parse";
+import { IMPORT_STATUSES, type ImportCounts, type PlanRow } from "./file-import/plan";
 
 /**
  * Catalog module tables (igs-pharma#50, domain-model §2). Owned by this module (D-001), Postgres
@@ -212,5 +215,42 @@ export const stopSales = catalog.table(
     ),
     uniqueIndex("stop_sales_reference_idx").on(t.reason, t.referenceId),
     index("stop_sales_active_idx").on(t.productId).where(sql`${t.endedAt} IS NULL`),
+  ],
+);
+
+/**
+ * Catalogue file imports (igs-pharma#276): an uploaded CSV, how its columns map, and the plan the
+ * preview showed. Applying writes exactly the plan (`rows`), in one transaction, only while every
+ * product still has the version the preview saw. `file_text` is kept while the import is open (to
+ * map the columns again) and emptied when it is applied or discarded; it holds catalogue data only
+ * (CNKs, names, prices), never personal data. Open imports older than a day are deleted by the next
+ * import; applied and discarded ones stay, as the record of what the import did.
+ */
+export const productImports = catalog.table(
+  "product_imports",
+  {
+    id: id(),
+    status: text("status").notNull(),
+    fileName: text("file_name").notNull(),
+    fileText: text("file_text").notNull(),
+    headers: jsonb("headers").$type<readonly string[]>().notNull(),
+    mapping: jsonb("mapping").$type<ImportMapping>().notNull(),
+    rows: jsonb("rows").$type<readonly PlanRow[]>().notNull(),
+    counts: jsonb("counts").$type<ImportCounts>().notNull(),
+    startedByType: text("started_by_type").notNull(),
+    startedById: text("started_by_id").notNull(),
+    previewedAt: timestamp("previewed_at", { withTimezone: true }).notNull(),
+    endedByType: text("ended_by_type"),
+    endedById: text("ended_by_id"),
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check("product_imports_status_check", oneOf("status", IMPORT_STATUSES)),
+    check(
+      "product_imports_ended_check",
+      sql`(${t.status} = 'open') = (${t.endedAt} IS NULL) AND (${t.endedAt} IS NULL) = (${t.endedById} IS NULL) AND (${t.endedAt} IS NULL) = (${t.endedByType} IS NULL)`,
+    ),
+    index("product_imports_open_idx").on(t.createdAt).where(sql`${t.status} = 'open'`),
   ],
 );
