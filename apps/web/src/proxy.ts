@@ -24,6 +24,7 @@ import {
   previewAllows,
   verifyPreview,
 } from "./preview";
+import { STAFF_SESSION_PATH } from "./staff-session";
 
 const handleI18nRouting = createMiddleware(routing);
 
@@ -76,13 +77,17 @@ const EARLY_ACCESS_PAGES = new RegExp(
 /**
  * What a visitor WITHOUT a pass may still reach while the shop is closed (igs-pharma#199), so they can
  * sign in and ask for early access: those pages (rendered in a frame that shows nothing of the shop),
- * the customer sign-in API and the pass route. Only while customer accounts are switched on; otherwise
+ * the customer sign-in API, the pass route and the staff-session route (a staff account that signed
+ * in here is signed out and sent to the sign-in page). Only while customer accounts are switched on; otherwise
  * they are closed like everything else.
  */
 export function isEarlyAccessPath(pathname: string): boolean {
   if (!getFeatureFlags().customerAccounts) return false;
   return (
-    pathname === PASS_PATH || pathname.startsWith("/api/auth/") || EARLY_ACCESS_PAGES.test(pathname)
+    pathname === PASS_PATH ||
+    pathname === STAFF_SESSION_PATH ||
+    pathname.startsWith("/api/auth/") ||
+    EARLY_ACCESS_PAGES.test(pathname)
   );
 }
 

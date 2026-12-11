@@ -142,6 +142,8 @@
     "signInTitle": "Anmelden",
     "staffPrompt": "Mitarbeiter der Apotheke?",
     "staffSignIn": "Im Backoffice anmelden",
+    "staffAccountTitle": "Dies ist ein Mitarbeiterkonto",
+    "staffAccountBody": "Mitarbeiterkonten funktionieren im Webshop nicht, deshalb wurden Sie hier abgemeldet. Melden Sie sich stattdessen im Back-Office an. Um als Kunde einzukaufen, verwenden Sie ein Konto mit einer anderen E-Mail-Adresse.",
     "forgotTitle": "Passwort vergessen",
     "forgotIntro": "Geben Sie Ihre E-Mail-Adresse ein. Wenn ein Konto dazu gehört, senden wir Ihnen einen Link, um ein neues Passwort zu wählen.",
     "resetTitle": "Neues Passwort wählen",

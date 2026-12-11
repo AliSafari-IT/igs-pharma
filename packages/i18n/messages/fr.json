@@ -142,6 +142,8 @@
     "signInTitle": "Se connecter",
     "staffPrompt": "Membre du personnel de la pharmacie ?",
     "staffSignIn": "Se connecter au back-office",
+    "staffAccountTitle": "Ceci est un compte du personnel",
+    "staffAccountBody": "Les comptes du personnel ne fonctionnent pas dans la boutique en ligne : vous avez donc été déconnecté ici. Connectez-vous plutôt au back-office. Pour faire vos achats en tant que client, utilisez un compte avec une autre adresse e-mail.",
     "forgotTitle": "Mot de passe oublié",
     "forgotIntro": "Indiquez votre adresse e-mail. Si un compte y est lié, nous vous enverrons un lien pour choisir un nouveau mot de passe.",
     "resetTitle": "Choisir un nouveau mot de passe",

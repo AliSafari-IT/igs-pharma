@@ -17,6 +17,7 @@ import {
   loadActor,
   sessionAllowed,
   sessionByToken,
+  staffHoldsEmail,
   userKind,
 } from "@igs/module-identity";
 import { betterAuth } from "better-auth";
@@ -680,6 +681,47 @@ async function resolveAppAuthCustomer(headers: Headers): Promise<CustomerSession
   const actor = await loadActor(db, user.id);
   if (!actor || actor.kind !== "customer") return null;
   return { actor, sessionId: appAuthSessionId(token), signedInAt: null, fresh: user.fresh };
+}
+
+/**
+ * Whether this request's STOREFRONT session belongs to a staff account. A staff session never works
+ * on the storefront ({@link resolveCustomerSession} gives `null`); this lets the storefront say so
+ * instead of sending the person back to the sign-in page without a word. With app-auth, a staff
+ * member who signs in with their staff address gets an app-auth account of its own in the
+ * storefront's store (`customer_auth`, never the back-office's): its id has no identity row, and its
+ * address is held by the staff row. Never a lookup that keeps the session alive.
+ */
+export async function customerSessionIsStaff(headers: Headers): Promise<boolean> {
+  const db = getDb();
+  if (customerAuthMode() === "app-auth") {
+    const user = await storefrontAppAuthUser(headers);
+    if (!user) return false;
+    const state = await customerLinkState(db, user.id);
+    return state ? state.kind === "staff" : staffHoldsEmail(db, user.email);
+  }
+  const session = await getCustomerAuth().api.getSession({ headers });
+  if (!session) return false;
+  return (await userKind(db, session.user.id)) === "staff";
+}
+
+/**
+ * Ends a staff account's storefront session (after {@link customerSessionIsStaff}): with app-auth,
+ * every session of that account in the storefront's own app-auth, which holds nothing else of
+ * theirs (the back-office sign-in is another store and stays signed in). The caller also clears the
+ * cookie. Does nothing for a customer: only a staff session is ever ended here.
+ */
+export async function endStaffCustomerSession(headers: Headers): Promise<void> {
+  if (customerAuthMode() !== "app-auth") return;
+  if (!(await customerSessionIsStaff(headers))) return;
+  const user = await storefrontAppAuthUser(headers);
+  if (user) await getCustomerAppAuth().revokeUser(user.id);
+}
+
+async function storefrontAppAuthUser(headers: Headers) {
+  const auth = getCustomerAppAuth();
+  const token = readCookie(headers.get("cookie"), auth.cookieNames.session);
+  if (!token) return null;
+  return auth.userFromToken(token, { touch: false });
 }
 
 /**

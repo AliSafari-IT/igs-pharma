@@ -142,6 +142,8 @@
     "signInTitle": "Sign in",
     "staffPrompt": "Pharmacy staff?",
     "staffSignIn": "Sign in to the back-office",
+    "staffAccountTitle": "This is a staff account",
+    "staffAccountBody": "Staff accounts do not work in the webshop, so you have been signed out here. Sign in to the back-office instead. To shop as a customer, use an account with another e-mail address.",
     "forgotTitle": "Forgotten password",
     "forgotIntro": "Enter your e-mail address. If an account belongs to it, we will send you a link to choose a new password.",
     "resetTitle": "Choose a new password",
