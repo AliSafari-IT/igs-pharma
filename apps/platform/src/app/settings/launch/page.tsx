@@ -35,6 +35,7 @@ export default async function LaunchChecklistPage() {
       <main className="py-10">
         <Stack gap={6}>
           <PageHeader
+            back={{ href: "/settings", label: "All settings" }}
             title="Launch checklist"
             description="What still has to be answered or set up before the webshop opens to customers."
           />

@@ -10,6 +10,10 @@ export interface NavItem {
   readonly label: string;
   readonly href: string;
   readonly permission?: Permission;
+  /** Shown to a member who holds ANY of these (an overview of pages with different permissions). */
+  readonly anyOf?: readonly Permission[];
+  /** Active on its own page only, not on the pages below it (an overview above its sub-pages). */
+  readonly exact?: boolean;
 }
 
 export interface NavGroup {
@@ -49,6 +53,29 @@ export const NAV: readonly NavGroup[] = [
         href: "/early-access",
         permission: PERMISSIONS.storefront.earlyAccessManage,
       },
+      // igs-pharma#220: who did what, refused actions included (the owner only)
+      { label: "Audit trail", href: "/audit", permission: PERMISSIONS.audit.eventsRead },
+      // no permission: every signed-in staff member has an account page
+      { label: "Your account", href: "/account" },
+    ],
+  },
+  {
+    label: "Settings",
+    items: [
+      // every setting on one page, with what needs attention (for whoever may change any of them)
+      {
+        label: "All settings",
+        href: "/settings",
+        exact: true,
+        anyOf: [
+          PERMISSIONS.storefront.pharmacyDetailsManage,
+          PERMISSIONS.storefront.promoManage,
+          PERMISSIONS.orders.deliverySettingsManage,
+          PERMISSIONS.staff.manage,
+          PERMISSIONS.storefront.earlyAccessManage,
+          PERMISSIONS.audit.eventsRead,
+        ],
+      },
       // igs-pharma#259: the pharmacy's public details (the owner only)
       {
         label: "Pharmacy details",
@@ -72,10 +99,6 @@ export const NAV: readonly NavGroup[] = [
         href: "/settings/launch",
         permission: PERMISSIONS.orders.deliverySettingsManage,
       },
-      // igs-pharma#220: who did what, refused actions included (the owner only)
-      { label: "Audit trail", href: "/audit", permission: PERMISSIONS.audit.eventsRead },
-      // no permission: every signed-in staff member has an account page
-      { label: "Your account", href: "/account" },
     ],
   },
 ];
@@ -88,11 +111,13 @@ export function visibleNav(
   return NAV.map((group) => ({
     label: group.label,
     items: group.items.filter(
-      (item) => item.permission === undefined || can(roles, item.permission),
+      (item) =>
+        (item.permission === undefined || can(roles, item.permission)) &&
+        (item.anyOf === undefined || item.anyOf.some((permission) => can(roles, permission))),
     ),
   })).filter((group) => group.items.length > 0);
 }
 
 /** Whether `pathname` is this item's page or below it (`/privacy/requests/123` is under Data requests). */
-export const isActive = (pathname: string, href: string): boolean =>
-  pathname === href || pathname.startsWith(`${href}/`);
+export const isActive = (pathname: string, href: string, exact = false): boolean =>
+  pathname === href || (!exact && pathname.startsWith(`${href}/`));

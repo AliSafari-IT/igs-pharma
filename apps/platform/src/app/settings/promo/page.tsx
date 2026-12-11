@@ -31,6 +31,7 @@ export default async function PromoPage() {
       <main className="py-10">
         <Stack gap={6}>
           <PageHeader
+            back={{ href: "/settings", label: "All settings" }}
             title="What's new video"
             description="A short video with a title, text and button that webshop visitors see once per version, in their own language."
             action={

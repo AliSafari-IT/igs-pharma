@@ -23,7 +23,7 @@ export function NavLinks({
           </h2>
           <ul className="mt-1 flex flex-col">
             {group.items.map((item) => {
-              const active = isActive(pathname, item.href);
+              const active = isActive(pathname, item.href, item.exact);
               return (
                 <li key={item.href}>
                   <Link
