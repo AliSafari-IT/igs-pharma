@@ -129,6 +129,7 @@
     "askPharmacistHeading": "Vraag het uw apotheker",
     "headerCart": "Winkelmandje",
     "previewBanner": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt rondkijken en uw winkelmandje vullen, maar nog niet betalen of bestellen.",
+    "previewBannerNoCart": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt al rondkijken, maar nog niet bestellen.",
     "deliveryNote": "Afhalen in de apotheek is gratis. Levering aan huis {price}, gratis vanaf {amount}. Prijzen inclusief btw.",
     "deliveryNoteNever": "Afhalen in de apotheek is gratis. Levering aan huis {price}. Prijzen inclusief btw."
   },

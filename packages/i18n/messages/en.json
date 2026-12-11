@@ -129,6 +129,7 @@
     "askPharmacistHeading": "Ask your pharmacist",
     "headerCart": "Cart",
     "previewBanner": "Preview: this webshop is not operational yet and will be launched in 2027. You can look around and fill your cart, but you cannot pay or order yet.",
+    "previewBannerNoCart": "Preview: this webshop is not operational yet and will be launched in 2027. You can already look around, but you cannot order yet.",
     "deliveryNote": "Pickup at the pharmacy is free. Home delivery {price}, free from {amount}. Prices include VAT.",
     "deliveryNoteNever": "Pickup at the pharmacy is free. Home delivery {price}. Prices include VAT."
   },

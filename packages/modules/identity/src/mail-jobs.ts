@@ -1,4 +1,5 @@
 import {
+  type Actor,
   type KernelRuntime,
   type OutboxEnvelope,
   type QueueAdmin,
@@ -7,7 +8,7 @@ import {
 } from "@igs/kernel";
 import { eq, lt } from "drizzle-orm";
 
-import { purgeEndedFieldIntakes } from "./field-intake";
+import { purgeEndedFieldIntakes, reconcileFieldIntakes } from "./field-intake";
 import { MailRequested } from "./mail";
 import { type MailTemplate, mailTokens, users } from "./schema";
 
@@ -184,11 +185,22 @@ export function reportMailPurgeFailed(runtime: KernelRuntime = getKernelRuntime(
   );
 }
 
+/** The worker's intake job: `system_maintenance` is a system role no user can hold. */
+const INTAKE_ACTOR: Actor = {
+  type: "system",
+  id: "field-intake-purge",
+  roles: ["system_maintenance"],
+};
+
 /**
- * Deletes the field intakes past their retention (they may keep an address of someone who has no
+ * Activates the intakes the sign-in hook missed ({@link reconcileFieldIntakes}), then deletes the
+ * field intakes past their retention (they may keep an address of someone who has no
  * account). Returns how many rows went.
  */
 export async function runIntakePurge(runtime: KernelRuntime = getKernelRuntime()): Promise<number> {
+  // first the activations the sign-in hook missed (a failure there is not asked again)
+  const { activated } = await reconcileFieldIntakes({}, INTAKE_ACTOR);
+  if (activated > 0) runtime.logger.info?.({ activated }, "identity.field_intake.reconciled");
   const intakes = await runtime.db.transaction(async (tx) =>
     purgeEndedFieldIntakes(tx, runtime.now()),
   );

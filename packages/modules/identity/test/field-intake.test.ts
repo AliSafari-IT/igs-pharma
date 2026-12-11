@@ -20,6 +20,7 @@ import {
   listFieldIntakes,
   loadRbacCatalogue,
   purgeEndedFieldIntakes,
+  reconcileFieldIntakes,
   registerAuditActions,
   registerFieldIntake,
   resendFieldIntake,
@@ -302,6 +303,35 @@ describe("activation", () => {
     const an = await customer({ email });
     await activateConfirmedFieldIntakes({ userId: an.id }, HOOK);
     expect((await intake(intakeId)).status).toBe("activated");
+  });
+  it("the daily job finishes an activation the sign-in hook missed, and only for a confirmed customer", async () => {
+    const email = address();
+    const unconfirmed = address();
+    const assistant = await staff("pharmacy_assistant");
+    const { intakeId } = await registerFieldIntake({ email, locale: "nl" }, assistant);
+    const { intakeId: openId } = await registerFieldIntake(
+      { email: unconfirmed, locale: "nl" },
+      assistant,
+    );
+    // the hook failed: the address is confirmed, the intake still open
+    const an = await customer({ email });
+    await customer({ email: unconfirmed, emailVerified: false });
+    const job = actors.system({ id: "field-intake-purge", roles: ["system_maintenance"] });
+    expect((await reconcileFieldIntakes({}, job)).activated).toBeGreaterThanOrEqual(1);
+    expect(await intake(intakeId)).toMatchObject({
+      status: "activated",
+      userId: an.id,
+      email: null,
+    });
+    expect((await intake(openId)).status).toBe("invited");
+    expect((await auditOf(intakeId)).map((e) => e.action)).toContain(
+      "identity.field_intake.activated",
+    );
+    // nothing left to do: a second run activates nothing of these
+    await reconcileFieldIntakes({}, job);
+    expect((await intake(openId)).status).toBe("invited");
+    // staff can't run it
+    expect(await codeOf(reconcileFieldIntakes({}, assistant))).toBe("kernel.forbidden");
   });
 });
 

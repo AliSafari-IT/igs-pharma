@@ -210,7 +210,8 @@ export async function StorefrontFrame({
           data-testid="preview-banner"
           className="bg-[var(--color-accent)] px-4 py-2 text-center text-sm font-semibold text-[var(--color-text)]"
         >
-          {t("previewBanner")}
+          {/* the cart is behind its own flag: never promise one that is switched off */}
+          {t(cart ? "previewBanner" : "previewBannerNoCart")}
         </div>
       ) : null}
       {/*

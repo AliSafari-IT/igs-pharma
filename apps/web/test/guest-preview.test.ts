@@ -110,6 +110,9 @@ describe("what the preview opens", () => {
     expect(lookAroundHref("/nl/cart", "fr")).toBe("/fr/cart");
     expect(lookAroundHref("/nl/orders/1", "fr")).toBe("/fr");
     expect(lookAroundHref("/api/orders", "fr")).toBe("/fr");
+    // the Opening-soon page itself has no localized route
+    expect(lookAroundHref("/coming-soon", "nl")).toBe("/nl");
+    expect(lookAroundHref("/fr/coming-soon?x=1", "de")).toBe("/de");
     expect(lookAroundHref("//evil.example", "nl")).toBe("/nl");
     expect(lookAroundHref("/nl/../x", "nl")).toBe("/nl");
     expect(lookAroundHref(null, "en")).toBe("/en");
@@ -179,7 +182,10 @@ describe("the proxy before the shop opens", () => {
   it("keeps the order pages, the pay route, other API routes and the app's API closed", async () => {
     configure();
     for (const path of ["/nl/orders/1", "/nl/orders/1/pay", "/api/orders"]) {
-      expect(openingSoon(await call(path, { cookie: SEEN })), path).toBe(true);
+      const res = await call(path, { cookie: SEEN });
+      expect(openingSoon(res), path).toBe(true);
+      // a closed page in mid-week never starts the week again
+      expect(setsSeen(res), path).toBe(false);
     }
     expect((await call("/api/mobile/v1/products", { cookie: SEEN })).status).toBe(503);
   });

@@ -157,10 +157,10 @@ describe("hasPermission (code catalogue installed)", () => {
     expect(hasPermission(["pharmacist"], PERMISSIONS.pharmacy.pharmacistsManage)).toBe(false);
   });
 
-  it("only the sign-in hooks activate a field intake", () => {
+  it("only system roles activate a field intake: the sign-in hook, and the daily job's retry", () => {
     expect(
       ROLE_KEYS.filter((r) => hasPermission([r], PERMISSIONS.customers.intakeActivate)),
-    ).toEqual(["system_auth"]);
+    ).toEqual(["system_auth", "system_maintenance"]);
   });
 
   it("only the owner and the pharmacist-titular set the delivery price and threshold (#202)", () => {
@@ -311,8 +311,12 @@ describe("catalogue invariants (T-016)", () => {
       "inventory.availability.read",
       "pricing.storefront.read",
     ]);
-    // the worker's maintenance jobs (igs-pharma#88) may purge expired personal data and do nothing else
-    expect(ROLE_PERMISSIONS.system_maintenance).toEqual(["privacy.retention.purge"]);
+    // the worker's maintenance jobs (igs-pharma#88) may purge expired personal data, and (#281) finish
+    // the field-intake activations the sign-in hook missed; nothing else
+    expect(ROLE_PERMISSIONS.system_maintenance).toEqual([
+      "privacy.retention.purge",
+      "customers.intake.activate",
+    ]);
     // reservations (igs-pharma#99): the checkout and the expiry job; no human holds it, staff release with stock.manage
     expect(ROLE_PERMISSIONS.system_reservations).toEqual(["inventory.reservation.manage"]);
     for (const role of ROLE_KEYS) {

@@ -108,6 +108,8 @@ export function lookAroundHref(returnPath: string | null | undefined, locale: st
   const query = queryAt === -1 ? "" : safe.slice(queryAt);
   if (/^\/(?:api|\.well-known)(?:\/|$)/.test(path)) return home;
   const rest = path.replace(new RegExp(`^/(?:${LOCALES.join("|")})(?=/|$)`), "").replace(/\/$/, "");
+  // the Opening-soon page itself has no localized route (it would be a 404): the home page instead
+  if (/^\/coming-soon(?:\/|$)/.test(rest)) return home;
   const target = `${home}${rest}`;
   if (!previewAllows(target)) return home;
   return `${target}${query}`;

@@ -223,6 +223,15 @@ export function actionDomain(action: string): string {
  */
 export type AuditTone = "refused" | "sensitive" | "routine";
 
+/**
+ * Actions no code records any more, whose old entries stay in the trail (append-only) and keep their
+ * wording and weight. Only these may appear in the hand-written lists without being registered.
+ */
+export const RETIRED_ACTIONS: readonly string[] = [
+  // early access was removed in igs-pharma#281
+  "identity.early_access.revoked",
+];
+
 const SENSITIVE = new Set([
   "identity.role.granted",
   "identity.role.revoked",
@@ -233,6 +242,8 @@ const SENSITIVE = new Set([
   "identity.user.suspended",
   "identity.user.reactivated",
   "identity.owner.bootstrapped",
+  // retired (see RETIRED_ACTIONS): old revocations keep their weight in the trail
+  "identity.early_access.revoked",
   "catalog.product.regulated_changed",
   "catalog.product.cnk_changed",
   "catalog.product.sale_stopped",

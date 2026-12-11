@@ -303,6 +303,39 @@ export const activateConfirmedFieldIntakes = command({
   },
 });
 
+/**
+ * The retry of {@link activateConfirmedFieldIntakes} (igs-pharma#281): the sign-in hook only runs on
+ * the request that confirms an address, so an activation that failed there is never asked again.
+ * The worker's daily intake job runs this first: every open intake whose address now belongs to an
+ * active, confirmed customer is activated (and forgets the address), audited as on the hook's path.
+ * One open intake per address, at most 500 a run (the next day takes the rest).
+ */
+export const reconcileFieldIntakes = command({
+  name: "identity.field_intake.reconcile",
+  input: z.object({}),
+  output: z.object({ activated: z.number().int().nonnegative() }),
+  permission: PERMISSIONS.customers.intakeActivate,
+  audit: "none",
+  async handler({ ctx }) {
+    const due = await ctx.tx
+      .select({ userId: users.id, email: users.email })
+      .from(fieldIntakes)
+      .innerJoin(users, eq(users.email, fieldIntakes.email))
+      .where(
+        and(
+          eq(fieldIntakes.status, "invited"),
+          eq(users.kind, "customer"),
+          eq(users.status, "active"),
+          eq(users.emailVerified, true),
+        ),
+      )
+      .limit(500);
+    let activated = 0;
+    for (const row of due) activated += await activateFieldIntakes(ctx, row.userId, row.email);
+    return { activated };
+  },
+});
+
 // ── The list ────────────────────────────────────────────────────────────────────────────────────
 
 export interface FieldIntakeItem {

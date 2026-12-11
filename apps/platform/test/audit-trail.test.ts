@@ -13,6 +13,7 @@ import {
   AUDIT_DOMAINS,
   AUDIT_LENSES,
   REFUSED_ACTION,
+  RETIRED_ACTIONS,
   actionDomain,
   actionLabel,
   actionTone,
@@ -55,9 +56,12 @@ describe("every recorded action reads well", () => {
   });
 
   it("names only real actions in its hand-written lists", () => {
+    // a retired action (no code records it any more) is named on purpose: its old entries remain
+    const named = [...actions, ...RETIRED_ACTIONS];
     for (const action of [...knownActionLabels(), ...sensitiveActions()]) {
-      expect(actions, action).toContain(action);
+      expect(named, action).toContain(action);
     }
+    for (const action of RETIRED_ACTIONS) expect(actions, action).not.toContain(action);
   });
 
   it("offers a view for every part of the business with actions", () => {
@@ -83,6 +87,8 @@ describe("wordings and tones", () => {
   it("marks refusals and changes worth a second look", () => {
     expect(actionTone(REFUSED_ACTION)).toBe("refused");
     expect(actionTone("identity.role.granted")).toBe("sensitive");
+    // a removed workflow keeps the weight of its old entries (igs-pharma#281)
+    expect(actionTone("identity.early_access.revoked")).toBe("sensitive");
     expect(actionTone("orders.order.placed")).toBe("routine");
   });
 

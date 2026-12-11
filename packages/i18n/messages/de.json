@@ -129,6 +129,7 @@
     "askPharmacistHeading": "Fragen Sie Ihren Apotheker",
     "headerCart": "Warenkorb",
     "previewBanner": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich umsehen und Ihren Warenkorb füllen, aber noch nicht bezahlen oder bestellen.",
+    "previewBannerNoCart": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich schon umsehen, aber noch nicht bestellen.",
     "deliveryNote": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}, kostenlos ab {amount}. Preise inklusive MwSt.",
     "deliveryNoteNever": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}. Preise inklusive MwSt."
   },

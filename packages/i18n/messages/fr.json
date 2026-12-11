@@ -129,6 +129,7 @@
     "askPharmacistHeading": "Demandez à votre pharmacien",
     "headerCart": "Panier",
     "previewBanner": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez la découvrir et remplir votre panier, mais pas encore payer ni commander.",
+    "previewBannerNoCart": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez déjà la découvrir, mais pas encore commander.",
     "deliveryNote": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}, gratuite dès {amount}. Prix TVA comprise.",
     "deliveryNoteNever": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}. Prix TVA comprise."
   },

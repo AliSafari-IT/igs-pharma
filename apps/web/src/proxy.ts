@@ -94,7 +94,11 @@ export default async function proxy(request: NextRequest) {
   ) {
     // the static page in place (no redirect: nothing to follow or index): with the preview off, for
     // ordering and closed API routes, and on the first page load of the week
-    openingSoonShown = preview && isPageLoad(request.method, pathname, request.headers);
+    // only a showing that was due starts a new week: an order page in mid-week never renews it
+    openingSoonShown =
+      preview &&
+      isPageLoad(request.method, pathname, request.headers) &&
+      !request.cookies.has(OPENING_SOON_COOKIE);
     if (preview) request.headers.set(RETURN_HEADER, `${pathname}${request.nextUrl.search}`);
     response = NextResponse.rewrite(new URL(COMING_SOON_PATH, request.url), { request });
   } else if (

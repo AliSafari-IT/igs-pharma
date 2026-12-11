@@ -46,6 +46,7 @@ export {
   type FieldIntakeList,
   type FieldIntakeState,
   activateConfirmedFieldIntakes,
+  reconcileFieldIntakes,
   cancelFieldIntake,
   fieldIntakeExpiresAt,
   fieldIntakeState,

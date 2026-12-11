@@ -233,7 +233,8 @@ export const ROLES = {
   },
   system_maintenance: {
     kind: "system",
-    description: "Worker maintenance jobs: purges personal data past its retention period",
+    description:
+      "Worker maintenance jobs: purges personal data past its retention period and finishes missed field-intake activations",
   },
   system_reservations: {
     kind: "system",
@@ -420,7 +421,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.orders.manage,
     PERMISSIONS.orders.reviewDecide,
   ],
-  system_maintenance: [PERMISSIONS.privacy.retentionPurge],
+  // the daily field-intake job also activates the intakes the sign-in hook missed (igs-pharma#281)
+  system_maintenance: [PERMISSIONS.privacy.retentionPurge, PERMISSIONS.customers.intakeActivate],
   system_reservations: [PERMISSIONS.inventory.reservationManage],
   system_payments: [PERMISSIONS.orders.paymentManage],
   system_shipping: [PERMISSIONS.orders.shipmentManage],
