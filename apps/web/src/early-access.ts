@@ -192,3 +192,16 @@ export function safeReturnPath(value: string | null | undefined): string {
 export function relativeRedirect(path: string, status: 303 | 307 = 303): Response {
   return new Response(null, { status, headers: { location: path, "cache-control": "no-store" } });
 }
+
+/**
+ * Where a customer goes right after signing in or creating an account, `destination` being the
+ * storefront page they asked for (`/nl/account`, …). While the shop is closed, a session alone opens
+ * nothing: the page would only show "coming soon". So the way goes through the pass route, which
+ * checks the grant: with one, a pass and on to `destination`; without, the early-access page, which
+ * says why and lets them ask. The early-access page itself opens without a pass, so it is reached
+ * directly (no "no early access" message on the page the visitor was going to anyway).
+ */
+export function afterSignInPath(destination: string, gated: boolean): string {
+  if (!gated || /^(?:\/[a-z]{2})?\/early-access\/?(?:\?|$)/.test(destination)) return destination;
+  return `${PASS_PATH}?next=${encodeURIComponent(destination)}`;
+}

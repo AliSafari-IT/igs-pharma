@@ -5,6 +5,8 @@ import { AccountPage } from "../../../../components/account/account-page";
 import { AppAuthSignIn } from "../../../../components/account/app-auth";
 import { SignInForm } from "../../../../components/account/sign-in-form";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
+import { afterSignInPath } from "../../../../early-access";
+import { currentStorefrontGate } from "../../../../launch-gate";
 import { safeNext } from "../../../../lib/account-area";
 import { accountLocale, accountMetadata } from "../../../../server/account";
 import { backOfficeSignInUrl } from "../../../../server/back-office-url";
@@ -21,7 +23,8 @@ export async function generateMetadata({ params }: Props) {
 /**
  * Customer sign-in (igs-pharma#115, D-044); 404 while the feature flag is off. With
  * `CUSTOMER_AUTH_MODE=app-auth`: an e-mail code or a passkey (`@asafarim/app-auth`), no password.
- * Staff who land here get a link to the back-office sign-in (`BACK_OFFICE_URL`).
+ * Staff who land here get a link to the back-office sign-in (`BACK_OFFICE_URL`). While the shop is
+ * closed, a successful sign-in goes through the early-access pass route (`afterSignInPath`).
  */
 export default async function SignInPage({ params, searchParams }: Props) {
   const locale = accountLocale((await params).locale);
@@ -29,13 +32,16 @@ export default async function SignInPage({ params, searchParams }: Props) {
   const next = safeNext((await searchParams)["next"]);
   const appAuth = customerAuthMode() === "app-auth";
   const staffUrl = backOfficeSignInUrl();
+  // app-auth lands on the account home, the password form on the storefront home, unless `next`
+  const destination = `/${locale}${next ?? (appAuth ? "/account" : "")}`;
+  const returnTo = afterSignInPath(destination, (await currentStorefrontGate()).closed);
   return (
     <StorefrontFrame locale={locale} path="/account/sign-in">
       <AccountPage title={t("signInTitle")} {...(appAuth ? { intro: t("signInIntroCode") } : {})}>
         {appAuth ? (
-          <AppAuthSignIn locale={locale} next={next} />
+          <AppAuthSignIn locale={locale} returnTo={returnTo} />
         ) : (
-          <SignInForm locale={locale} next={next} />
+          <SignInForm locale={locale} returnTo={returnTo} />
         )}
         {staffUrl ? (
           <p className="text-sm text-[var(--color-text-subtle)]" data-testid="staff-sign-in">
