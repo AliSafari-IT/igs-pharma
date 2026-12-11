@@ -14,6 +14,11 @@ export const catalog: SchemaGrants = {
       note: "stop-sales (igs-pharma#187); a trigger lets only an active one end, once, and refuses DELETE",
       since: 72,
     }),
+    table("catalog.product_imports", "mutable", {
+      app: ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      note: "catalogue file imports (igs-pharma#276): preview, apply, discard; open ones older than a day are deleted by the next import",
+      since: 107,
+    }),
     fn("catalog.stop_sale_guard()", {
       note: "trigger function: the stop-sale lifecycle",
       since: 72,

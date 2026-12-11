@@ -43,6 +43,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   await ensureKernelConfigured();
   const query = parseListQuery(await searchParams);
   const canRead = hasPermission(actor.roles, PERMISSIONS.catalog.productsRead);
+  const canImport = hasPermission(actor.roles, PERMISSIONS.catalog.productsManage);
 
   return (
     <Container asChild size="lg">
@@ -53,9 +54,16 @@ export default async function ProductsPage({ searchParams }: Props) {
             description="The catalogue: every product and its status."
             action={
               canRead ? (
-                <Button asChild>
-                  <a href="/products/new">New product</a>
-                </Button>
+                <div className="flex flex-wrap gap-3">
+                  {canImport ? (
+                    <Button asChild variant="secondary">
+                      <a href="/products/import">Import from file</a>
+                    </Button>
+                  ) : null}
+                  <Button asChild>
+                    <a href="/products/new">New product</a>
+                  </Button>
+                </div>
               ) : null
             }
           />

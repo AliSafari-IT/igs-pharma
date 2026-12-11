@@ -36,6 +36,7 @@ export default defineConfig({
     "customer-accounts.spec.ts",
     "orders.spec.ts",
     "promo-video.spec.ts",
+    "product-import.spec.ts",
   ],
   // the early-access storefront journey needs a storefront built with customer accounts ON, which
   // this build is not (igs-pharma#199); it runs on its own with SMOKE_EARLY_ACCESS_URL. Left out by
