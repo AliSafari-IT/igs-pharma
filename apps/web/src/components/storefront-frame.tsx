@@ -158,7 +158,7 @@ async function GateFrame({
       <header className="bg-[var(--color-topbar)] text-[var(--color-on-topbar)] [--color-focus:var(--color-topbar-accent)]">
         <Container className="flex items-center gap-3 py-2">
           <a
-            href={`/${locale}/early-access`}
+            href={`/${locale}`}
             className="inline-flex min-h-[44px] items-center gap-2 font-display text-xl font-medium text-[var(--color-on-topbar)] no-underline md:text-2xl"
           >
             <BrandIcon />

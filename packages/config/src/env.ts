@@ -50,6 +50,14 @@ export const authEnv = z.object({
     (v) => (v === "" ? undefined : v),
     z.string().url().optional().describe("Public origin of the storefront (customer accounts)"),
   ),
+  /**
+   * The back-office's public origin: the storefront's sign-in page links staff to its sign-in. Optional:
+   * unset (or not an http/https URL) shows no link.
+   */
+  BACK_OFFICE_URL: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().url().optional().describe("Public origin of the back-office (staff sign-in link)"),
+  ),
 });
 
 /**
