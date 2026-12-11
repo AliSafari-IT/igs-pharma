@@ -722,6 +722,27 @@
       "when": 1796845144781,
       "tag": "0102_pharmacy_opening_week",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796996934301,
+      "tag": "0103_promo_video",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796996938721,
+      "tag": "0104_promo_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796996939604,
+      "tag": "0105_rbac_seed_promo",
+      "breakpoints": true
     }
   ]
 }

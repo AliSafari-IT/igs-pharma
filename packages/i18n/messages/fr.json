@@ -443,5 +443,10 @@
     "resultRateLimited": "Trop de tentatives. Veuillez réessayer plus tard.",
     "resultPassRefused": "Vous n'avez pas d'accès anticipé pour le moment.",
     "resultFailed": "Une erreur s'est produite. Veuillez réessayer."
+  },
+  "promo": {
+    "close": "Fermer",
+    "soundOn": "Activer le son",
+    "soundOff": "Couper le son"
   }
 }

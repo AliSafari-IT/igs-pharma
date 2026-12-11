@@ -27,7 +27,8 @@ describe("visibleNav", () => {
     expect(labels(visibleNav([], all))).toEqual([
       "Shop: Orders, Stock, Recalls",
       "Catalogue: Products, Categories",
-      "Admin: Data requests, Consents, Staff, Early access, Delivery, Launch checklist, Your account",
+      "Admin: Data requests, Consents, Staff, Early access, Your account",
+      "Settings: All settings, Delivery, Launch checklist",
     ]);
   });
 
@@ -38,6 +39,17 @@ describe("visibleNav", () => {
     ]);
     expect(labels(visibleNav([], holding(PERMISSIONS.privacy.consentRead)))).toEqual([
       "Admin: Consents, Your account",
+    ]);
+  });
+
+  it("shows the settings overview to who holds any one of its permissions, and to nobody else", () => {
+    expect(labels(visibleNav([], holding(PERMISSIONS.storefront.promoManage)))).toEqual([
+      "Admin: Your account",
+      "Settings: All settings, What's new video",
+    ]);
+    expect(labels(visibleNav([], holding(PERMISSIONS.audit.eventsRead)))).toEqual([
+      "Admin: Audit trail, Your account",
+      "Settings: All settings",
     ]);
   });
 
@@ -58,5 +70,11 @@ describe("isActive", () => {
     expect(isActive("/privacy/requests/9", "/privacy/requests")).toBe(true);
     expect(isActive("/products-old", "/products")).toBe(false);
     expect(isActive("/privacy/consents", "/privacy/requests")).toBe(false);
+  });
+
+  it("an exact item is active on its own page only (the overview, not its sub-pages)", () => {
+    expect(isActive("/settings", "/settings", true)).toBe(true);
+    expect(isActive("/settings/promo", "/settings", true)).toBe(false);
+    expect(isActive("/settings/promo", "/settings")).toBe(true);
   });
 });
