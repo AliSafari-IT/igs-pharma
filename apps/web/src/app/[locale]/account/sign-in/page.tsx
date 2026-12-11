@@ -7,6 +7,7 @@ import { SignInForm } from "../../../../components/account/sign-in-form";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
 import { safeNext } from "../../../../lib/account-area";
 import { accountLocale, accountMetadata } from "../../../../server/account";
+import { backOfficeSignInUrl } from "../../../../server/back-office-url";
 
 interface Props {
   readonly params: Promise<{ locale: string }>;
@@ -20,12 +21,14 @@ export async function generateMetadata({ params }: Props) {
 /**
  * Customer sign-in (igs-pharma#115, D-044); 404 while the feature flag is off. With
  * `CUSTOMER_AUTH_MODE=app-auth`: an e-mail code or a passkey (`@asafarim/app-auth`), no password.
+ * Staff who land here get a link to the back-office sign-in (`BACK_OFFICE_URL`).
  */
 export default async function SignInPage({ params, searchParams }: Props) {
   const locale = accountLocale((await params).locale);
   const t = await getTranslations({ locale, namespace: "account" });
   const next = safeNext((await searchParams)["next"]);
   const appAuth = customerAuthMode() === "app-auth";
+  const staffUrl = backOfficeSignInUrl();
   return (
     <StorefrontFrame locale={locale} path="/account/sign-in">
       <AccountPage title={t("signInTitle")} {...(appAuth ? { intro: t("signInIntroCode") } : {})}>
@@ -34,6 +37,14 @@ export default async function SignInPage({ params, searchParams }: Props) {
         ) : (
           <SignInForm locale={locale} next={next} />
         )}
+        {staffUrl ? (
+          <p className="text-sm text-[var(--color-text-subtle)]" data-testid="staff-sign-in">
+            {t("staffPrompt")}{" "}
+            <a href={staffUrl} className="underline underline-offset-2">
+              {t("staffSignIn")}
+            </a>
+          </p>
+        ) : null}
       </AccountPage>
     </StorefrontFrame>
   );

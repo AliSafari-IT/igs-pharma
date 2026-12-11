@@ -140,6 +140,8 @@
     "signUpTitle": "Account aanmaken",
     "signUpIntro": "Met een account volgt u later uw bestellingen en beheert u uw gegevens.",
     "signInTitle": "Aanmelden",
+    "staffPrompt": "Medewerker van de apotheek?",
+    "staffSignIn": "Aanmelden in de back-office",
     "forgotTitle": "Wachtwoord vergeten",
     "forgotIntro": "Vul uw e-mailadres in. Als er een account bij hoort, sturen we u een link om een nieuw wachtwoord te kiezen.",
     "resetTitle": "Nieuw wachtwoord kiezen",
