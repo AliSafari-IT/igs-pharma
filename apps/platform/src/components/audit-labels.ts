@@ -179,6 +179,10 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "identity.mfa.removed": "Two-step sign-in removed",
   "identity.owner.bootstrapped": "First owner created",
   "identity.customer.linked": "Customer account linked",
+  "identity.field_intake.registered": "Customer invited (field intake)",
+  "identity.field_intake.resent": "Field intake invitation sent again",
+  "identity.field_intake.cancelled": "Field intake invitation cancelled",
+  "identity.field_intake.activated": "Invited customer signed up",
   "inventory.settings.expiry_buffer_set": "Expiry buffer set",
   "inventory.stock.import_prepared": "Stock import prepared",
   "orders.delivery_settings.set": "Delivery settings changed",
@@ -254,6 +258,7 @@ export function actionTone(action: string): AuditTone {
 const ENTITY_LABELS: Readonly<Record<string, string>> = {
   dsr_request: "Data request",
   early_access_request: "Early-access request",
+  field_intake: "Field intake",
   stock_reconciliation: "Stock count",
   consent_event: "Consent",
   sam_import: "SAM import",
@@ -289,6 +294,8 @@ export function entityHref(entityType: string | null, entityId: string | null): 
       return `/products/import/${id}`;
     case "early_access_request":
       return "/early-access";
+    case "field_intake":
+      return "/field-intake";
     case "pharmacy_details":
       return "/settings/pharmacy";
     case "delivery_settings":

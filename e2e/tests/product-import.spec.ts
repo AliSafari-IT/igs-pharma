@@ -61,7 +61,6 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (sql) {
-    await sql`DELETE FROM pricing.prices WHERE product_id IN (SELECT id FROM catalog.products WHERE cnk = ${cnk})`;
     await sql`DELETE FROM catalog.products WHERE cnk = ${cnk}`;
   }
   if (userId) await sql`DELETE FROM identity.users WHERE id = ${userId}`;

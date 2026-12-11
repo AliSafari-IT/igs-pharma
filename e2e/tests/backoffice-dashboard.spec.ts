@@ -193,7 +193,7 @@ test("the products tile counts medicines whose text no pharmacist approved", asy
   expect(await awaiting()).toBe(before);
 });
 
-test("a content editor sees only the catalogue tile and the catalogue and account nav", async ({
+test("a content editor sees only the catalogue tile, the catalogue and account nav, and Field intake", async ({
   page,
   context,
 }) => {
@@ -217,7 +217,10 @@ test("a content editor sees only the catalogue tile and the catalogue and accoun
   for (const hidden of ["Stock", "Data requests", "Consents", "Staff", "Launch checklist"]) {
     await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
   }
-  await expect(nav.getByRole("heading", { name: "Shop", level: 2 })).toHaveCount(0);
+  // every staff role may invite a customer (field intake): the Shop section holds only that
+  const shop = nav.getByRole("heading", { name: "Shop", level: 2 });
+  await expect(shop).toHaveCount(1);
+  await expect(nav.getByRole("link", { name: "Field intake", exact: true })).toBeVisible();
   await expectAxeClean(page);
 });
 

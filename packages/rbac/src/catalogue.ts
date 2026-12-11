@@ -167,6 +167,13 @@ export const PERMISSIONS = {
      */
     customersProvision: "identity.customers.provision",
   },
+  customers: {
+    /**
+     * Field intake: invite someone (at the counter, on the phone) to create their webshop account, and
+     * see, send again or cancel those invitations. Every staff role: the people at the counter.
+     */
+    invite: "customers.invite",
+  },
 } as const;
 
 /** Values of every group, distributed over the union (indexing a union by `keyof` yields `never`). */
@@ -311,6 +318,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.storefront.pharmacyDetailsManage,
     PERMISSIONS.storefront.promoManage,
     PERMISSIONS.audit.eventsRead,
+    PERMISSIONS.customers.invite,
   ],
   pharmacist_titular: [
     PERMISSIONS.orders.read,
@@ -328,6 +336,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.catalog.stopSalesManage,
     PERMISSIONS.inventory.settingsManage,
     PERMISSIONS.pharmacy.pharmacistsManage,
+    PERMISSIONS.customers.invite,
     PERMISSIONS.storefront.promoManage,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
@@ -344,6 +353,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.inventory.lotsQuarantine,
     PERMISSIONS.inventory.recallsManage,
     PERMISSIONS.catalog.stopSalesManage,
+    PERMISSIONS.customers.invite,
   ],
   pharmacy_assistant: [
     PERMISSIONS.orders.read,
@@ -352,14 +362,16 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.catalog.productsRead,
     PERMISSIONS.inventory.stockRead,
     PERMISSIONS.inventory.stockManage,
+    PERMISSIONS.customers.invite,
   ],
-  customer_service: [PERMISSIONS.orders.read],
+  customer_service: [PERMISSIONS.orders.read, PERMISSIONS.customers.invite],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the catalogue screens belong to the content editor
   content_editor: [
     PERMISSIONS.catalog.read,
     PERMISSIONS.catalog.manage,
     PERMISSIONS.catalog.productsRead,
     PERMISSIONS.catalog.productsManage,
+    PERMISSIONS.customers.invite,
   ],
   customer: [
     PERMISSIONS.orders.create,

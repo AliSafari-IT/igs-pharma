@@ -346,6 +346,10 @@ describe("registerAuditActions", () => {
       "identity.early_access.invitation_cancelled",
       "identity.early_access.invitation_redeemed",
       "identity.customer.linked",
+      "identity.field_intake.registered",
+      "identity.field_intake.resent",
+      "identity.field_intake.cancelled",
+      "identity.field_intake.activated",
     ]);
   });
 });

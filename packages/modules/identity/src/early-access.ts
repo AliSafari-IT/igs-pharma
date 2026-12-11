@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
 import { requireFreshMfa } from "./commands";
+import { activateFieldIntakes } from "./field-intake-activation";
 import { queueMail } from "./mail";
 import {
   EARLY_ACCESS_TEXT_MAX,
@@ -336,6 +337,8 @@ async function redeemInvitations(ctx: Ctx, userId: string): Promise<number> {
       ),
     );
   if (!user) return 0;
+  // field intake: an invitation to this address is now answered (the same confirmed address)
+  await activateFieldIntakes(ctx, userId, user.email);
   const redeemed = await ctx.tx
     .update(earlyAccessRequests)
     .set({ userId, updatedAt: ctx.now })
@@ -712,51 +715,14 @@ export const inviteEarlyAccess = command({
   output: decisionOutput,
   permission: PERMISSIONS.storefront.earlyAccessManage,
   async handler({ input, ctx }) {
-    requireFreshMfa(ctx);
-    const [self] = await ctx.tx
-      .select({ id: users.id })
-      .from(users)
-      .where(and(eq(users.id, ctx.actor.id), eq(users.email, input.email)));
-    if (self) throw forbidden("identity.early_access.own_address");
-    const expiresAt =
-      input.duration === "until_launch"
-        ? null
-        : new Date(ctx.now.getTime() + DURATION_DAYS[input.duration] * DAY_MS);
-    // the person's row lock serialises this with their own request and the redeeming hook
-    const [customer] = await ctx.tx
-      .select({ id: users.id })
-      .from(users)
-      .where(
-        and(
-          eq(users.email, input.email),
-          eq(users.kind, "customer"),
-          eq(users.status, "active"),
-          eq(users.emailVerified, true),
-        ),
-      )
-      .for("update");
-    const requestId = customer
-      ? await grantToUser(ctx, customer.id, input.email, expiresAt)
-      : await upsertInvitation(ctx, input.email, expiresAt);
-    await ctx.audit.record({
-      action: IDENTITY_AUDIT.earlyAccessInvited,
-      entityType: "early_access_request",
-      entityId: requestId,
-      data: {
-        requestId,
-        addressHash: addressHash(requestId, input.email),
-        duration: input.duration,
-      },
-    });
-    if (customer) {
-      await ctx.audit.record({
-        action: IDENTITY_AUDIT.earlyAccessInvitationRedeemed,
-        entityType: "early_access_request",
-        entityId: requestId,
-        data: { requestId, userId: customer.id },
-      });
+    const { customerId, expiresAt } = await inviteAddressToEarlyAccess(
+      ctx,
+      input.email,
+      input.duration,
+    );
+    if (customerId) {
       await queueMail(ctx, {
-        userId: customer.id,
+        userId: customerId,
         template: "early_access_approved",
         url: input.link,
         validUntil: expiresAt,
@@ -773,6 +739,105 @@ export const inviteEarlyAccess = command({
     return { ok: true as const };
   },
 });
+
+/**
+ * The grant half of {@link inviteEarlyAccess}, without the mail (field intake sends its own): checks the
+ * fresh passkey and the actor's own address, then grants a verified customer at once (`customerId`)
+ * or stores the open invitation, audited like an invite. The caller holds
+ * `storefront.early_access.manage` (checked again here) and sends the mail.
+ */
+export async function inviteAddressToEarlyAccess(
+  ctx: Ctx,
+  email: string,
+  duration: EarlyAccessDuration,
+  options: {
+    /**
+     * Field intake: never shorten what the person has (an active grant or open invitation ending
+     * later, or "until launch", is kept as it is). The early-access page sets the duration chosen.
+     */
+    readonly keepLonger?: boolean;
+  } = {},
+): Promise<{
+  readonly requestId: string;
+  readonly customerId: string | null;
+  readonly expiresAt: Date | null;
+}> {
+  if (!ctx.can(PERMISSIONS.storefront.earlyAccessManage)) throw forbidden("kernel.forbidden");
+  requireFreshMfa(ctx);
+  const [self] = await ctx.tx
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, ctx.actor.id), eq(users.email, email)));
+  if (self) throw forbidden("identity.early_access.own_address");
+  const expiresAt =
+    duration === "until_launch"
+      ? null
+      : new Date(ctx.now.getTime() + DURATION_DAYS[duration] * DAY_MS);
+  // the person's row lock serialises this with their own request and the redeeming hook
+  const [customer] = await ctx.tx
+    .select({ id: users.id })
+    .from(users)
+    .where(
+      and(
+        eq(users.email, email),
+        eq(users.kind, "customer"),
+        eq(users.status, "active"),
+        eq(users.emailVerified, true),
+      ),
+    )
+    .for("update");
+  const kept = options.keepLonger
+    ? await longerEnd(ctx, customer?.id ?? null, email, expiresAt)
+    : expiresAt;
+  const requestId = customer
+    ? await grantToUser(ctx, customer.id, email, kept)
+    : await upsertInvitation(ctx, email, kept);
+  await ctx.audit.record({
+    action: IDENTITY_AUDIT.earlyAccessInvited,
+    entityType: "early_access_request",
+    entityId: requestId,
+    data: { requestId, addressHash: addressHash(requestId, email), duration },
+  });
+  if (customer) {
+    await ctx.audit.record({
+      action: IDENTITY_AUDIT.earlyAccessInvitationRedeemed,
+      entityType: "early_access_request",
+      entityId: requestId,
+      data: { requestId, userId: customer.id },
+    });
+  }
+  return { requestId, customerId: customer?.id ?? null, expiresAt: kept };
+}
+
+/**
+ * The later of `expiresAt` and the end of what the person already has: the customer's active grant,
+ * or the open invitation of the address. `null` ("until launch") is the latest of all.
+ */
+async function longerEnd(
+  ctx: Ctx,
+  customerId: string | null,
+  email: string,
+  expiresAt: Date | null,
+): Promise<Date | null> {
+  if (expiresAt === null) return null;
+  const current = customerId
+    ? (await rowsOf(ctx, customerId)).find((row) => grantsAt(row, ctx.now))
+    : (
+        await ctx.tx
+          .select({ expiresAt: earlyAccessRequests.expiresAt })
+          .from(earlyAccessRequests)
+          .where(
+            and(
+              isNull(earlyAccessRequests.userId),
+              sql`lower(${earlyAccessRequests.invitedEmail}) = lower(${email})`,
+              eq(earlyAccessRequests.status, "approved"),
+            ),
+          )
+      )[0];
+  if (!current) return expiresAt;
+  if (current.expiresAt === null) return null;
+  return current.expiresAt > expiresAt ? current.expiresAt : expiresAt;
+}
 
 /**
  * Cancels an invitation nobody has redeemed (igs-pharma#211): a later sign-up with that address gets
