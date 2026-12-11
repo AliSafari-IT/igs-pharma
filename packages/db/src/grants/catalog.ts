@@ -16,7 +16,7 @@ export const catalog: SchemaGrants = {
     }),
     table("catalog.product_imports", "mutable", {
       app: ["SELECT", "INSERT", "UPDATE", "DELETE"],
-      note: "catalogue file imports (igs-pharma#276): preview, apply, discard; open ones older than a day are deleted by the next import",
+      note: "catalogue file imports (igs-pharma#276): preview, apply, discard; an open one older than a day is deleted when a new one starts",
       since: 107,
     }),
     fn("catalog.stop_sale_guard()", {
