@@ -30,6 +30,8 @@ export function promoFieldMessage(code: string | undefined): string | undefined 
 const UPLOAD_ERRORS: Record<string, string> = {
   size: "That video is too large: 50 MB at most.",
   type: "That is not an MP4, WebM or MOV video.",
+  no_video:
+    "That file holds no video (it may be cut off or sound only). Export it again and retry.",
 };
 
 /** The message after a refused upload. */

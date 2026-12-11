@@ -225,3 +225,131 @@ export function shouldShowPromo(version: number, seen: string | null | undefined
   if (seen === null || seen === undefined) return true;
   return !(/^\d{1,9}$/.test(seen) && Number(seen) === version);
 }
+
+// --- does the container really hold a video? --------------------------------------------------------
+
+const u32 = (b: Uint8Array, at: number): number =>
+  (b[at] ?? 0) * 0x1000000 +
+  (((b[at + 1] ?? 0) << 16) | ((b[at + 2] ?? 0) << 8) | (b[at + 3] ?? 0));
+const fourcc = (b: Uint8Array, at: number): string =>
+  String.fromCharCode(...b.subarray(at, at + 4));
+
+/** The boxes of an ISO base media file between `from` and `to`: `[type, payloadStart, end]`, only whole boxes. */
+function* boxes(b: Uint8Array, from: number, to: number): Generator<[string, number, number]> {
+  let at = from;
+  while (at + 8 <= to) {
+    let size = u32(b, at);
+    let header = 8;
+    if (size === 1) {
+      if (at + 16 > to) return;
+      size = u32(b, at + 8) * 0x100000000 + u32(b, at + 12);
+      header = 16;
+    } else if (size === 0) {
+      size = to - at;
+    }
+    if (size < header || at + size > to) return; // truncated or nonsense: not a whole box
+    yield [fourcc(b, at + 4), at + header, at + size];
+    at += size;
+  }
+}
+
+function mp4HasVideo(b: Uint8Array): boolean {
+  for (const [type, start, end] of boxes(b, 0, b.length)) {
+    if (type !== "moov") continue;
+    for (const [moovType, trakStart, trakEnd] of boxes(b, start, end)) {
+      if (moovType !== "trak") continue;
+      for (const [trakType, mdiaStart, mdiaEnd] of boxes(b, trakStart, trakEnd)) {
+        if (trakType !== "mdia") continue;
+        for (const [mdiaType, hdlrStart, hdlrEnd] of boxes(b, mdiaStart, mdiaEnd)) {
+          // hdlr: version/flags (4), pre_defined (4), handler_type (4)
+          if (
+            mdiaType === "hdlr" &&
+            hdlrEnd - hdlrStart >= 12 &&
+            fourcc(b, hdlrStart + 8) === "vide"
+          ) {
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/** An EBML element id (marker bits kept) or size (marker removed); `null` when it does not fit. */
+function ebmlVint(
+  b: Uint8Array,
+  at: number,
+  keepMarker: boolean,
+): { value: number; length: number; unknown: boolean } | null {
+  const first = b[at];
+  if (first === undefined || first === 0) return null;
+  const length = Math.clz32(first) - 23; // leading zero bits of the byte, plus one
+  if (length > (keepMarker ? 4 : 8) || at + length > b.length) return null;
+  let value = keepMarker ? first : first & (0xff >> length);
+  let allOnes = (first & (0xff >> length)) === 0xff >> length;
+  for (let i = 1; i < length; i++) {
+    const byte = b[at + i] ?? 0;
+    value = value * 256 + byte;
+    if (byte !== 0xff) allOnes = false;
+  }
+  return { value, length, unknown: !keepMarker && allOnes };
+}
+
+/** The child elements of an EBML master between `from` and `to`: `[id, payloadStart, end, unknownSize]`. */
+function* ebmlChildren(
+  b: Uint8Array,
+  from: number,
+  to: number,
+): Generator<[number, number, number, boolean]> {
+  let at = from;
+  while (at < to) {
+    const id = ebmlVint(b, at, true);
+    if (!id) return;
+    const size = ebmlVint(b, at + id.length, false);
+    if (!size) return;
+    const start = at + id.length + size.length;
+    const end = size.unknown ? to : start + size.value;
+    yield [id.value, start, end, size.unknown];
+    if (end > to) return;
+    at = end;
+  }
+}
+
+const EBML_SEGMENT = 0x18538067;
+const EBML_TRACKS = 0x1654ae6b;
+const EBML_TRACK_ENTRY = 0xae;
+const EBML_TRACK_TYPE = 0x83;
+
+function webmHasVideo(b: Uint8Array): boolean {
+  for (const [id, start, end] of ebmlChildren(b, 0, b.length)) {
+    if (id !== EBML_SEGMENT) continue;
+    // the segment may be longer than what we hold (a live recording leaves its size unknown)
+    for (const [childId, tracksStart, tracksEnd] of ebmlChildren(
+      b,
+      start,
+      Math.min(end, b.length),
+    )) {
+      if (childId !== EBML_TRACKS) continue;
+      if (tracksEnd > b.length) return false; // the track list itself is cut off
+      for (const [entryId, entryStart, entryEnd] of ebmlChildren(b, tracksStart, tracksEnd)) {
+        if (entryId !== EBML_TRACK_ENTRY) continue;
+        for (const [fieldId, fieldStart, fieldEnd] of ebmlChildren(b, entryStart, entryEnd)) {
+          // TrackType 1 = video
+          if (fieldId === EBML_TRACK_TYPE && fieldEnd - fieldStart === 1 && b[fieldStart] === 1)
+            return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether the file's own structure declares a video track: a whole `moov` with a `trak` whose handler is
+ * `vide` (MP4, MOV), or a whole Matroska `Tracks` element with a TrackType 1 entry (WebM). A file cut off
+ * after its header, one with only sound, or one that merely starts like a video, is refused.
+ */
+export function hasVideoTrack(bytes: Uint8Array, type: PromoMediaType): boolean {
+  return type === "video/webm" ? webmHasVideo(bytes) : mp4HasVideo(bytes);
+}

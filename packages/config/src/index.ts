@@ -38,6 +38,7 @@ export {
   PROMO_LOCALES,
   PROMO_MEDIA_TYPES,
   STARTER_TEXTS,
+  hasVideoTrack,
   isLive,
   isValidPromoLink,
   promoVideoUrl,

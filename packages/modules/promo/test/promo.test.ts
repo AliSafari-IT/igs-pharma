@@ -64,21 +64,31 @@ const codeOf = async (promise: Promise<unknown>): Promise<string> => {
   return "no error";
 };
 
+const ascii = (text: string) => [...text].map((c) => c.charCodeAt(0));
+const box = (type: string, ...payload: number[][]): number[] => {
+  const body = payload.flat();
+  const size = body.length + 8;
+  return [
+    (size >>> 24) & 255,
+    (size >>> 16) & 255,
+    (size >>> 8) & 255,
+    size & 255,
+    ...ascii(type),
+    ...body,
+  ];
+};
+/** A small but structurally real MP4: ftyp, moov > trak > mdia > hdlr "vide", and `extra` bytes of mdat. */
 const mp4 = (extra = 64) =>
   Uint8Array.from([
-    0,
-    0,
-    0,
-    24,
-    0x66,
-    0x74,
-    0x79,
-    0x70,
-    0x69,
-    0x73,
-    0x6f,
-    0x6d,
-    ...new Array(extra).fill(7),
+    ...box("ftyp", ascii("isom"), [0, 0, 0, 0]),
+    ...box(
+      "moov",
+      box(
+        "trak",
+        box("mdia", box("hdlr", [0, 0, 0, 0, 0, 0, 0, 0], ascii("vide"), new Array(12).fill(0))),
+      ),
+    ),
+    ...box("mdat", new Array(extra).fill(7)),
   ]);
 
 const form = (mediaId: string | null, over: Record<string, unknown> = {}) => ({
@@ -125,12 +135,29 @@ describe("uploads", () => {
   it("keeps a sniffed MP4 and audits identifiers only", async () => {
     const me = owner();
     const out = await uploadPromoMedia({ data: mp4() }, me);
-    expect(out).toMatchObject({ contentType: "video/mp4", byteSize: 76 });
+    expect(out).toMatchObject({ contentType: "video/mp4", byteSize: mp4().length });
     const rows = await iso.sql`SELECT data, content_type FROM promo.media`;
     expect(rows).toHaveLength(1);
     const audit =
       await iso.sql`SELECT data FROM audit.events WHERE action = 'promo.media.upload' ORDER BY seq DESC LIMIT 1`;
     expect(JSON.stringify(audit[0])).not.toContain("ftyp");
+  });
+  it("refuses a file that starts like a video but holds none: cut off after its header, or sound only", async () => {
+    const whole = mp4();
+    const cutAfterHeader = whole.subarray(0, 20); // just ftyp
+    const moovCut = whole.subarray(0, 40); // moov begins but is not whole
+    const audioOnly = Uint8Array.from(whole);
+    const sound = new TextEncoder().encode("soun");
+    const at = [...audioOnly].findIndex(
+      (_, i) => String.fromCharCode(...audioOnly.subarray(i, i + 4)) === "vide",
+    );
+    audioOnly.set(sound, at);
+    for (const data of [cutAfterHeader, moovCut, audioOnly]) {
+      const err = await uploadPromoMedia({ data }, owner()).catch((e) => e);
+      expect(isDomainError(err) && err.code).toBe("promo.media_invalid");
+      expect(err.fields).toEqual([{ path: "file", code: "no_video" }]);
+    }
+    expect(await iso.sql`SELECT 1 FROM promo.media`).toHaveLength(0);
   });
   it("refuses what is not a video, however it is named, and empty or oversized files", async () => {
     const html = new TextEncoder().encode("<html><script>alert(1)</script></html>");
@@ -278,11 +305,16 @@ describe("the video bytes", () => {
     await setPromo(form(id), me);
     expect(await readPublicPromoMedia({ id }, visitor)).toBeNull();
     expect(await getPublicPromoMediaMeta({ id }, visitor)).toBeNull();
-    expect((await readPromoMedia({ id }, me))?.byteSize).toBe(76);
+    expect((await readPromoMedia({ id }, me))?.byteSize).toBe(mp4().length);
     await setPromo(form(id, { enabled: true, expectedRev: 1 }), me);
     const whole = await readPublicPromoMedia({ id }, visitor);
-    expect(whole).toMatchObject({ contentType: "video/mp4", byteSize: 76, start: 0, end: 75 });
-    expect(whole?.bytes.length).toBe(76);
+    expect(whole).toMatchObject({
+      contentType: "video/mp4",
+      byteSize: mp4().length,
+      start: 0,
+      end: mp4().length - 1,
+    });
+    expect(whole?.bytes.length).toBe(mp4().length);
   });
   it("answers a range with exactly those bytes", async () => {
     const me = owner();

@@ -16,6 +16,7 @@ import {
   type PromoTexts,
   type PublicPromo,
   STARTER_TEXTS,
+  hasVideoTrack,
   isLive,
   resolvePublicPromo,
   sniffVideoType,
@@ -363,6 +364,10 @@ export const uploadPromoMedia = command({
     const contentType = sniffVideoType(input.data);
     if (contentType === null) {
       throw validationFailed("promo.media_invalid", [{ path: "file", code: "type" }]);
+    }
+    // a file that starts like a video but holds none (cut off, sound only) is refused too
+    if (!hasVideoTrack(input.data, contentType)) {
+      throw validationFailed("promo.media_invalid", [{ path: "file", code: "no_video" }]);
     }
     const sha256 = createHash("sha256").update(input.data).digest("hex");
     const [row] = await ctx.tx

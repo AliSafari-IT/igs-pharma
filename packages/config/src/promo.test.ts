@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   type PromoContent,
   STARTER_TEXTS,
+  hasVideoTrack,
   isLive,
   isValidPromoLink,
   resolveMediaId,
@@ -158,5 +159,77 @@ describe("what a file really is", () => {
     mkv.set([0x1a, 0x45, 0xdf, 0xa3]);
     mkv.set([...new TextEncoder().encode("matroska")], 20);
     expect(sniffVideoType(mkv)).toBeNull();
+  });
+});
+
+describe("does the container hold a video track", () => {
+  const ascii = (t: string) => [...t].map((c) => c.charCodeAt(0));
+  const box = (type: string, ...payload: number[][]): number[] => {
+    const body = payload.flat();
+    const n = body.length + 8;
+    return [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...ascii(type), ...body];
+  };
+  const hdlr = (handler: string) =>
+    box("hdlr", [0, 0, 0, 0, 0, 0, 0, 0], ascii(handler), new Array(12).fill(0));
+  const mp4 = (handler: string, mdat = 100) =>
+    Uint8Array.from([
+      ...box("ftyp", ascii("isom"), [0, 0, 0, 0]),
+      ...box("mdat", new Array(mdat).fill(1)),
+      ...box("moov", box("trak", box("mdia", hdlr(handler)))),
+    ]);
+
+  it("accepts an MP4 whose moov (after the media data) has a vide track", () => {
+    expect(hasVideoTrack(mp4("vide"), "video/mp4")).toBe(true);
+    expect(hasVideoTrack(mp4("vide"), "video/quicktime")).toBe(true);
+  });
+  it("refuses sound only, a file cut off before or inside moov, and a bare header", () => {
+    const whole = mp4("vide");
+    expect(hasVideoTrack(mp4("soun"), "video/mp4")).toBe(false);
+    expect(hasVideoTrack(whole.subarray(0, whole.length - 5), "video/mp4")).toBe(false);
+    expect(hasVideoTrack(whole.subarray(0, 100), "video/mp4")).toBe(false);
+    expect(hasVideoTrack(whole.subarray(0, 20), "video/mp4")).toBe(false);
+    expect(
+      hasVideoTrack(
+        Uint8Array.from([0, 0, 0, 24, ...ascii("ftypisom"), ...new Array(12).fill(0)]),
+        "video/mp4",
+      ),
+    ).toBe(false);
+  });
+
+  // EBML: id bytes + a one-byte size (sizes here stay under 127) + payload
+  const el = (id: number[], ...payload: number[][]): number[] => {
+    const body = payload.flat();
+    return [...id, 0x80 | body.length, ...body];
+  };
+  const webm = (trackType: number, withTracks = true) =>
+    Uint8Array.from([
+      ...el([0x1a, 0x45, 0xdf, 0xa3], el([0x42, 0x82], ascii("webm"))),
+      // a segment of unknown size, as a live recording leaves it
+      0x18,
+      0x53,
+      0x80,
+      0x67,
+      0x01,
+      0xff,
+      0xff,
+      0xff,
+      0xff,
+      0xff,
+      0xff,
+      0xff,
+      ...(withTracks
+        ? el([0x16, 0x54, 0xae, 0x6b], el([0xae], el([0xd7], [1]), el([0x83], [trackType])))
+        : []),
+      ...el([0x1f, 0x43, 0xb6, 0x75], [1, 2, 3]),
+    ]);
+  it("accepts a WebM with a video TrackEntry, even when the segment's size is unknown", () => {
+    expect(hasVideoTrack(webm(1), "video/webm")).toBe(true);
+    expect(sniffVideoType(webm(1))).toBe("video/webm");
+  });
+  it("refuses a WebM with sound only, no track list, or a track list cut off", () => {
+    expect(hasVideoTrack(webm(2), "video/webm")).toBe(false);
+    expect(hasVideoTrack(webm(1, false), "video/webm")).toBe(false);
+    const whole = webm(1);
+    expect(hasVideoTrack(whole.subarray(0, 34), "video/webm")).toBe(false);
   });
 });

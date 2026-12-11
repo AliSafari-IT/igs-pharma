@@ -75,9 +75,17 @@ export function PromoModal({ promo, locale, labels }: Props) {
     }
   }, [promo.version]);
 
+  /** Every way out (X, backdrop, Escape, the button) ends here: remember, then silence the video. */
+  function stopVideo() {
+    const element = video.current;
+    if (!element) return;
+    element.pause();
+    element.muted = true;
+    setMuted(true);
+  }
+
   function close() {
     remember(promo.version);
-    video.current?.pause();
     dialog.current?.close();
   }
 
@@ -89,8 +97,14 @@ export function PromoModal({ promo, locale, labels }: Props) {
       aria-describedby={promo.text ? "promo-text" : undefined}
       data-testid="promo-modal"
       // Escape closes the dialog natively (`cancel`, then `close`): that must count as seen too, at once
-      onCancel={() => remember(promo.version)}
-      onClose={() => remember(promo.version)}
+      onCancel={() => {
+        remember(promo.version);
+        stopVideo();
+      }}
+      onClose={() => {
+        remember(promo.version);
+        stopVideo();
+      }}
       // a strict focus trap: Tab wraps inside the dialog instead of reaching the browser's own controls
       onKeyDown={trapTab}
       // a click on the backdrop lands on the dialog itself, never on its content
@@ -160,7 +174,10 @@ export function PromoModal({ promo, locale, labels }: Props) {
         {promo.button ? (
           <a
             href={promo.button.href}
-            onClick={() => remember(promo.version)}
+            onClick={() => {
+              remember(promo.version);
+              stopVideo();
+            }}
             data-testid="promo-button"
             {...(promo.button.href.startsWith("https://") ? { rel: "noopener noreferrer" } : {})}
             className="inline-flex min-h-11 w-fit items-center rounded-full bg-[var(--color-primary)] px-5 text-sm font-semibold text-[var(--color-on-primary)] no-underline hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)]"
