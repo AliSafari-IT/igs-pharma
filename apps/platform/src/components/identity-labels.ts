@@ -42,6 +42,16 @@ const ERRORS: Record<string, string> = {
   "identity.early_access.own_address": "You cannot invite your own address.",
   "identity.early_access.rate_limited":
     "You sent many invitations in the last hour. Wait a while, then try again.",
+  // field intake
+  "identity.field_intake.staff_address":
+    "That address belongs to a staff account. Customers need their own address.",
+  "identity.field_intake.state_changed":
+    "That invitation changed in the meantime (signed up, cancelled or entered twice). Refresh the list.",
+  "identity.field_intake.not_found": "That invitation was not found. Refresh the list.",
+  "identity.field_intake.sent_recently":
+    "The mail went out less than 10 minutes ago. Give it a moment, and ask them to check their spam folder.",
+  "identity.field_intake.rate_limited":
+    "You sent many invitations in the last hour. Wait a while, then try again.",
   "kernel.forbidden": "You are not allowed to do that.",
   "kernel.invalid_input": "That request was not valid. Reload the page and try again.",
   "kernel.validation_failed": "Check what you entered (an e-mail address?) and try again.",

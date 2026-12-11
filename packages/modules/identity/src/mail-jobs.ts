@@ -8,6 +8,7 @@ import {
 import { eq, lt } from "drizzle-orm";
 
 import { purgeEndedEarlyAccess } from "./early-access";
+import { purgeEndedFieldIntakes } from "./field-intake";
 import { MailRequested } from "./mail";
 import { type MailTemplate, mailTokens, users } from "./schema";
 
@@ -229,13 +230,23 @@ export function reportMailPurgeFailed(runtime: KernelRuntime = getKernelRuntime(
   );
 }
 
-/** Deletes the early-access requests past their retention (igs-pharma#199). Returns how many. */
+/**
+ * Deletes the early-access requests past their retention (igs-pharma#199), and the field intakes past
+ * theirs (the same daily job: both keep an address of someone who may have no account). Returns how
+ * many rows went in all.
+ */
 export async function runEarlyAccessPurge(
   runtime: KernelRuntime = getKernelRuntime(),
 ): Promise<number> {
-  const purged = await runtime.db.transaction((tx) => purgeEndedEarlyAccess(tx, runtime.now()));
-  runtime.logger.info?.({ purged }, "identity.early_access.purged");
-  return purged;
+  const { purged, intakes } = await runtime.db.transaction(async (tx) => {
+    const now = runtime.now();
+    return {
+      purged: await purgeEndedEarlyAccess(tx, now),
+      intakes: await purgeEndedFieldIntakes(tx, now),
+    };
+  });
+  runtime.logger.info?.({ purged, intakes }, "identity.early_access.purged");
+  return purged + intakes;
 }
 
 /** The early-access purge failed all its retries: ended requests stay past their retention. */

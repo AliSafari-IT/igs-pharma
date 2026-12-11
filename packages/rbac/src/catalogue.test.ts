@@ -34,6 +34,7 @@ describe("hasPermission (code catalogue installed)", () => {
     "catalog.products.read",
     "catalog.read",
     "catalog.storefront.read",
+    "customers.invite",
     "inventory.availability.read",
     "inventory.stock.manage",
     "inventory.stock.read",
@@ -112,6 +113,13 @@ describe("hasPermission (code catalogue installed)", () => {
     }
     // editors keep the content permission, so they edit text but not the regulated fields
     expect(hasPermission(["content_editor"], PERMISSIONS.catalog.productsManage)).toBe(true);
+  });
+
+  it("field intake: every staff role may invite a customer; customers and system roles may not", () => {
+    const invite = PERMISSIONS.customers.invite;
+    for (const role of ROLE_KEYS) {
+      expect(hasPermission([role], invite), role).toBe(ROLES[role].kind === "staff");
+    }
   });
 
   it("every permission is held by at least one role (no orphaned permission)", () => {

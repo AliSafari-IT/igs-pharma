@@ -722,6 +722,27 @@
       "when": 1796845144781,
       "tag": "0102_pharmacy_opening_week",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797005484299,
+      "tag": "0103_identity_field_intakes",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797005492867,
+      "tag": "0104_identity_field_intakes_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797005493725,
+      "tag": "0105_rbac_seed_customers_invite",
+      "breakpoints": true
     }
   ]
 }

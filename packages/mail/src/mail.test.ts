@@ -103,6 +103,18 @@ describe("renderMail", () => {
     );
   });
 
+  it("field intake invitation: no name, the sign-up link, never asks for a code (customer_invited)", () => {
+    const link = "https://igs.example.test/fr/account/sign-up";
+    for (const locale of MAIL_LOCALES) {
+      const mail = renderMail("customer_invited", locale, { name: "", url: link });
+      expect(mail.text, locale).toContain(link);
+      expect(mail.text.split("\n")[0], locale).toMatch(/^\S.*\S,$/);
+      expect(mail.subject, locale).toContain("IGS-Pharma");
+    }
+    // the link is optional: without STOREFRONT_URL the mail still says what to do
+    expect(renderMail("customer_invited", "en", { name: "" }).text).not.toContain("http");
+  });
+
   it("speaks the person's language and falls back to Dutch for an unknown one", () => {
     expect(renderMail("verify_email", "fr", { name: "An", url: URL_TEXT }).subject).toBe(
       "Confirmez votre adresse e-mail",

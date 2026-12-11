@@ -23,6 +23,8 @@ export const identity: SchemaGrants = {
     table("identity.mail_tokens", "mutable", { app: ALL, since: 44 }),
     // early access to the gated storefront (igs-pharma#199); DELETE for the worker's retention purge
     table("identity.early_access_requests", "mutable", { app: ALL, since: 77 }),
+    // field intake (back-office): staff invitations to create a webshop account; DELETE for the purge
+    table("identity.field_intakes", "mutable", { app: ALL, since: 104 }),
     table("identity.roles", "catalogue", { app: ["SELECT"] }),
     table("identity.permissions", "catalogue", { app: ["SELECT"] }),
     table("identity.role_permissions", "catalogue", { app: ["SELECT"] }),

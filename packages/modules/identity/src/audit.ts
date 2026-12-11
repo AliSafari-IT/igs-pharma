@@ -31,6 +31,11 @@ export const IDENTITY_AUDIT = {
   earlyAccessInvitationRedeemed: "identity.early_access.invitation_redeemed",
   // a customer signed in with @asafarim/app-auth got (created) or confirmed their identity row
   customerLinked: "identity.customer.linked",
+  // field intake: staff invited someone to create their webshop account
+  fieldIntakeRegistered: "identity.field_intake.registered",
+  fieldIntakeResent: "identity.field_intake.resent",
+  fieldIntakeCancelled: "identity.field_intake.cancelled",
+  fieldIntakeActivated: "identity.field_intake.activated",
 } as const;
 
 const roleChange = z.object({
@@ -79,6 +84,15 @@ const earlyAccessInvitationCancelled = z.object({ requestId: z.uuid() });
 const earlyAccessInvitationRedeemed = z.object({ requestId: z.uuid(), userId: z.uuid() });
 const bootstrapped = z.object({ userId: z.uuid(), roleKey: z.string() });
 const customerLinked = z.object({ userId: z.uuid(), created: z.boolean() });
+// field intake: identifiers and flags only, never the address or the note (D-028)
+const fieldIntakeRegistered = z.object({
+  intakeId: z.uuid(),
+  outcome: z.enum(["invited", "renewed", "existing"]),
+  earlyAccess: z.boolean(),
+  hasNote: z.boolean(),
+});
+const fieldIntakeChanged = z.object({ intakeId: z.uuid() });
+const fieldIntakeActivated = z.object({ intakeId: z.uuid(), userId: z.uuid() });
 
 /** The signature of `registerAuditAction` from `@igs/module-audit`. */
 export type RegisterAuditAction = (action: string, data: z.ZodObject<z.ZodRawShape>) => void;
@@ -117,4 +131,8 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.earlyAccessInvitationCancelled, earlyAccessInvitationCancelled);
   register(IDENTITY_AUDIT.earlyAccessInvitationRedeemed, earlyAccessInvitationRedeemed);
   register(IDENTITY_AUDIT.customerLinked, customerLinked);
+  register(IDENTITY_AUDIT.fieldIntakeRegistered, fieldIntakeRegistered);
+  register(IDENTITY_AUDIT.fieldIntakeResent, fieldIntakeChanged);
+  register(IDENTITY_AUDIT.fieldIntakeCancelled, fieldIntakeChanged);
+  register(IDENTITY_AUDIT.fieldIntakeActivated, fieldIntakeActivated);
 }

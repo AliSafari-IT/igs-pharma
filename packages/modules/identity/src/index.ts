@@ -63,6 +63,20 @@ export {
   requestEarlyAccess,
   revokeEarlyAccess,
 } from "./early-access";
+export {
+  FIELD_INTAKE_RESEND_GAP_MS,
+  FIELD_INTAKE_RETENTION_MS,
+  type FieldIntakeItem,
+  type FieldIntakeList,
+  type FieldIntakeState,
+  cancelFieldIntake,
+  fieldIntakeExpiresAt,
+  fieldIntakeState,
+  listFieldIntakes,
+  purgeEndedFieldIntakes,
+  registerFieldIntake,
+  resendFieldIntake,
+} from "./field-intake";
 export { type OwnAccount, getOwnAccount, updateOwnProfile } from "./self";
 export {
   IDENTITY_JOBS,
@@ -87,6 +101,9 @@ export {
   EARLY_ACCESS_STATUSES,
   EARLY_ACCESS_TEXT_MAX,
   type EarlyAccessStatus,
+  FIELD_INTAKE_NOTE_MAX,
+  FIELD_INTAKE_WINDOW_DAYS,
+  type FieldIntakeStatus,
   MAIL_TEMPLATES,
   type MailTemplate,
   USER_LOCALES,

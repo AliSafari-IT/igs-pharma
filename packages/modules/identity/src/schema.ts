@@ -329,6 +329,8 @@ export const MAIL_TEMPLATES = [
   "register_code",
   // staff without a passkey set one up with a code (STAFF_AUTH_MODE=app-auth, #254): to the staff address
   "staff_enrol_code",
+  // field intake: staff invited this address to create a webshop account (`to_email`, `locale`)
+  "customer_invited",
 ] as const;
 export type MailTemplate = (typeof MAIL_TEMPLATES)[number];
 
@@ -444,5 +446,69 @@ export const earlyAccessRequests = identity.table(
       sql.raw(`char_length(decision_reason) <= ${EARLY_ACCESS_TEXT_MAX}`),
     ),
     check("early_access_requests_decision_check", sql`(status = 'pending') = (decided_at IS NULL)`),
+  ],
+);
+
+// ── Field intake (back-office) ──────────────────────────────────────────────────────────────────
+
+/**
+ * Where a field intake stands. `invited`: the mail went out and nobody has signed up with the address
+ * yet (shown as expired after {@link FIELD_INTAKE_WINDOW_DAYS} days); `activated`: a customer confirmed
+ * that address; `existing`: the address already had an account when staff entered it (no invitation
+ * mail); `cancelled`: staff withdrew it.
+ */
+export const FIELD_INTAKE_STATUSES = ["invited", "activated", "existing", "cancelled"] as const;
+export type FieldIntakeStatus = (typeof FIELD_INTAKE_STATUSES)[number];
+
+/** The longest staff note on an intake, in characters. */
+export const FIELD_INTAKE_NOTE_MAX = 200;
+
+/** After this many days without a sign-up an invitation reads as expired (it can be sent again). */
+export const FIELD_INTAKE_WINDOW_DAYS = 30;
+
+/**
+ * Field intake: a member of staff, at the counter or on the phone, invites someone to create their
+ * webshop account. Nobody creates the account for them: the customer signs up with the address and
+ * confirms it (a staff-made `users` row would collide with their own sign-up, `linkAppAuthCustomer`).
+ *
+ * Data minimisation: the address and the language only, plus an optional short staff note. The
+ * address is kept only while the invitation is open: on activation the row points at the account
+ * (`user_id`) and the address is cleared; on cancellation it is cleared. One open invitation per
+ * address (partial unique index): entering it again renews it. Deleted with the account (erasure);
+ * ended rows are purged 12 months after they end, unanswered ones 12 months after their window.
+ */
+export const fieldIntakes = identity.table(
+  "field_intakes",
+  {
+    id: id(),
+    email: citext("email"),
+    locale: text("locale").$type<UserLocale>().notNull(),
+    note: text("note"),
+    /** The invitation also opened the shop before launch (an early-access invitation, 30 days). */
+    earlyAccess: boolean("early_access").default(false).notNull(),
+    status: text("status").$type<FieldIntakeStatus>().default("invited").notNull(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
+    invitedBy: uuid("invited_by").references(() => users.id, { onDelete: "set null" }),
+    /** The last time the invitation was sent (entering the address again, or Send again). */
+    invitedAt: timestamp("invited_at", { withTimezone: true }).notNull(),
+    sendCount: integer("send_count").default(1).notNull(),
+    /** When it was activated, found existing or cancelled; NULL while `invited`. */
+    endedAt: timestamp("ended_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("field_intakes_one_open").on(sql`lower(${t.email})`).where(sql`status = 'invited'`),
+    index("field_intakes_invited_at_idx").on(t.invitedAt),
+    index("field_intakes_user_id_idx").on(t.userId),
+    check("field_intakes_status_check", oneOf("status", FIELD_INTAKE_STATUSES)),
+    check("field_intakes_locale_check", oneOf("locale", USER_LOCALES)),
+    check("field_intakes_note_length", sql.raw(`char_length(note) <= ${FIELD_INTAKE_NOTE_MAX}`)),
+    // an open invitation has its address and no account; an ended one has no address
+    check(
+      "field_intakes_open_check",
+      sql`(status = 'invited') = (email IS NOT NULL) AND (status = 'invited') = (ended_at IS NULL)`,
+    ),
+    check("field_intakes_user_check", sql`status NOT IN ('activated') OR user_id IS NOT NULL`),
   ],
 );
