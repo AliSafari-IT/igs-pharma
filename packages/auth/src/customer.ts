@@ -31,9 +31,8 @@ export type RequestMail = (input: {
 
 /**
  * A customer just confirmed an e-mail address (sign-up or a changed address): the composition root
- * redeems an early-access invitation for it (igs-pharma#211, a `system_auth` kernel command). It must
- * not throw for an ordinary failure: the address is confirmed already, and the storefront redeems again
- * on the pass check.
+ * answers a field-intake invitation to it (a `system_auth` kernel command). It must not throw for an
+ * ordinary failure: the address is confirmed already.
  */
 export type OnEmailVerified = (input: { readonly userId: string }) => Promise<void>;
 

@@ -128,17 +128,7 @@ export const PERMISSIONS = {
     selfRead: "account.self.read",
     selfUpdate: "account.self.update",
   },
-  /**
-   * Early access to the gated storefront (igs-pharma#199): before launch, approved customers see the
-   * shop. Staff decide requests with `earlyAccessManage` (owner only); a customer asks for, reads and
-   * uses their OWN access with `earlyAccessSelf` (it acts on `actor.id`, no user id in its input).
-   * `earlyAccessRedeem` (igs-pharma#211) is the Better Auth hook's: when a customer confirms an
-   * e-mail address, an open invitation for that address becomes their grant.
-   */
   storefront: {
-    earlyAccessManage: "storefront.early_access.manage",
-    earlyAccessSelf: "storefront.early_access.self.request",
-    earlyAccessRedeem: "storefront.early_access.redeem",
     /** igs-pharma#259: the pharmacy's public details (address, VAT number, opening hours…); owner only. */
     pharmacyDetailsManage: "storefront.pharmacy_details.manage",
     /** igs-pharma#268: the webshop's "What's new" promo video (content, schedule, version); owner and titular pharmacist. */
@@ -185,6 +175,11 @@ export const PERMISSIONS = {
      * The owner only.
      */
     manage: "customers.manage",
+    /**
+     * The "e-mail confirmed" hook's: a customer confirmed an address staff invited, so the intake is
+     * answered (`activated`). System actors only.
+     */
+    intakeActivate: "customers.intake.activate",
   },
 } as const;
 
@@ -225,7 +220,7 @@ export const ROLES = {
   system_auth: {
     kind: "system",
     description:
-      "Sign-in hooks: records sign-in factor changes, requests account mails, links app-auth customers and redeems early-access invitations",
+      "Sign-in hooks: records sign-in factor changes, requests account mails, links app-auth customers and activates field intakes",
   },
   system_storefront: {
     kind: "system",
@@ -238,7 +233,8 @@ export const ROLES = {
   },
   system_maintenance: {
     kind: "system",
-    description: "Worker maintenance jobs: purges personal data past its retention period",
+    description:
+      "Worker maintenance jobs: purges personal data past its retention period and finishes missed field-intake activations",
   },
   system_reservations: {
     kind: "system",
@@ -292,8 +288,8 @@ export const SYSTEM_ONLY: readonly Permission[] = [
   PERMISSIONS.inventory.reservationManage,
   PERMISSIONS.orders.paymentManage,
   PERMISSIONS.orders.shipmentManage,
-  // igs-pharma#211: only the Better Auth hook redeems an invitation for someone
-  PERMISSIONS.storefront.earlyAccessRedeem,
+  // only the "e-mail confirmed" hook answers a field intake for someone
+  PERMISSIONS.customers.intakeActivate,
   // igs-pharma#237: only the worker's SAM import job writes imported products
   PERMISSIONS.catalog.productsImport,
 ];
@@ -326,7 +322,6 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.privacy.dsrManage,
     PERMISSIONS.staff.invite,
     PERMISSIONS.staff.manage,
-    PERMISSIONS.storefront.earlyAccessManage,
     PERMISSIONS.storefront.pharmacyDetailsManage,
     PERMISSIONS.storefront.promoManage,
     PERMISSIONS.audit.eventsRead,
@@ -397,14 +392,13 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.account.selfUpdate,
     PERMISSIONS.privacy.selfConsentManage,
     PERMISSIONS.privacy.selfDsrCreate,
-    PERMISSIONS.storefront.earlyAccessSelf,
   ],
   system_bootstrap: [PERMISSIONS.identity.bootstrap],
   system_auth: [
     PERMISSIONS.identity.securityEventsRecord,
     PERMISSIONS.identity.mailRequest,
     PERMISSIONS.identity.customersProvision,
-    PERMISSIONS.storefront.earlyAccessRedeem,
+    PERMISSIONS.customers.intakeActivate,
   ],
   system_storefront: [
     PERMISSIONS.catalog.storefrontRead,
@@ -427,7 +421,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.orders.manage,
     PERMISSIONS.orders.reviewDecide,
   ],
-  system_maintenance: [PERMISSIONS.privacy.retentionPurge],
+  // the daily field-intake job also activates the intakes the sign-in hook missed (igs-pharma#281)
+  system_maintenance: [PERMISSIONS.privacy.retentionPurge, PERMISSIONS.customers.intakeActivate],
   system_reservations: [PERMISSIONS.inventory.reservationManage],
   system_payments: [PERMISSIONS.orders.paymentManage],
   system_shipping: [PERMISSIONS.orders.shipmentManage],

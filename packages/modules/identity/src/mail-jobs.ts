@@ -1,4 +1,5 @@
 import {
+  type Actor,
   type KernelRuntime,
   type OutboxEnvelope,
   type QueueAdmin,
@@ -7,8 +8,7 @@ import {
 } from "@igs/kernel";
 import { eq, lt } from "drizzle-orm";
 
-import { purgeEndedEarlyAccess } from "./early-access";
-import { purgeEndedFieldIntakes } from "./field-intake";
+import { purgeEndedFieldIntakes, reconcileFieldIntakes } from "./field-intake";
 import { MailRequested } from "./mail";
 import { type MailTemplate, mailTokens, users } from "./schema";
 
@@ -33,10 +33,10 @@ export const IDENTITY_JOBS = {
     deadLetterQueue: "identity.mail.purge.failed",
     cron: "7 0-1,3-23 * * *",
   },
-  /** igs-pharma#199: ended early-access requests past their 12 months, once a day. */
-  purgeEarlyAccess: {
-    queue: "identity.early_access.purge",
-    deadLetterQueue: "identity.early_access.purge.failed",
+  /** Field intakes past their 12 months, once a day. */
+  purgeIntakes: {
+    queue: "identity.field_intake.purge",
+    deadLetterQueue: "identity.field_intake.purge.failed",
     cron: "37 4 * * *",
   },
   timezone: "Europe/Brussels",
@@ -52,25 +52,9 @@ export interface MailToSend {
   readonly locale: string;
   readonly template: MailTemplate;
   readonly url: string | undefined;
-  /** The end date the mail states (an early-access approval); `undefined` = none. */
-  readonly validUntil: Date | undefined;
   /** The 6-digit code of a sign-in code mail; `undefined` for every other template. */
   readonly code: string | undefined;
 }
-
-/** Where the mails that go to staff, not to the person, are sent (igs-pharma#199). */
-export interface MailRouting {
-  /**
-   * The addresses of the staff notice of a new early-access request (`EARLY_ACCESS_NOTIFY_TO`). Empty:
-   * the notice is skipped (and an alarm logged), never sent to the requester.
-   */
-  readonly staffRecipients: readonly string[];
-}
-
-const NO_ROUTING: MailRouting = { staffRecipients: [] };
-
-/** Staff mails are in English, like the back-office, and greet nobody by name. */
-const STAFF_LOCALE = "en";
 
 export type MailSender = (mail: MailToSend) => Promise<void>;
 
@@ -85,7 +69,6 @@ export async function deliverMail(
   tokenRef: string,
   send: MailSender,
   runtime: KernelRuntime = getKernelRuntime(),
-  routing: MailRouting = NO_ROUTING,
 ): Promise<MailDelivery> {
   const row = await runtime.db.transaction(async (tx) => {
     const [found] = await tx
@@ -93,7 +76,6 @@ export async function deliverMail(
         template: mailTokens.template,
         url: mailTokens.url,
         code: mailTokens.code,
-        validUntil: mailTokens.validUntil,
         expiresAt: mailTokens.expiresAt,
         userId: mailTokens.userId,
         toEmail: mailTokens.toEmail,
@@ -131,46 +113,20 @@ export async function deliverMail(
     };
   });
   if (!row) return "skipped";
-  if (row.template === "early_access_staff_notice" && routing.staffRecipients.length === 0) {
-    await runtime.db.transaction(async (tx) => {
-      await tx.delete(mailTokens).where(eq(mailTokens.id, tokenRef));
-    });
-    runtime.logger.warn?.(
-      { alarm: "identity.mail.staff_recipients_missing" },
-      "identity.mail.staff_recipients_missing: set EARLY_ACCESS_NOTIFY_TO; a staff notice was dropped",
-    );
-    return "skipped";
-  }
   if (row.expiresAt <= runtime.now() || row.status !== "active") {
     await runtime.db.transaction(async (tx) => {
       await tx.delete(mailTokens).where(eq(mailTokens.id, tokenRef));
     });
     return "skipped";
   }
-  if (row.template === "early_access_staff_notice") {
-    // one mail per address, so no recipient sees the others; a failure retries them all
-    for (const to of routing.staffRecipients) {
-      await send({
-        to,
-        name: "",
-        locale: STAFF_LOCALE,
-        template: row.template,
-        url: undefined,
-        validUntil: undefined,
-        code: undefined,
-      });
-    }
-  } else {
-    await send({
-      to: row.email,
-      name: row.name,
-      locale: row.locale,
-      template: row.template,
-      url: row.url ?? undefined,
-      validUntil: row.validUntil ?? undefined,
-      code: row.code ?? undefined,
-    });
-  }
+  await send({
+    to: row.email,
+    name: row.name,
+    locale: row.locale,
+    template: row.template,
+    url: row.url ?? undefined,
+    code: row.code ?? undefined,
+  });
   await runtime.db.transaction(async (tx) => {
     await tx.delete(mailTokens).where(eq(mailTokens.id, tokenRef));
   });
@@ -190,7 +146,6 @@ export async function handleMailJobs(
   jobs: readonly MailJob[],
   send: MailSender,
   runtime: KernelRuntime = getKernelRuntime(),
-  routing: MailRouting = NO_ROUTING,
 ): Promise<void> {
   for (const job of jobs) {
     const envelope = job.data as Partial<OutboxEnvelope> | null;
@@ -202,7 +157,7 @@ export async function handleMailJobs(
       );
       continue;
     }
-    const outcome = await deliverMail(payload.data.tokenRef, send, runtime, routing);
+    const outcome = await deliverMail(payload.data.tokenRef, send, runtime);
     runtime.logger.info?.(
       { eventId: envelope?.eventId, template: payload.data.template, outcome },
       "identity.mail.handled",
@@ -230,37 +185,48 @@ export function reportMailPurgeFailed(runtime: KernelRuntime = getKernelRuntime(
   );
 }
 
+/** The worker's intake job: `system_maintenance` is a system role no user can hold. */
+const INTAKE_ACTOR: Actor = {
+  type: "system",
+  id: "field-intake-purge",
+  roles: ["system_maintenance"],
+};
+
 /**
- * Deletes the early-access requests past their retention (igs-pharma#199), and the field intakes past
- * theirs (the same daily job: both keep an address of someone who may have no account). Returns how
- * many rows went in all.
+ * Activates the intakes the sign-in hook missed ({@link reconcileFieldIntakes}), then deletes the
+ * field intakes past their retention (they may keep an address of someone who has no
+ * account). Returns how many rows went.
  */
-export async function runEarlyAccessPurge(
-  runtime: KernelRuntime = getKernelRuntime(),
-): Promise<number> {
-  const { purged, intakes } = await runtime.db.transaction(async (tx) => {
-    const now = runtime.now();
-    return {
-      purged: await purgeEndedEarlyAccess(tx, now),
-      intakes: await purgeEndedFieldIntakes(tx, now),
-    };
-  });
-  runtime.logger.info?.({ purged, intakes }, "identity.early_access.purged");
-  return purged + intakes;
+export async function runIntakePurge(runtime: KernelRuntime = getKernelRuntime()): Promise<number> {
+  // first the activations the sign-in hook missed (a failure there is not asked again)
+  const { activated } = await reconcileFieldIntakes({}, INTAKE_ACTOR);
+  if (activated > 0) runtime.logger.info?.({ activated }, "identity.field_intake.reconciled");
+  const intakes = await runtime.db.transaction(async (tx) =>
+    purgeEndedFieldIntakes(tx, runtime.now()),
+  );
+  runtime.logger.info?.({ intakes }, "identity.field_intake.purged");
+  return intakes;
 }
 
-/** The early-access purge failed all its retries: ended requests stay past their retention. */
-export function reportEarlyAccessPurgeFailed(runtime: KernelRuntime = getKernelRuntime()): void {
+/** The intake purge failed all its retries: ended intakes stay past their retention. */
+export function reportIntakePurgeFailed(runtime: KernelRuntime = getKernelRuntime()): void {
   runtime.logger.warn?.(
-    { alarm: "identity.early_access.purge_failed" },
-    "identity.early_access.purge_failed: the early-access retention purge failed after all retries",
+    { alarm: "identity.field_intake.purge_failed" },
+    "identity.field_intake.purge_failed: the field-intake retention purge failed after all retries",
   );
 }
+
+/**
+ * The daily purge's queue before early access was removed: its schedule is stopped on boot, so no
+ * job lands in a queue nobody works.
+ */
+const LEGACY_PURGE_QUEUE = "identity.early_access.purge";
 
 /** The slice of pg-boss that `registerIdentityJobs` uses (structural: the module need not import pg-boss). */
 export interface IdentityJobScheduler {
   getQueue(name: string): Promise<unknown>;
   schedule(name: string, cron: string, data?: object, options?: { tz?: string }): Promise<void>;
+  unschedule(name: string): Promise<void>;
   /** pg-boss hands a handler the batch of jobs; the purge handlers ignore it. */
   work(name: string, handler: (jobs: MailJob[]) => Promise<void>): Promise<unknown>;
 }
@@ -277,14 +243,14 @@ export interface IdentityQueueAdmin extends QueueAdmin {
 export const IDENTITY_QUEUES: readonly string[] = [
   IDENTITY_JOBS.purgeMail.deadLetterQueue,
   IDENTITY_JOBS.purgeMail.queue,
-  IDENTITY_JOBS.purgeEarlyAccess.deadLetterQueue,
-  IDENTITY_JOBS.purgeEarlyAccess.queue,
+  IDENTITY_JOBS.purgeIntakes.deadLetterQueue,
+  IDENTITY_JOBS.purgeIntakes.queue,
 ];
 
 /** Creates the queues. DDL on pg-boss's schema: runs in the migrate entry, never in the worker. Idempotent. */
 export async function ensureIdentityQueues(boss: IdentityQueueAdmin): Promise<void> {
-  const { purgeMail, purgeEarlyAccess, retryLimit, retryDelaySeconds } = IDENTITY_JOBS;
-  for (const job of [purgeMail, purgeEarlyAccess]) {
+  const { purgeMail, purgeIntakes, retryLimit, retryDelaySeconds } = IDENTITY_JOBS;
+  for (const job of [purgeMail, purgeIntakes]) {
     await boss.createQueue(job.deadLetterQueue);
     await boss.createQueue(job.queue, {
       retryLimit,
@@ -302,23 +268,19 @@ export async function registerIdentityJobs(
   boss: IdentityJobScheduler,
   send: MailSender,
   runtime: KernelRuntime = getKernelRuntime(),
-  routing: MailRouting = NO_ROUTING,
 ): Promise<void> {
-  const { purgeMail, purgeEarlyAccess, timezone } = IDENTITY_JOBS;
+  const { purgeMail, purgeIntakes, timezone } = IDENTITY_JOBS;
   await assertQueuesExist(boss, [...IDENTITY_QUEUES, MailRequested.topic]);
+  await boss.unschedule(LEGACY_PURGE_QUEUE);
   await boss.schedule(purgeMail.queue, purgeMail.cron, undefined, { tz: timezone });
-  await boss.schedule(purgeEarlyAccess.queue, purgeEarlyAccess.cron, undefined, { tz: timezone });
-  await boss.work(MailRequested.topic, (jobs: MailJob[]) =>
-    handleMailJobs(jobs, send, runtime, routing),
-  );
+  await boss.schedule(purgeIntakes.queue, purgeIntakes.cron, undefined, { tz: timezone });
+  await boss.work(MailRequested.topic, (jobs: MailJob[]) => handleMailJobs(jobs, send, runtime));
   await boss.work(purgeMail.queue, async () => {
     await runMailPurge(runtime);
   });
   await boss.work(purgeMail.deadLetterQueue, async () => reportMailPurgeFailed(runtime));
-  await boss.work(purgeEarlyAccess.queue, async () => {
-    await runEarlyAccessPurge(runtime);
+  await boss.work(purgeIntakes.queue, async () => {
+    await runIntakePurge(runtime);
   });
-  await boss.work(purgeEarlyAccess.deadLetterQueue, async () =>
-    reportEarlyAccessPurgeFailed(runtime),
-  );
+  await boss.work(purgeIntakes.deadLetterQueue, async () => reportIntakePurgeFailed(runtime));
 }

@@ -8,10 +8,10 @@ export const PROMO_SEEN_KEY = "igs-promo-seen";
 
 /**
  * Pages (the path below the locale, with its query) that never show the promo: the cart, checkout and
- * payment, orders, and everything of an account or the way into a closed shop. A modal must never sit
+ * payment, orders, and everything of an account. A modal must never sit
  * between a customer and paying.
  */
-const QUIET_AREAS = ["/cart", "/checkout", "/orders", "/account", "/early-access"] as const;
+const QUIET_AREAS = ["/cart", "/checkout", "/orders", "/account"] as const;
 
 export function promoAllowedOnPath(path: string): boolean {
   const pathname = path.split(/[?#]/, 1)[0] ?? "";

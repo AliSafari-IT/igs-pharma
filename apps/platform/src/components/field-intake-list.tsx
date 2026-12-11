@@ -3,7 +3,7 @@
 import { Alert, Badge, Button, EmptyState } from "@igs/ui";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useActionState, useEffect, useId, useRef, useState, useTransition } from "react";
+import { useActionState, useEffect, useId, useState, useTransition } from "react";
 
 import { type FieldIntakeActionState, changeIntake } from "../app/field-intake/actions";
 import {
@@ -16,7 +16,6 @@ import {
   sendCountLabel,
 } from "./field-intake-labels";
 import { identityErrorMessage } from "./identity-labels";
-import { useStaffAuth } from "./staff-auth";
 import { formatMoment } from "./stock-labels";
 
 /** One intake as the page hands it over (the module's `FieldIntakeItem`). */
@@ -25,7 +24,6 @@ export interface IntakeRow {
   readonly email: string | null;
   readonly locale: IntakeLocale;
   readonly note: string | null;
-  readonly earlyAccess: boolean;
   readonly state: IntakeState;
   readonly invitedAt: Date;
   readonly expiresAt: Date | null;
@@ -190,8 +188,6 @@ function IntakeItem({ item }: { readonly item: IntakeRow }) {
                 <dd>{formatMoment(item.endedAt)}</dd>
               </>
             ) : null}
-            <dt className="text-[var(--color-text-muted)]">Early access</dt>
-            <dd>{item.earlyAccess ? "Yes, before launch" : "No"}</dd>
             <dt className="text-[var(--color-text-muted)]">Note</dt>
             <dd className="break-words">{item.note ?? "None"}</dd>
           </dl>
@@ -202,16 +198,12 @@ function IntakeItem({ item }: { readonly item: IntakeRow }) {
   );
 }
 
-/** Send again / Cancel for one open invitation, with the same passkey retry as the form. */
+/** Send again / Cancel for one open invitation. */
 function IntakeActions({ item }: { readonly item: IntakeRow }) {
-  const auth = useStaffAuth();
   const [state, action, pending] = useActionState(changeIntake, {} as FieldIntakeActionState);
-  const form = useRef<HTMLFormElement>(null);
   const [intent, setIntent] = useState<"resend" | "cancel">("resend");
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const needsFreshProof = state.error === "identity.fresh_mfa_required";
 
   useEffect(() => {
     if (state.doneAt) {
@@ -220,60 +212,23 @@ function IntakeActions({ item }: { readonly item: IntakeRow }) {
     }
   }, [state.doneAt]);
 
-  // the passkey prompt runs before the server action, so `pending` cannot cover it: one at a time
-  const confirmingRef = useRef(false);
-  const [confirming, setConfirming] = useState(false);
-  async function confirmAndRetry() {
-    if (confirmingRef.current) return;
-    confirmingRef.current = true;
-    setConfirming(true);
-    setConfirmError(null);
-    try {
-      const failed = await auth.confirmPasskey();
-      if (failed) {
-        setConfirmError(failed);
-        return;
-      }
-      form.current?.requestSubmit();
-    } finally {
-      confirmingRef.current = false;
-      setConfirming(false);
-    }
-  }
-
   return (
-    <form ref={form} action={action} className="flex flex-col gap-2">
-      {/* the passkey retry repeats the last intent; otherwise the clicked button carries it */}
-      {needsFreshProof ? <input type="hidden" name="intent" value={intent} /> : null}
+    <form action={action} className="flex flex-col gap-2">
       <input type="hidden" name="intakeId" value={item.id} />
       <input type="hidden" name="locale" value={item.locale} />
-      <input type="hidden" name="earlyAccess" value={item.earlyAccess ? "1" : "0"} />
       <input type="hidden" name="submissionId" value={submissionId} />
       {state.doneAt && !state.error ? (
         <output className="text-[var(--color-success-text)]">
           {intent === "resend" ? "Sent again." : "Cancelled."}
         </output>
       ) : null}
-      {needsFreshProof ? (
-        <Alert variant="info" title="Confirm it's you first">
-          This invitation also opens the shop before launch: confirm with your passkey to renew it.
-        </Alert>
-      ) : state.error ? (
+      {state.error ? (
         <Alert variant="error" title="Nothing changed">
           {identityErrorMessage(state.error)}
         </Alert>
       ) : null}
-      {confirmError ? (
-        <Alert variant="error" title="That didn't work">
-          {confirmError}
-        </Alert>
-      ) : null}
       <div className="flex flex-wrap gap-2">
-        {needsFreshProof ? (
-          <Button type="button" onClick={confirmAndRetry} loading={pending || confirming}>
-            Confirm with your passkey
-          </Button>
-        ) : confirmingCancel ? (
+        {confirmingCancel ? (
           <>
             <span className="self-center">
               Cancel this invitation? The address is forgotten, and a mail not sent yet is not sent

@@ -536,8 +536,8 @@ let linkCustomer: LinkCustomer | undefined;
 /**
  * Composition root hook for the storefront (like `configureAuth`): the callback that turns a mail
  * request into the `identity.mail.request` command. `getCustomerAuth()` refuses to start without it,
- * so a verification or reset mail can never be silently dropped. `onEmailVerified` redeems an
- * early-access invitation for the confirmed address (igs-pharma#211).
+ * so a verification or reset mail can never be silently dropped. `onEmailVerified` answers a
+ * field-intake invitation to the confirmed address.
  */
 export function configureCustomerAuth(options: {
   requestMail: RequestMail;

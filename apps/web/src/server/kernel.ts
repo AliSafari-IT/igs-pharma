@@ -9,10 +9,10 @@ import {
 import { createAuditPort, registerAuditAction } from "@igs/module-audit";
 import {
   MailRequested,
+  activateConfirmedFieldIntakes,
   applySecurityEvent,
   ensureRbacCatalogue,
   linkAppAuthCustomer,
-  redeemEarlyAccessInvitation,
   registerAuditActions as registerIdentityAuditActions,
   requestMail,
   requestSignInCode,
@@ -116,16 +116,16 @@ export function ensureAuthConfigured(): void {
         return "refused";
       }
     },
-    // igs-pharma#211: a confirmed address redeems its early-access invitation. The address is
-    // confirmed already, so a failure is logged, not thrown: the pass check redeems again.
+    // field intake: a confirmed address answers the invitation staff sent to it. The address is
+    // confirmed already, so a failure is logged, not thrown.
     onEmailVerified: async ({ userId }) => {
       try {
         await ensureRbacCatalogue();
-        await redeemEarlyAccessInvitation({ userId }, AUTH_HOOK_ACTOR);
+        await activateConfirmedFieldIntakes({ userId }, AUTH_HOOK_ACTOR);
       } catch (error) {
         logger.error(
-          { event: "identity.early_access.redeem_failed", userId, err: error },
-          "identity.early_access.redeem_failed",
+          { event: "identity.field_intake.activate_failed", userId, err: error },
+          "identity.field_intake.activate_failed",
         );
       }
     },

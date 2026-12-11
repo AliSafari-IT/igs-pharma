@@ -2,7 +2,7 @@ import { endStaffCustomerSession } from "@igs/auth";
 import { locales } from "@igs/i18n";
 import type { NextRequest } from "next/server";
 
-import { customerSessionCookies } from "../../../../early-access";
+import { customerSessionCookies } from "../../../../request-helpers";
 import { ensureKernelConfigured } from "../../../../server/kernel";
 import { clearSessionCookies, staffSignInPage } from "../../../../staff-session";
 

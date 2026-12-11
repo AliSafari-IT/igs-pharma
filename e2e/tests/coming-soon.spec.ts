@@ -3,12 +3,13 @@ import { expect, test } from "@playwright/test";
 
 /**
  * igs-pharma#46 (IGS-D4): the storefront's site gate against the PRODUCTION build. :3002 runs with
- * SITE_GATE unset, so it must be closed by default; :3000 runs with SITE_GATE=off (the open site).
+ * SITE_GATE unset, so it is in preview by default: the Opening-soon page once a week, then the shop
+ * to look around in, cart and checkout included; no order is placed. :3000 runs with SITE_GATE=off (the open site).
  */
 const GATED = "http://localhost:3002";
 const OPEN = "http://localhost:3000";
 
-test("closed by default in production: every page is the coming-soon page, noindex, axe clean", async ({
+test("preview by default in production: a new visitor gets the Opening-soon page first, noindex, axe clean", async ({
   page,
 }) => {
   const violations: string[] = [];
@@ -17,16 +18,9 @@ test("closed by default in production: every page is the coming-soon page, noind
   });
 
   // /nl/x.html: dotted paths go through the proxy too (the matcher does not skip them)
-  // /preview and /preview/end: the shared key is gone (#199), so they are closed like any URL
-  for (const path of [
-    "/",
-    "/nl",
-    "/fr/producten/paracetamol",
-    "/en/account",
-    "/nl/x.html",
-    "/preview",
-    "/preview/end",
-  ]) {
+  for (const path of ["/", "/nl", "/fr/producten/paracetamol", "/en/account", "/nl/x.html"]) {
+    // a new visitor each time: the page shows once a week per browser
+    await page.context().clearCookies();
     const response = await page.goto(`${GATED}${path}`, { waitUntil: "networkidle" });
     expect(response?.status(), path).toBe(200);
     expect(page.url(), path).toBe(`${GATED}${path}`); // shown in place, no redirect
@@ -91,20 +85,27 @@ test("SITE_GATE=off: the storefront is served, indexable", async ({ page, reques
   expect(await (await request.get(`${OPEN}/robots.txt`)).text()).toMatch(/Allow: \//);
 });
 
-test("guest preview (#264): look around the closed shop without an account, never order", async ({
+test("preview: once a week the Opening-soon page, then anyone looks around, up to payment", async ({
   page,
 }) => {
-  await page.goto(`${GATED}/`);
+  await page.context().clearCookies();
+  await page.goto(`${GATED}/fr/search?q=aspirine`);
+  // the link goes back to the page asked for, in each language
+  await expect(page.getByTestId("preview-link-nl")).toHaveAttribute(
+    "href",
+    "/nl/search?q=aspirine",
+  );
   await page.getByTestId("preview-link-nl").click();
-  await page.waitForURL(`${GATED}/nl`);
+  await page.waitForURL(`${GATED}/nl/search?q=aspirine`);
   await expect(page.getByTestId("preview-banner")).toContainText("2027");
-  await expect(page.getByRole("heading", { level: 1, name: "IGS-Pharma" })).toBeVisible();
-  // browsing only: no cart in the header, and the ordering pages stay the coming-soon page
-  await expect(page.getByTestId("header-cart-link")).toHaveCount(0);
-  for (const path of ["/nl/cart", "/nl/account"]) {
-    const response = await page.goto(`${GATED}${path}`);
-    expect(response?.headers()["x-robots-tag"], path).toBe("noindex, nofollow");
-    await expect(page.getByTestId("preview-banner"), path).toHaveCount(0);
-    await expect(page.getByTestId("preview-link-nl"), path).toBeVisible();
-  }
+  // seen this week: other pages show the shop at once
+  const home = await page.goto(`${GATED}/nl`);
+  expect(home?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
+  await expect(page.getByTestId("preview-banner")).toBeVisible();
+  await expect(page.getByTestId("preview-link-nl")).toHaveCount(0);
+  // the cart and checkout work up to payment (unit-tested; the smoke build has no cart); an order
+  // page stays the Opening-soon page: no order exists before launch
+  await page.goto(`${GATED}/nl/orders/00000000-0000-0000-0000-000000000000`);
+  await expect(page.getByTestId("preview-banner")).toHaveCount(0);
+  await expect(page.getByTestId("preview-link-nl")).toHaveAttribute("href", "/nl");
 });

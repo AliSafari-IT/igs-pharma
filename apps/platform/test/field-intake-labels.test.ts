@@ -10,7 +10,6 @@ import {
   INTAKE_STATE_LABELS,
   INTAKE_STATE_ORDER,
   checkIntakeForm,
-  earlyAccessPath,
   intakeListParams,
   intakeOutcomeMessage,
   isIntakeLocale,
@@ -69,16 +68,12 @@ describe("labels", () => {
     expect(isIntakeLocale("de")).toBe(true);
     expect(isIntakeLocale("DE")).toBe(false);
     expect(signUpPath("fr")).toBe("/fr/account/sign-up");
-    expect(earlyAccessPath("nl")).toBe("/nl/early-access");
   });
 
   it("says what happened after a submit", () => {
-    expect(intakeOutcomeMessage("invited", false)).toMatch(/Invitation sent/);
-    expect(intakeOutcomeMessage("invited", true)).toMatch(/before launch/);
-    expect(intakeOutcomeMessage("renewed", false)).toMatch(/sent again/);
-    expect(intakeOutcomeMessage("existing", false)).toMatch(/No mail was sent/);
-    expect(intakeOutcomeMessage("existing", true, true)).toMatch(/can now see the shop/);
-    expect(intakeOutcomeMessage("existing", true, false)).toMatch(/cannot sign in right now/);
+    expect(intakeOutcomeMessage("invited")).toMatch(/Invitation sent/);
+    expect(intakeOutcomeMessage("renewed")).toMatch(/sent again/);
+    expect(intakeOutcomeMessage("existing")).toMatch(/No mail was sent/);
     expect([0, 1, 3].map(sendCountLabel)).toEqual(["No mail sent", "Sent once", "Sent 3 times"]);
   });
 

@@ -36,12 +36,6 @@ const MAIL_TTL_MS: Record<MailTemplate, number> = {
   verify_email: DAY_MS,
   reset_password: 60 * 60 * 1000,
   account_exists: DAY_MS,
-  early_access_received: DAY_MS,
-  early_access_approved: DAY_MS,
-  early_access_rejected: DAY_MS,
-  early_access_revoked: DAY_MS,
-  early_access_staff_notice: DAY_MS,
-  early_access_invited: DAY_MS,
   // the code itself works 10 minutes: a code mail that waited longer is useless
   sign_in_code: 10 * 60 * 1000,
   register_code: 10 * 60 * 1000,
@@ -57,7 +51,7 @@ export type MailRecipient =
 
 /**
  * Stores one mail for the worker and publishes {@link MailRequested}, inside the caller's transaction
- * (the outbox): `requestMail` and the early-access commands (igs-pharma#199) share it. The caller has
+ * (the outbox): `requestMail` and the field intake share it. The caller has
  * checked that the user exists.
  */
 export async function queueMail(
@@ -65,7 +59,6 @@ export async function queueMail(
   mail: MailRecipient & {
     readonly template: MailTemplate;
     readonly url?: string | undefined;
-    readonly validUntil?: Date | null | undefined;
     /** The 6-digit code of a sign-in code mail. */
     readonly code?: string | undefined;
   },
@@ -79,7 +72,6 @@ export async function queueMail(
       template: mail.template,
       url: mail.url ?? null,
       code: mail.code ?? null,
-      validUntil: mail.validUntil ?? null,
       expiresAt: new Date(ctx.now.getTime() + MAIL_TTL_MS[mail.template]),
     })
     .returning({ id: mailTokens.id });

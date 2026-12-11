@@ -6,8 +6,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 /**
  * Every outbox event a back-office command can queue must be registered by this app's composition
  * root: an unregistered one fails the command with `kernel.event_not_registered` AFTER the work was
- * done. That is how the early-access decisions failed on the first real run (igs-pharma#199): the
- * app registered the order events but not the identity mail event.
+ * done. That is how a mail-queuing identity command once failed on its first real run
+ * (igs-pharma#199): the app registered the order events but not the identity mail event.
  */
 describe("the back-office registers the outbox events its commands queue", () => {
   beforeAll(async () => {
@@ -16,7 +16,7 @@ describe("the back-office registers the outbox events its commands queue", () =>
     ensureAuthConfigured();
   });
 
-  it("knows the identity mail event (early-access approve, reject and revoke)", () => {
+  it("knows the identity mail event (field-intake invitations)", () => {
     expect(registeredTopics()).toContain(MailRequested.topic);
   });
 

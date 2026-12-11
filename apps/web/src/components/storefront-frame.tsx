@@ -9,7 +9,6 @@ import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 
 import type { ContentLocale } from "@igs/module-catalog";
-import { EARLY_ACCESS_HEADER, GATE_HEADER } from "../early-access";
 import { hasCustomerSessionCookie } from "../lib/account-area";
 import { promoAllowedOnPath, promoHref } from "../lib/promo-area";
 import { PREVIEW_HEADER } from "../preview";
@@ -131,60 +130,6 @@ function LanguageMenu({
   );
 }
 
-/**
- * The frame of the pages a visitor reaches while the shop is closed (igs-pharma#199: the early-access
- * page and the sign-in pages, marked by the proxy): the logo, the language menu and the theme toggle,
- * and nothing of the shop (no search, categories, cart or footer links).
- */
-async function GateFrame({
-  locale,
-  path,
-  children,
-}: {
-  readonly locale: ContentLocale;
-  readonly path: string;
-  readonly children: ReactNode;
-}) {
-  const t = await getTranslations({ locale, namespace: "storefront" });
-  const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
-  return (
-    <div data-testid="gate-shell" className="flex min-h-screen flex-col">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10 focus:rounded-[var(--radius-sm)] focus:bg-[var(--color-bg)] focus:px-3 focus:py-2"
-      >
-        {t("skipToContent")}
-      </a>
-      <header className="bg-[var(--color-topbar)] text-[var(--color-on-topbar)] [--color-focus:var(--color-topbar-accent)]">
-        <Container className="flex items-center gap-3 py-2">
-          <a
-            href={`/${locale}`}
-            className="inline-flex min-h-[44px] items-center gap-2 font-display text-xl font-medium text-[var(--color-on-topbar)] no-underline md:text-2xl"
-          >
-            <BrandIcon />
-            IGS-Pharma
-          </a>
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageMenu locale={locale} path={path} t={t} />
-            <ThemeToggle
-              tone="topbar"
-              initial={theme}
-              labels={{ toDark: t("themeToDark"), toLight: t("themeToLight") }}
-            />
-          </div>
-        </Container>
-      </header>
-      <div className="flex-1">
-        <Container className="py-6 md:py-8">
-          <main id="main" className="min-w-0">
-            {children}
-          </main>
-        </Container>
-      </div>
-    </div>
-  );
-}
-
 interface Props {
   readonly locale: ContentLocale;
   /** The page's path below the locale, with its query (`""`, `/c/slug?page=2`), for the language links. */
@@ -220,21 +165,12 @@ export async function StorefrontFrame({
   children,
 }: Props) {
   const requestHeaders = await headers();
-  if (requestHeaders.get(GATE_HEADER) === "closed") {
-    return (
-      <GateFrame locale={locale} path={path}>
-        {children}
-      </GateFrame>
-    );
-  }
   const t = await getTranslations({ locale, namespace: "storefront" });
-  const early = requestHeaders.get(EARLY_ACCESS_HEADER) === "1";
   const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const signedIn = hasCustomerSessionCookie(requestHeaders.get("cookie"));
-  // a guest preview (#264) browses only: no cart
+  // the preview before the shop opens: the banner, and no promo (the cart works up to payment)
   const guest = requestHeaders.get(PREVIEW_HEADER) === "1";
-  const { customerAccounts, cart: cartSwitchedOn } = getFeatureFlags();
-  const cart = cartSwitchedOn && !guest;
+  const { customerAccounts, cart } = getFeatureFlags();
   const itemCount = cart ? await cartItemCount(locale) : null;
   const tAccount = customerAccounts
     ? await getTranslations({ locale, namespace: "account" })
@@ -251,10 +187,10 @@ export async function StorefrontFrame({
     );
   }
 
-  // the "What's new" promo (#268): only on an open shop (no early-access, preview or gate frame),
-  // never on the cart, checkout, orders or account pages
+  // the "What's new" promo (#268): only on an open shop (not in the preview), never on the cart,
+  // checkout, orders or account pages
   const promo =
-    !early && !guest && promoAllowedOnPath(path) && PROMO_LOCALES.includes(locale as PromoLocale)
+    !guest && promoAllowedOnPath(path) && PROMO_LOCALES.includes(locale as PromoLocale)
       ? await livePromo(locale as PromoLocale)
       : null;
   const tPromo = promo ? await getTranslations({ locale, namespace: "promo" }) : null;
@@ -274,19 +210,8 @@ export async function StorefrontFrame({
           data-testid="preview-banner"
           className="bg-[var(--color-accent)] px-4 py-2 text-center text-sm font-semibold text-[var(--color-text)]"
         >
-          {t("previewBanner")}
-        </div>
-      ) : null}
-      {early ? (
-        <div
-          role="note"
-          data-testid="early-access-banner"
-          className="bg-[var(--color-accent)] px-4 py-2 text-center text-sm font-semibold text-[var(--color-text)]"
-        >
-          {t("earlyAccessBanner")} ·{" "}
-          <a href={`/${locale}/early-access`} className="underline underline-offset-2">
-            {t("earlyAccessDetails")}
-          </a>
+          {/* the cart is behind its own flag: never promise one that is switched off */}
+          {t(cart ? "previewBanner" : "previewBannerNoCart")}
         </div>
       ) : null}
       {/*

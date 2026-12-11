@@ -4,8 +4,7 @@ import { aliasedTable, and, desc, eq, gt, lt, lte, ne, or, sql } from "drizzle-o
 import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
-import { inviteAddressToEarlyAccess } from "./early-access";
-import { lockIntakeAddress } from "./field-intake-activation";
+import { activateFieldIntakes, lockIntakeAddress } from "./field-intake-activation";
 import { queueMail } from "./mail";
 import {
   FIELD_INTAKE_NOTE_MAX,
@@ -21,9 +20,8 @@ import {
 /**
  * Field intake (back-office): a member of staff, at the counter or on the phone, invites someone to
  * create their webshop account. IGS never creates the account for them: the customer signs up with
- * the address and confirms it (with a code), and the intake turns `activated` in the same hook that
- * redeems early-access invitations (`activateFieldIntakes`). Before launch, staff who manage early
- * access may also open the shop for them (an early-access invitation of 30 days, fresh passkey).
+ * the address and confirms it (with a code), and the intake turns `activated` in the "e-mail
+ * confirmed" hook (`activateConfirmedFieldIntakes`).
  *
  * What is kept: the address and the language, and an optional short staff note; the address only
  * while the invitation is open (an unanswered one keeps it until it is cancelled or purged,
@@ -38,9 +36,6 @@ export const FIELD_INTAKE_RESEND_GAP_MS = 10 * 60 * 1000;
 
 /** How long an ended intake (and an unanswered one, after its window) is kept. */
 export const FIELD_INTAKE_RETENTION_MS = 365 * DAY_MS;
-
-/** Before launch, the shop opens for an intake with early access for this long. */
-const INTAKE_EARLY_ACCESS = "30d" as const;
 
 /** What staff see: `invited` past its window reads as `expired`. */
 export type FieldIntakeState = Exclude<FieldIntakeStatus, "invited"> | "invited" | "expired";
@@ -71,27 +66,19 @@ const link = z.string().url().max(2048).optional();
 const intakeOutput = z.object({
   intakeId: z.uuid(),
   outcome: z.enum(["invited", "renewed", "existing"]),
-  /** Early access asked for AND the shop is open for them now (a confirmed, active account). */
-  earlyAccessNow: z.boolean(),
 });
 
-/** The mail of an open invitation: with early access the early-access invitation, else the sign-up one. */
+/** The invitation mail: create your webshop account (`link`: the storefront's sign-up page). */
 async function sendInvitation(
   ctx: Ctx,
   to: { readonly email: string; readonly locale: UserLocale },
-  links: { readonly link?: string | undefined; readonly earlyAccessLink?: string | undefined },
-  earlyAccess: { readonly expiresAt: Date | null } | null,
+  link: string | undefined,
 ): Promise<void> {
   await queueMail(ctx, {
     toEmail: to.email,
     locale: to.locale,
-    ...(earlyAccess
-      ? {
-          template: "early_access_invited",
-          url: links.earlyAccessLink,
-          validUntil: earlyAccess.expiresAt,
-        }
-      : { template: "customer_invited", url: links.link }),
+    template: "customer_invited",
+    url: link,
   });
 }
 
@@ -99,10 +86,8 @@ async function sendInvitation(
  * Invites `email` to create a webshop account, in `locale`. An address nobody holds, or held by a
  * customer who has not confirmed it yet, gets the invitation mail; entering it again while it is
  * open renews it (sent again, `renewed`), but not within {@link FIELD_INTAKE_RESEND_GAP_MS} of the
- * last send. An address of a confirmed customer sends nothing and is listed as `existing` (with
- * `earlyAccess`, that customer gets the shop now and the approval mail, as on the early-access page).
- * Early access never shortens what the person already has. A staff member's address is refused. `link` is the storefront's sign-up page in `locale`; `earlyAccessLink`
- * its early-access page.
+ * last send. An address of a confirmed customer sends nothing and is listed as `existing`. A
+ * staff member's address is refused. `link` is the storefront's sign-up page in `locale`.
  */
 export const registerFieldIntake = command({
   name: "identity.field_intake.register",
@@ -110,9 +95,7 @@ export const registerFieldIntake = command({
     email: z.string().trim().toLowerCase().pipe(z.email().max(254)),
     locale: z.enum(USER_LOCALES),
     note,
-    earlyAccess: z.boolean().default(false),
     link,
-    earlyAccessLink: link,
   }),
   output: intakeOutput,
   permission: PERMISSIONS.customers.invite,
@@ -132,23 +115,15 @@ export const registerFieldIntake = command({
 
     let intakeId: string;
     let outcome: "invited" | "renewed" | "existing";
-    let earlyAccessNow = false;
     // a customer who has not confirmed the address yet is tracked like an invitation: the
     // confirmation activates it, as for a new account
     if (holder?.emailVerified) {
-      // before launch: the early-access half (permission, fresh passkey, grant or invitation)
-      const early = input.earlyAccess
-        ? await inviteAddressToEarlyAccess(ctx, input.email, INTAKE_EARLY_ACCESS, {
-            keepLonger: true,
-          })
-        : null;
       const [row] = await ctx.tx
         .insert(fieldIntakes)
         .values({
           email: null,
           locale: input.locale,
           note: input.note,
-          earlyAccess: input.earlyAccess,
           status: "existing",
           userId: holder.id,
           invitedBy: ctx.actor.id,
@@ -160,26 +135,10 @@ export const registerFieldIntake = command({
       if (!row) throw new Error("identity.field_intake_not_stored");
       intakeId = row.id;
       outcome = "existing";
-      if (early?.customerId) {
-        earlyAccessNow = true;
-        await queueMail(ctx, {
-          userId: early.customerId,
-          template: "early_access_approved",
-          url: input.earlyAccessLink,
-          validUntil: early.expiresAt,
-        });
-      } else if (early) {
-        // a suspended account: the invitation opens the shop if it can use it again
-        await sendInvitation(ctx, input, input, early);
-      }
     } else {
       // one open invitation per address (partial unique index): a second entry renews it
       const [open] = await ctx.tx
-        .select({
-          id: fieldIntakes.id,
-          earlyAccess: fieldIntakes.earlyAccess,
-          invitedAt: fieldIntakes.invitedAt,
-        })
+        .select({ id: fieldIntakes.id, invitedAt: fieldIntakes.invitedAt })
         .from(fieldIntakes)
         .where(and(eq(fieldIntakes.status, "invited"), eq(fieldIntakes.email, input.email)))
         .for("update");
@@ -187,18 +146,12 @@ export const registerFieldIntake = command({
       if (open && ctx.now.getTime() - open.invitedAt.getTime() < FIELD_INTAKE_RESEND_GAP_MS) {
         throw conflict("identity.field_intake.sent_recently");
       }
-      const early = input.earlyAccess
-        ? await inviteAddressToEarlyAccess(ctx, input.email, INTAKE_EARLY_ACCESS, {
-            keepLonger: true,
-          })
-        : null;
       if (open) {
         await ctx.tx
           .update(fieldIntakes)
           .set({
             locale: input.locale,
             note: input.note,
-            earlyAccess: open.earlyAccess || input.earlyAccess,
             invitedBy: ctx.actor.id,
             invitedAt: ctx.now,
             sendCount: sql`${fieldIntakes.sendCount} + 1`,
@@ -214,7 +167,6 @@ export const registerFieldIntake = command({
             email: input.email,
             locale: input.locale,
             note: input.note,
-            earlyAccess: input.earlyAccess,
             invitedBy: ctx.actor.id,
             invitedAt: ctx.now,
           })
@@ -225,15 +177,15 @@ export const registerFieldIntake = command({
         intakeId = row.id;
         outcome = "invited";
       }
-      await sendInvitation(ctx, input, input, early);
+      await sendInvitation(ctx, input, input.link);
     }
     await ctx.audit.record({
       action: IDENTITY_AUDIT.fieldIntakeRegistered,
       entityType: "field_intake",
       entityId: intakeId,
-      data: { intakeId, outcome, earlyAccess: input.earlyAccess, hasNote: input.note !== null },
+      data: { intakeId, outcome, hasNote: input.note !== null },
     });
-    return { intakeId, outcome, earlyAccessNow };
+    return { intakeId, outcome };
   },
 });
 
@@ -247,7 +199,6 @@ async function lockOpenIntake(ctx: Ctx, intakeId: string) {
       email: fieldIntakes.email,
       locale: fieldIntakes.locale,
       status: fieldIntakes.status,
-      earlyAccess: fieldIntakes.earlyAccess,
       invitedAt: fieldIntakes.invitedAt,
     })
     .from(fieldIntakes)
@@ -262,12 +213,11 @@ async function lockOpenIntake(ctx: Ctx, intakeId: string) {
 
 /**
  * Sends an open (or expired) invitation again and restarts its 30 days; not within
- * {@link FIELD_INTAKE_RESEND_GAP_MS} of the last send. An intake with early access renews that too
- * when the actor manages early access (fresh passkey); otherwise the plain sign-up mail goes.
+ * {@link FIELD_INTAKE_RESEND_GAP_MS} of the last send.
  */
 export const resendFieldIntake = command({
   name: "identity.field_intake.resend",
-  input: intakeInput.extend({ link, earlyAccessLink: link }),
+  input: intakeInput.extend({ link }),
   output: z.object({ ok: z.literal(true) }),
   permission: PERMISSIONS.customers.invite,
   async handler({ input, ctx }) {
@@ -275,12 +225,6 @@ export const resendFieldIntake = command({
     if (ctx.now.getTime() - row.invitedAt.getTime() < FIELD_INTAKE_RESEND_GAP_MS) {
       throw conflict("identity.field_intake.sent_recently");
     }
-    const early =
-      row.earlyAccess && ctx.can(PERMISSIONS.storefront.earlyAccessManage)
-        ? await inviteAddressToEarlyAccess(ctx, row.email, INTAKE_EARLY_ACCESS, {
-            keepLonger: true,
-          })
-        : null;
     await ctx.tx
       .update(fieldIntakes)
       .set({
@@ -289,7 +233,7 @@ export const resendFieldIntake = command({
         updatedAt: ctx.now,
       })
       .where(eq(fieldIntakes.id, row.id));
-    await sendInvitation(ctx, row, input, early);
+    await sendInvitation(ctx, row, input.link);
     await ctx.audit.record({
       action: IDENTITY_AUDIT.fieldIntakeResent,
       entityType: "field_intake",
@@ -302,8 +246,7 @@ export const resendFieldIntake = command({
 
 /**
  * Withdraws an open invitation: the address is forgotten, an invitation mail not sent yet is dropped
- * (one already sent cannot be taken back), and a later sign-up with it is an ordinary one. An
- * early-access invitation made with it stays, with its mail: it is cancelled on the early-access page.
+ * (one already sent cannot be taken back), and a later sign-up with it is an ordinary one.
  */
 export const cancelFieldIntake = command({
   name: "identity.field_intake.cancel",
@@ -331,6 +274,68 @@ export const cancelFieldIntake = command({
   },
 });
 
+/**
+ * The "e-mail confirmed" hook, run by the storefront's composition root as the `system_auth` actor:
+ * a customer just confirmed their address, so an open invitation to it is answered (`activated`).
+ * Only for an active customer whose address is verified. Audited per activated intake (most
+ * confirmations have none).
+ */
+export const activateConfirmedFieldIntakes = command({
+  name: "identity.field_intake.activate",
+  input: z.object({ userId: z.uuid() }),
+  output: z.object({ activated: z.number().int().nonnegative() }),
+  permission: PERMISSIONS.customers.intakeActivate,
+  audit: "none",
+  async handler({ input, ctx }) {
+    const [user] = await ctx.tx
+      .select({ email: users.email })
+      .from(users)
+      .where(
+        and(
+          eq(users.id, input.userId),
+          eq(users.status, "active"),
+          eq(users.kind, "customer"),
+          eq(users.emailVerified, true),
+        ),
+      );
+    if (!user) return { activated: 0 };
+    return { activated: await activateFieldIntakes(ctx, input.userId, user.email) };
+  },
+});
+
+/**
+ * The retry of {@link activateConfirmedFieldIntakes} (igs-pharma#281): the sign-in hook only runs on
+ * the request that confirms an address, so an activation that failed there is never asked again.
+ * The worker's daily intake job runs this first: every open intake whose address now belongs to an
+ * active, confirmed customer is activated (and forgets the address), audited as on the hook's path.
+ * One open intake per address, at most 500 a run (the next day takes the rest).
+ */
+export const reconcileFieldIntakes = command({
+  name: "identity.field_intake.reconcile",
+  input: z.object({}),
+  output: z.object({ activated: z.number().int().nonnegative() }),
+  permission: PERMISSIONS.customers.intakeActivate,
+  audit: "none",
+  async handler({ ctx }) {
+    const due = await ctx.tx
+      .select({ userId: users.id, email: users.email })
+      .from(fieldIntakes)
+      .innerJoin(users, eq(users.email, fieldIntakes.email))
+      .where(
+        and(
+          eq(fieldIntakes.status, "invited"),
+          eq(users.kind, "customer"),
+          eq(users.status, "active"),
+          eq(users.emailVerified, true),
+        ),
+      )
+      .limit(500);
+    let activated = 0;
+    for (const row of due) activated += await activateFieldIntakes(ctx, row.userId, row.email);
+    return { activated };
+  },
+});
+
 // ── The list ────────────────────────────────────────────────────────────────────────────────────
 
 export interface FieldIntakeItem {
@@ -339,7 +344,6 @@ export interface FieldIntakeItem {
   readonly email: string | null;
   readonly locale: UserLocale;
   readonly note: string | null;
-  readonly earlyAccess: boolean;
   readonly state: FieldIntakeState;
   readonly invitedAt: Date;
   /** For `invited`: when it reads as expired. */
@@ -392,7 +396,6 @@ export const listFieldIntakes = query({
         email: sql<string | null>`coalesce(${fieldIntakes.email}, ${users.email})`,
         locale: fieldIntakes.locale,
         note: fieldIntakes.note,
-        earlyAccess: fieldIntakes.earlyAccess,
         status: fieldIntakes.status,
         invitedAt: fieldIntakes.invitedAt,
         endedAt: fieldIntakes.endedAt,
@@ -445,7 +448,7 @@ export const listFieldIntakes = query({
 /**
  * Deletes the intakes that ended more than {@link FIELD_INTAKE_RETENTION_MS} ago, and the unanswered
  * invitations (an address of someone with no account) that long after their window closed. Run by
- * the worker's daily early-access purge, in the caller's transaction; returns how many rows went.
+ * the worker's daily field-intake purge, in the caller's transaction; returns how many rows went.
  */
 export async function purgeEndedFieldIntakes(tx: Ctx["tx"], now: Date): Promise<number> {
   const cutoff = new Date(now.getTime() - FIELD_INTAKE_RETENTION_MS);

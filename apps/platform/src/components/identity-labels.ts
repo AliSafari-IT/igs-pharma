@@ -33,15 +33,6 @@ const ERRORS: Record<string, string> = {
   "identity.role_already_granted": "They already have that role.",
   "identity.role_not_granted": "They don't have that role.",
   "identity.role_kind_mismatch": "That role is not for a staff account.",
-  // early access (igs-pharma#199)
-  "identity.early_access.not_found": "That request was not found. Reload the page.",
-  "identity.early_access.own_request": "You cannot decide your own request: another owner must.",
-  "identity.early_access.state_changed":
-    "That request changed in the meantime (decided or ended). Reload the page and look again.",
-  // invitations (igs-pharma#211)
-  "identity.early_access.own_address": "You cannot invite your own address.",
-  "identity.early_access.rate_limited":
-    "You sent many invitations in the last hour. Wait a while, then try again.",
   // field intake
   "identity.field_intake.staff_address":
     "That address belongs to a staff account. Customers need their own address.",

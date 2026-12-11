@@ -4,14 +4,14 @@ import { isDomainError } from "@igs/kernel";
 import type { ContentLocale } from "@igs/module-catalog";
 import { type StorefrontProductView, getStorefrontProduct } from "@igs/module-storefront";
 
-import { passSecret } from "../early-access";
 import { type ListTokenCheck, verifyListToken } from "../list-link";
+import { signingSecret } from "../request-helpers";
 import { ensureKernelConfigured } from "./kernel";
 import { STOREFRONT_ACTOR } from "./storefront";
 
 /** A token from the URL or a form, checked against `AUTH_SECRET` (igs-pharma#218). */
 export function checkListToken(value: string | null | undefined): ListTokenCheck {
-  return verifyListToken(passSecret(process.env), value, Date.now());
+  return verifyListToken(signingSecret(process.env), value, Date.now());
 }
 
 /** One product of a list: as the storefront shows it today, or `null` when it is gone from the shop. */

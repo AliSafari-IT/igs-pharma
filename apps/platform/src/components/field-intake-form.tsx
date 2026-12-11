@@ -13,34 +13,23 @@ import {
   intakeOutcomeMessage,
 } from "./field-intake-labels";
 import { identityErrorMessage } from "./identity-labels";
-import { useStaffAuth } from "./staff-auth";
-
-interface Props {
-  /** The actor manages early access (the owner): the form offers to open the shop before launch. */
-  readonly canGrantEarlyAccess: boolean;
-}
 
 /**
  * The Field intake form: who to invite (their e-mail address), the language of the mail and an
  * optional note for colleagues. The form checks itself first (`checkIntakeForm`); the server checks
- * again. With early access ticked the server may ask for a fresh passkey check: the form confirms it
- * and submits the SAME form again (same submission id, so one invitation).
+ * again.
  */
-export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
-  const auth = useStaffAuth();
+export function FieldIntakeForm() {
   const [state, action, pending] = useActionState(registerIntake, {} as FieldIntakeActionState);
   const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
-  // controlled: the retry after the passkey check repeats exactly what was entered
+  // controlled: cleared after a successful send
   const [email, setEmail] = useState("");
   const [locale, setLocale] = useState("nl");
   const [note, setNote] = useState("");
-  const [earlyAccess, setEarlyAccess] = useState(false);
   const [errors, setErrors] = useState<IntakeFormErrors>({});
-  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [lastDone, setLastDone] = useState<number | undefined>(undefined);
-  const needsFreshProof = state.error === "identity.fresh_mfa_required";
 
   useEffect(() => {
     if (state.doneAt && state.doneAt !== lastDone) {
@@ -48,7 +37,6 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
       setSubmissionId(crypto.randomUUID());
       setEmail("");
       setNote("");
-      setEarlyAccess(false);
       form.current?.querySelector<HTMLInputElement>("input[name=email]")?.focus();
     }
   }, [state.doneAt, lastDone]);
@@ -57,27 +45,6 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
     const found = checkIntakeForm({ email, locale, note });
     setErrors(found);
     if (Object.keys(found).length > 0) event.preventDefault();
-  }
-
-  // the passkey prompt runs before the server action, so `pending` cannot cover it: one at a time
-  const confirmingRef = useRef(false);
-  const [confirming, setConfirming] = useState(false);
-  async function confirmAndRetry() {
-    if (confirmingRef.current) return;
-    confirmingRef.current = true;
-    setConfirming(true);
-    setConfirmError(null);
-    try {
-      const failed = await auth.confirmPasskey();
-      if (failed) {
-        setConfirmError(failed);
-        return;
-      }
-      form.current?.requestSubmit();
-    } finally {
-      confirmingRef.current = false;
-      setConfirming(false);
-    }
   }
 
   const succeeded = state.outcome && state.doneAt === lastDone;
@@ -153,51 +120,18 @@ export function FieldIntakeForm({ canGrantEarlyAccess }: Props) {
             {note.length}/{INTAKE_NOTE_MAX}
           </span>
         </div>
-        {canGrantEarlyAccess ? (
-          <label className="flex items-start gap-2">
-            <input
-              type="checkbox"
-              name="earlyAccess"
-              className="mt-1"
-              checked={earlyAccess}
-              onChange={(event) => setEarlyAccess(event.target.checked)}
-            />
-            <span>
-              Also let them see the shop before launch (30 days)
-              <span className="block text-sm text-[var(--color-text-muted)]">
-                Asks for your passkey. It shows on the Early access page too.
-              </span>
-            </span>
-          </label>
-        ) : null}
         {succeeded && state.outcome ? (
           <Alert variant="success" title="Done" data-testid="field-intake-done">
-            {intakeOutcomeMessage(state.outcome, state.earlyAccess ?? false, state.earlyAccessNow)}
-          </Alert>
-        ) : needsFreshProof ? (
-          <Alert variant="info" title="Confirm it's you first">
-            To open the shop for them, your own passkey must have confirmed it's you in the last 10
-            minutes.
+            {intakeOutcomeMessage(state.outcome)}
           </Alert>
         ) : state.error ? (
           <Alert variant="error" title="Nobody was invited">
             {identityErrorMessage(state.error)}
           </Alert>
         ) : null}
-        {confirmError ? (
-          <Alert variant="error" title="That didn't work">
-            {confirmError}
-          </Alert>
-        ) : null}
-        {needsFreshProof ? (
-          <Button type="button" onClick={confirmAndRetry} loading={pending || confirming}>
-            Confirm with your passkey
-          </Button>
-        ) : (
-          <Button type="submit" loading={pending} data-testid="field-intake-submit">
-            Send invitation
-          </Button>
-        )}
+        <Button type="submit" loading={pending} data-testid="field-intake-submit">
+          Send invitation
+        </Button>
       </Stack>
     </form>
   );

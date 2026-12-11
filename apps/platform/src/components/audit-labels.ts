@@ -223,6 +223,15 @@ export function actionDomain(action: string): string {
  */
 export type AuditTone = "refused" | "sensitive" | "routine";
 
+/**
+ * Actions no code records any more, whose old entries stay in the trail (append-only) and keep their
+ * wording and weight. Only these may appear in the hand-written lists without being registered.
+ */
+export const RETIRED_ACTIONS: readonly string[] = [
+  // early access was removed in igs-pharma#281
+  "identity.early_access.revoked",
+];
+
 const SENSITIVE = new Set([
   "identity.role.granted",
   "identity.role.revoked",
@@ -233,6 +242,7 @@ const SENSITIVE = new Set([
   "identity.user.suspended",
   "identity.user.reactivated",
   "identity.owner.bootstrapped",
+  // retired (see RETIRED_ACTIONS): old revocations keep their weight in the trail
   "identity.early_access.revoked",
   "catalog.product.regulated_changed",
   "catalog.product.cnk_changed",
@@ -258,6 +268,7 @@ export function actionTone(action: string): AuditTone {
 /** What a kind of entity is called. */
 const ENTITY_LABELS: Readonly<Record<string, string>> = {
   dsr_request: "Data request",
+  // early access was removed; its old entries stay in the trail
   early_access_request: "Early-access request",
   field_intake: "Field intake",
   stock_reconciliation: "Stock count",
@@ -293,8 +304,6 @@ export function entityHref(entityType: string | null, entityId: string | null): 
       return `/stock/counts/${id}`;
     case "product_import":
       return `/products/import/${id}`;
-    case "early_access_request":
-      return "/early-access";
     case "field_intake":
       return "/field-intake";
     case "pharmacy_details":

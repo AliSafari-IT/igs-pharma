@@ -8,7 +8,7 @@ import {
 } from "../src/lib/promo-area";
 
 describe("where the promo may show", () => {
-  it("never on the cart, checkout, payment, orders, account or the way into a closed shop", () => {
+  it("never on the cart, checkout, payment, orders or account pages", () => {
     for (const path of [
       "/cart",
       "/cart?x=1",
@@ -18,7 +18,6 @@ describe("where the promo may show", () => {
       "/orders/1",
       "/account",
       "/account/sign-in",
-      "/early-access",
     ]) {
       expect(promoAllowedOnPath(path), path).toBe(false);
     }

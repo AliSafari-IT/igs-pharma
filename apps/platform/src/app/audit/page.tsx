@@ -122,7 +122,7 @@ export default async function AuditPageView({ searchParams }: Props) {
           {error ? (
             <Alert variant="error" title="You can't see the audit trail">
               {error === "kernel.validation_failed"
-                ? "Those filters are not valid. Pick at most a year, and an action like identity.early_access.approved or a prefix ending in a dot."
+                ? "Those filters are not valid. Pick at most a year, and an action like identity.field_intake.registered or a prefix ending in a dot."
                 : identityErrorMessage(error)}
             </Alert>
           ) : (

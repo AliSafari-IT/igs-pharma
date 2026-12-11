@@ -246,7 +246,6 @@ describe("loadSettingsOverview", () => {
       "promo",
       "launch",
       "staff",
-      "early_access",
       "audit",
       "account",
       "server",

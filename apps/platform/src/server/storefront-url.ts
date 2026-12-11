@@ -2,7 +2,7 @@ import { authEnv } from "@igs/config/env";
 
 /**
  * The storefront's public address (`STOREFRONT_URL`), or `undefined` when it is not configured or is
- * not a valid URL: then the back-office shows no webshop link and the early-access mail has none.
+ * not a valid URL: then the back-office shows no webshop link and sends no invitation.
  * Only the origin is used, so nothing else in the setting can reach a link.
  */
 export function storefrontUrl(path = "/"): string | undefined {

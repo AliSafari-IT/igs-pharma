@@ -8,7 +8,7 @@ import { smokeDatabaseUrl, smokeEnv } from "../smoke-env";
 
 /**
  * igs-pharma#220: the back-office audit trail against the production build. A pharmacist-titular is
- * refused the early-access page (which leaves a `kernel.access.denied` entry, #210); the owner finds
+ * refused the Staff page (which leaves a `kernel.access.denied` entry, #210); the owner finds
  * that refusal with "Refused actions only" and sees who it was. The titular gets no Audit trail link
  * and the page refuses them. Needs SMOKE_DATABASE_URL (a migrated database).
  */
@@ -79,12 +79,12 @@ test("the owner finds a refused action and who it was; the titular sees nothing"
   const titular = await staff(titularName, "pharmacist_titular");
   const owner = await staff(`Audit Owner ${tag}`, "owner");
 
-  // the titular is refused the early-access page: a kernel.access.denied entry
+  // the titular is refused the Staff page (no `staff.manage`): a kernel.access.denied entry
   const asTitular = await browser.newContext();
   await signIn(asTitular, titular.token);
   const tPage = await asTitular.newPage();
-  await tPage.goto(`${PLATFORM}/early-access`, { waitUntil: "networkidle" });
-  await expect(tPage.getByText("You can't see the early-access requests")).toBeVisible();
+  await tPage.goto(`${PLATFORM}/staff`, { waitUntil: "networkidle" });
+  await expect(tPage.getByText("You can't see the staff list")).toBeVisible();
   // and has no audit trail: no link, and the page refuses them
   await expect(tPage.getByRole("link", { name: "Audit trail" })).toHaveCount(0);
   await tPage.goto(`${PLATFORM}/audit`, { waitUntil: "networkidle" });
@@ -107,13 +107,13 @@ test("the owner finds a refused action and who it was; the titular sees nothing"
     .getByTestId("audit-trail")
     .getByTestId("audit-entry")
     .filter({ hasText: titularName });
-  // both refusals: the early-access page, and the audit trail itself
-  const earlyAccess = rows.filter({ hasText: "identity.early_access.list" });
-  await expect(earlyAccess).toHaveCount(1);
+  // both refusals: the Staff page, and the audit trail itself
+  const staffList = rows.filter({ hasText: "identity.staff.list" });
+  await expect(staffList).toHaveCount(1);
   // an entry opens to show the action code and what was refused
-  await earlyAccess.locator("summary").click();
-  await expect(earlyAccess).toContainText("kernel.access.denied");
-  await expect(earlyAccess).toContainText("kernel.forbidden");
+  await staffList.locator("summary").click();
+  await expect(staffList).toContainText("kernel.access.denied");
+  await expect(staffList).toContainText("kernel.forbidden");
   await expect(rows.filter({ hasText: "audit.events.list" })).toHaveCount(1);
   await expectAxeClean(page);
   await asOwner.close();

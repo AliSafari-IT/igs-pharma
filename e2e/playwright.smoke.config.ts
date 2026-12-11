@@ -18,7 +18,6 @@ export default defineConfig({
     "account.spec.ts",
     "two-step.spec.ts",
     "staff.spec.ts",
-    "early-access.spec.ts",
     "audit.spec.ts",
     "delivery-settings.spec.ts",
     "coming-soon.spec.ts",
@@ -38,10 +37,6 @@ export default defineConfig({
     "promo-video.spec.ts",
     "product-import.spec.ts",
   ],
-  // the early-access storefront journey needs a storefront built with customer accounts ON, which
-  // this build is not (igs-pharma#199); it runs on its own with SMOKE_EARLY_ACCESS_URL. Left out by
-  // its tag instead of skipped: the smoke run fails on any skipped test
-  grepInvert: /@early-access-storefront/,
   timeout: 30_000,
   reporter: process.env["CI"] ? "github" : "list",
   projects: [

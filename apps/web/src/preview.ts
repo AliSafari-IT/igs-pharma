@@ -1,43 +1,52 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { getFeatureFlags, guestPreviewEnv } from "@igs/config";
 
-import { guestPreviewEnv } from "@igs/config";
+import { safeReturnPath } from "./request-helpers";
+import { STAFF_SESSION_PATH } from "./staff-session";
 
 /**
- * The guest preview (igs-pharma#264). While the storefront is closed, the coming-soon page lets ANY
- * visitor look around the shop without an account: `/api/preview` sets this cookie, and the proxy then
- * shows the browsing pages (home, categories, products, search, legal pages) with a banner saying the
- * shop is not operational yet. Everything that orders or holds personal data stays closed for it:
- * cart, checkout, orders, account pages, the app's API, and every non-GET request.
+ * The preview of the shop before it opens. While the storefront is closed (`SITE_GATE`, the launch
+ * check), EVERY visitor, guest or signed in, uses the shop as it will be: the browsing pages,
+ * signing in and the account pages, the cart and the checkout, with a banner saying the shop is not
+ * operational yet. Only placing the order is refused (the checkout action: payments are not active
+ * yet), so the order pages and the pay route stay closed, and so does the Android app's API.
  *
- * Like the early-access pass it is a VISIBILITY switch, never authorization. It names nobody and
- * holds no data: an expiry, signed with `AUTH_SECRET` under its own label (it can never pass for an
- * early-access pass). `GUEST_PREVIEW=off` switches the offer off; existing cookies then open nothing.
- * Rotating `AUTH_SECRET` ends every preview.
+ * The "Opening soon" page is shown once a week: a page load in a browser that has not seen it for
+ * `OPENING_SOON_TTL_S` gets it in place of the page asked for, with a link back to that page, and the
+ * cookie that keeps it away for the next week. The cookie names nobody and opens nothing: everyone
+ * may see the preview anyway, so it is not signed.
+ *
+ * `GUEST_PREVIEW=off` closes the preview: every page is the Opening-soon page again, without a link.
+ * The preview is a VISIBILITY switch, never authorization (every page and action checks the session
+ * and permissions itself).
  */
 
-export const PREVIEW_COOKIE = "igs_preview";
-/** Where the preview is started (`src/app/api/preview/route.ts`). */
-export const PREVIEW_PATH = "/api/preview";
-/** How long one preview lasts. */
-export const PREVIEW_TTL_S = 7 * 24 * 60 * 60;
-/**
- * Set by the proxy on the request it forwards, only after the cookie verified, so pages show the
- * preview banner and hide ordering. The proxy deletes any value the client sent.
- */
-export const PREVIEW_HEADER = "x-igs-preview";
+/** The browser has seen the Opening-soon page this week. */
+export const OPENING_SOON_COOKIE = "igs_opening_soon_seen";
+/** How long the Opening-soon page stays away once seen: a week. */
+export const OPENING_SOON_TTL_S = 7 * 24 * 60 * 60;
 
-export const PREVIEW_COOKIE_OPTIONS = {
+export const OPENING_SOON_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: true,
   sameSite: "lax",
   path: "/",
-  maxAge: PREVIEW_TTL_S,
+  maxAge: OPENING_SOON_TTL_S,
 } as const;
 
 /**
- * Whether the coming-soon page offers the guest preview (`GUEST_PREVIEW`: on unless "off"). A value
- * that is neither counts as off: a typo never keeps it on after someone meant
- * to switch it off.
+ * Set by the proxy on the request it forwards while the shop is in preview, so pages show the preview
+ * banner and hide ordering. The proxy deletes any value the client sent.
+ */
+export const PREVIEW_HEADER = "x-igs-preview";
+/**
+ * Set by the proxy when it answers with the Opening-soon page: the URL the browser asked for, so the
+ * page can link back to it. The proxy deletes any value the client sent; the page checks it anyway.
+ */
+export const RETURN_HEADER = "x-igs-return";
+
+/**
+ * Whether the shop may be previewed before it opens (`GUEST_PREVIEW`: on unless "off"). A value that
+ * is neither counts as off: a typo never keeps it on after someone meant to switch it off.
  */
 export function guestPreviewEnabled(
   env: Readonly<Record<string, string | undefined>> = process.env,
@@ -46,47 +55,62 @@ export function guestPreviewEnabled(
   return parsed.success && parsed.data.GUEST_PREVIEW !== "off";
 }
 
-const VERSION = "v1";
+const LOCALES = ["nl", "fr", "de", "en"] as const;
+const LOCALE_PREFIX = `(?:/(?:${LOCALES.join("|")}))?`;
+/** No order exists before the shop opens: its pages and the pay route stay closed. */
+const CLOSED_FOR_PREVIEW = new RegExp(`^${LOCALE_PREFIX}/orders(?:/|$)`);
 
-function sign(secret: string, expires: number): Buffer {
-  return createHmac("sha256", secret).update(`igs-guest-preview/${VERSION}/${expires}`).digest();
-}
-
-/** A new preview cookie value, ending `PREVIEW_TTL_S` after `now` (milliseconds). */
-export function createPreview(secret: string, now: number): string {
-  const expires = Math.floor(now / 1000) + PREVIEW_TTL_S;
-  return `${VERSION}.${expires}.${sign(secret, expires).toString("base64url")}`;
-}
-
-/** Whether `value` is a preview this server signed and that has not ended. Never throws. */
-export function verifyPreview(
-  secret: string | null,
-  value: string | undefined,
-  now: number,
-): boolean {
-  if (!secret || !value || value.length > 200) return false;
-  const parts = value.split(".");
-  if (parts.length !== 3 || parts[0] !== VERSION) return false;
-  const [, expiresText = "", signature = ""] = parts;
-  if (!/^\d{1,12}$/.test(expiresText)) return false;
-  const expires = Number(expiresText);
-  if (expires * 1000 <= now || expires * 1000 > now + PREVIEW_TTL_S * 1000 + 60_000) return false;
-  const given = Buffer.from(signature, "base64url");
-  const expected = sign(secret, expires);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
-
-const LOCALE_PREFIX = "(?:/(?:nl|fr|de|en))?";
 /**
- * The pages a guest preview never opens: ordering and the customer's own pages (they need an account
- * and, once open, a real shop). The early-access and sign-in pages are reached through their own path.
+ * Whether the preview opens `pathname`: every page but the orders (any method: signing in, the
+ * account pages, the cart and the checkout post forms), and of the API only signing in and the staff-session route, while
+ * customer accounts are switched on. Every other API route stays closed, also one added later
+ * (fail closed).
  */
-const CLOSED_FOR_PREVIEW = new RegExp(`^${LOCALE_PREFIX}/(?:cart|checkout|orders|account)(?:/|$)`);
-
-/** Whether a guest preview may see `pathname` with this method: browsing pages, GET or HEAD only. */
-export function previewAllows(pathname: string, method: string): boolean {
-  if (method !== "GET" && method !== "HEAD") return false;
-  if (pathname === "/api" || pathname.startsWith("/api/")) return false;
+export function previewAllows(pathname: string): boolean {
+  if (pathname === "/api" || pathname.startsWith("/api/")) {
+    if (!getFeatureFlags().customerAccounts) return false;
+    return pathname.startsWith("/api/auth/") || pathname === STAFF_SESSION_PATH;
+  }
   if (pathname.startsWith("/.well-known/")) return false;
   return !CLOSED_FOR_PREVIEW.test(pathname);
+}
+
+/**
+ * Whether a request is a page load the Opening-soon page may answer: a GET for a page, not an API
+ * call, a prefetch or a client-side navigation of the app router (those expect the page's own data,
+ * and must never use up the week's showing).
+ */
+export function isPageLoad(method: string, pathname: string, headers: Headers): boolean {
+  if (method !== "GET") return false;
+  if (pathname === "/api" || pathname.startsWith("/api/") || pathname.startsWith("/.well-known/")) {
+    return false;
+  }
+  if (headers.has("rsc") || headers.has("next-router-prefetch") || headers.has("next-action")) {
+    return false;
+  }
+  if (/prefetch/i.test(`${headers.get("purpose") ?? ""} ${headers.get("sec-purpose") ?? ""}`)) {
+    return false;
+  }
+  const dest = headers.get("sec-fetch-dest");
+  return dest === null || dest === "document";
+}
+
+/**
+ * Where the Opening-soon page's "Look around the shop" link of `locale` goes: the page the visitor
+ * asked for (`returnPath`, as the proxy passed it), in that language. The home page in that language
+ * when it was nothing safe, or a page the preview does not open (an order).
+ */
+export function lookAroundHref(returnPath: string | null | undefined, locale: string): string {
+  const home = `/${locale}`;
+  const safe = safeReturnPath(returnPath);
+  const queryAt = safe.indexOf("?");
+  const path = queryAt === -1 ? safe : safe.slice(0, queryAt);
+  const query = queryAt === -1 ? "" : safe.slice(queryAt);
+  if (/^\/(?:api|\.well-known)(?:\/|$)/.test(path)) return home;
+  const rest = path.replace(new RegExp(`^/(?:${LOCALES.join("|")})(?=/|$)`), "").replace(/\/$/, "");
+  // the Opening-soon page itself has no localized route (it would be a 404): the home page instead
+  if (/^\/coming-soon(?:\/|$)/.test(rest)) return home;
+  const target = `${home}${rest}`;
+  if (!previewAllows(target)) return home;
+  return `${target}${query}`;
 }

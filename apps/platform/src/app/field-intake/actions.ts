@@ -5,16 +5,13 @@ import { getKernelRuntime, isDomainError } from "@igs/kernel";
 import {
   cancelFieldIntake,
   consumeRateLimit,
-  hasFreshMfa,
   registerFieldIntake,
   resendFieldIntake,
 } from "@igs/module-identity";
-import { PERMISSIONS, hasPermission } from "@igs/rbac";
 import { revalidatePath } from "next/cache";
 
 import {
   type IntakeLocale,
-  earlyAccessPath,
   isIntakeLocale,
   signUpPath,
 } from "../../components/field-intake-labels";
@@ -26,10 +23,6 @@ import { storefrontUrl } from "../../server/storefront-url";
 export interface FieldIntakeActionState {
   readonly error?: string;
   readonly outcome?: "invited" | "renewed" | "existing";
-  /** Whether the submit that succeeded asked for early access (for the message). */
-  readonly earlyAccess?: boolean;
-  /** Whether the shop is open for them right now (a confirmed account), for the message. */
-  readonly earlyAccessNow?: boolean;
   /** Advances on every success, so the form can reset itself. */
   readonly doneAt?: number;
 }
@@ -40,27 +33,13 @@ const text = (form: FormData, name: string) => {
 };
 
 /**
- * The storefront links in the person's language, or `null` without `STOREFRONT_URL`: then nothing is
- * sent, since an invitation without its link is no invitation. Whether the storefront itself has
- * customer accounts switched on is its own setting, which the back-office cannot read.
+ * The storefront's sign-up link in the person's language, or `null` without `STOREFRONT_URL`: then
+ * nothing is sent, since an invitation without its link is no invitation. Whether the storefront
+ * itself has customer accounts switched on is its own setting, which the back-office cannot read.
  */
 const linksFor = (locale: IntakeLocale) => {
   const link = storefrontUrl(signUpPath(locale));
-  const earlyAccessLink = storefrontUrl(earlyAccessPath(locale));
-  return link && earlyAccessLink ? { link, earlyAccessLink } : null;
-};
-
-/**
- * Why a send would be refused before it starts: early access without the right to grant it, or
- * without a fresh passkey check. Checked BEFORE the hourly budget, so a refusal (and the retry after
- * the passkey check) is not counted as an invitation.
- */
-const refusedBeforeSend = (actor: ResolvedActor, earlyAccess: boolean): string | null => {
-  if (!earlyAccess) return null;
-  if (!hasPermission(actor.roles, PERMISSIONS.storefront.earlyAccessManage)) {
-    return "kernel.forbidden";
-  }
-  return hasFreshMfa(actor, new Date()) ? null : "identity.fresh_mfa_required";
+  return link ? { link } : null;
 };
 
 /** Counts one send against the actor's hourly budget (the form and Send again share it). */
@@ -79,11 +58,7 @@ const ok = (revalidate = true) => {
   if (revalidate) revalidatePath("/field-intake");
 };
 
-/**
- * Invites someone to create their webshop account (field intake). With "early access" ticked the
- * command needs the actor's fresh passkey check (`identity.fresh_mfa_required`): the form asks for the
- * passkey and submits the SAME form again (same `submissionId`, so one invitation).
- */
+/** Invites someone to create their webshop account (field intake). */
 export async function registerIntake(
   _previous: FieldIntakeActionState,
   form: FormData,
@@ -92,26 +67,17 @@ export async function registerIntake(
   await ensureKernelConfigured();
   const locale = text(form, "locale");
   if (!isIntakeLocale(locale)) return { error: "kernel.invalid_input" };
-  const earlyAccess = text(form, "earlyAccess") === "on";
   const links = linksFor(locale);
   if (!links) return { error: "identity.field_intake.storefront_missing" };
-  const refused = refusedBeforeSend(actor, earlyAccess);
-  if (refused) return { error: refused };
   if (!(await withinBudget(actor))) return { error: "identity.field_intake.rate_limited" };
   try {
-    const { outcome, earlyAccessNow } = await registerFieldIntake(
-      {
-        email: text(form, "email"),
-        locale,
-        note: text(form, "note"),
-        earlyAccess,
-        ...links,
-      },
+    const { outcome } = await registerFieldIntake(
+      { email: text(form, "email"), locale, note: text(form, "note"), ...links },
       actor,
       { origin: await requestOrigin(), idempotencyKey: text(form, "submissionId") },
     );
     ok();
-    return { outcome, earlyAccess, earlyAccessNow, doneAt: Date.now() };
+    return { outcome, doneAt: Date.now() };
   } catch (error) {
     if (!isDomainError(error)) throw error;
     return { error: error.code };
@@ -139,12 +105,6 @@ export async function changeIntake(
     if (intent === "resend" && isIntakeLocale(locale)) {
       const links = linksFor(locale);
       if (!links) return { error: "identity.field_intake.storefront_missing" };
-      // the row renews early access only for someone who may grant it
-      const renewsEarlyAccess =
-        text(form, "earlyAccess") === "1" &&
-        hasPermission(actor.roles, PERMISSIONS.storefront.earlyAccessManage);
-      const refused = refusedBeforeSend(actor, renewsEarlyAccess);
-      if (refused) return { error: refused };
       if (!(await withinBudget(actor))) return { error: "identity.field_intake.rate_limited" };
       await resendFieldIntake({ intakeId, ...links }, actor, options);
     } else if (intent === "cancel") {
