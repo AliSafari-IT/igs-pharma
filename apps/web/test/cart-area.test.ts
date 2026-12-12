@@ -9,6 +9,7 @@ import {
   isCartToken,
   isSuccessResult,
   productIdOf,
+  productOf,
   quantityOf,
   resultMessageKey,
   resultOf,
@@ -104,6 +105,17 @@ describe("the cart forms", () => {
       }
       expect(messages.storefront.headerCart, locale).toBeTruthy();
     }
+  });
+});
+
+describe("a refused raise (stockShort)", () => {
+  it("maps the code, is an error, and reads its line only as a product id", () => {
+    expect(resultOfCode("orders.cart_stock_short")).toBe("stockShort");
+    expect(isSuccessResult("stockShort")).toBe(false);
+    expect(resultMessageKey("stockShort")).toBe("resultStockShort");
+    const id = "0192f000-0000-7000-8000-000000000001";
+    expect(productOf({ product: id })).toBe(id);
+    for (const bad of [undefined, "", "../x", [id]]) expect(productOf({ product: bad })).toBeNull();
   });
 });
 

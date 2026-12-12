@@ -146,6 +146,64 @@ describe("the cart for display", () => {
   });
 });
 
+describe("stock in the cart (igs-pharma#116)", () => {
+  it("marks each line enough, short or out, never with a count", async () => {
+    const plenty = await product({ stock: 10 });
+    const scarce = await product({ stock: 2 });
+    const none = await product({ stock: 0 });
+    const { token, actor } = await guestCart([
+      { productId: plenty, quantity: 3 },
+      { productId: scarce, quantity: 3 },
+      { productId: none, quantity: 1 },
+    ]);
+    const cart = await getCart({ cartToken: token, locale: "nl" }, actor);
+    expect(cart.lines.map((line) => line.stock)).toEqual(["enough", "short", "out"]);
+  });
+
+  it("withinStock refuses a raise above the stock and keeps the line; lowering is always allowed", async () => {
+    const productId = await product({ stock: 2 });
+    const { token, actor } = await guestCart([]);
+    await setCartLine({ cartToken: token, productId, quantity: 2, withinStock: true }, actor);
+    expect(
+      await codeOf(
+        setCartLine({ cartToken: token, productId, quantity: 3, withinStock: true }, actor),
+      ),
+    ).toEqual({ code: "orders.cart_stock_short", details: { productId } });
+    let cart = await getCart({ cartToken: token, locale: "nl" }, actor);
+    expect(cart.lines[0]).toMatchObject({ quantity: 2, stock: "enough" });
+
+    // a line already above the stock (stock sold since) can still be lowered, even if still short
+    await setCartLine({ cartToken: token, productId, quantity: 5 }, actor);
+    await setCartLine({ cartToken: token, productId, quantity: 4, withinStock: true }, actor);
+    cart = await getCart({ cartToken: token, locale: "nl" }, actor);
+    expect(cart.lines[0]).toMatchObject({ quantity: 4, stock: "short" });
+
+    // a new line of a product out of stock is refused too
+    const none = await product({ stock: 0 });
+    expect(
+      (
+        await codeOf(
+          setCartLine({ cartToken: token, productId: none, quantity: 1, withinStock: true }, actor),
+        )
+      ).code,
+    ).toBe("orders.cart_stock_short");
+  });
+
+  it("counts the shopper's own open checkout as theirs, not as someone else's hold", async () => {
+    const productId = await product({ stock: 2 });
+    const { token, actor } = await guestCart([{ productId, quantity: 2 }]);
+    await startCheckout({ cartToken: token, locale: "nl" }, actor);
+    const mine = await getCart({ cartToken: token, locale: "nl" }, actor);
+    expect(mine.lines[0]?.stock).toBe("enough");
+    await setCartLine({ cartToken: token, productId, quantity: 1, withinStock: true }, actor);
+    await setCartLine({ cartToken: token, productId, quantity: 2, withinStock: true }, actor);
+
+    const other = await guestCart([{ productId, quantity: 1 }]);
+    const theirs = await getCart({ cartToken: other.token, locale: "nl" }, other.actor);
+    expect(theirs.lines[0]?.stock).toBe("out");
+  });
+});
+
 describe("starting the checkout", () => {
   it("copies the lines with today's prices and VAT, and holds the stock for 15 minutes", async () => {
     const medicine = await product({ medicine: true, priceCents: 599 });

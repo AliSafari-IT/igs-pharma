@@ -31,6 +31,8 @@ export const CART_RESULTS = [
   "full",
   "unavailable",
   "short",
+  // a raise refused on the line itself (igs-pharma#116): `&product=` says which line
+  "stockShort",
   "empty",
   "failed",
   // "Order my list" from the Android app (igs-pharma#218): all added, or some could not be
@@ -75,11 +77,19 @@ export function resultOfCode(code: string): CartResult {
       return "unavailable";
     case "orders.checkout_short":
       return "short";
+    case "orders.cart_stock_short":
+      return "stockShort";
     case "orders.cart_empty":
       return "empty";
     default:
       return "failed";
   }
+}
+
+/** `?product=` from the URL (the line a `stockShort` is about), or `null`. */
+export function productOf(params: Readonly<Record<string, string | string[] | undefined>>) {
+  const value = params["product"];
+  return typeof value === "string" ? productIdOf(value) : null;
 }
 
 /** A quantity from a form: a whole number from 0 to 100, else `null`. */

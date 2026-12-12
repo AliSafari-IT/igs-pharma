@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { sha256Hex } from "@igs/crypto";
 import { type Ctx, command, conflict, notFound, query, validationFailed } from "@igs/kernel";
 import { sellableFacts } from "@igs/module-catalog";
+import { type StockFit, storefrontStockFit } from "@igs/module-inventory";
 import { storefrontPriceCards } from "@igs/module-pricing";
 import { PERMISSIONS } from "@igs/rbac";
 import { and, asc, count, eq } from "drizzle-orm";
@@ -15,9 +16,10 @@ import {
   CART_TTL_DAYS,
   DAY_MS,
   ORDER_LOCALES,
+  holderOf,
   maxPerOrder,
 } from "./domain";
-import { cartLines, carts } from "./schema";
+import { cartLines, carts, checkouts } from "./schema";
 
 /**
  * The shopping cart (igs-pharma#116, D-045 step 1). Server-side; it holds product ids and
@@ -108,6 +110,25 @@ const touch = (ctx: Ctx, cartId: string) =>
     .set({ updatedAt: ctx.now, expiresAt: expiresFrom(ctx.now) })
     .where(eq(carts.id, cartId));
 
+/**
+ * The stock holders of the owner's open checkouts: what they hold is the owner's own and counts as
+ * available in the cart, since starting checkout again gives it back.
+ */
+async function ownHolders(ctx: Pick<Ctx, "tx">, owner: Owner): Promise<string[]> {
+  const rows = await ctx.tx
+    .select({ id: checkouts.id })
+    .from(checkouts)
+    .where(
+      and(
+        "customerId" in owner
+          ? eq(checkouts.customerId, owner.customerId)
+          : eq(checkouts.tokenHash, owner.tokenHash),
+        eq(checkouts.status, "open"),
+      ),
+    );
+  return rows.map((row) => holderOf(row.id));
+}
+
 async function lineCount(ctx: Pick<Ctx, "tx">, cartId: string): Promise<number> {
   const [row] = await ctx.tx
     .select({ n: count() })
@@ -129,6 +150,11 @@ export interface CartLineView {
   readonly sellable: boolean;
   /** How many of it one order may hold (O-3); `null` for a line that is not sellable. */
   readonly maxQuantity: number | null;
+  /**
+   * Whether the stock covers the line's quantity today (`enough`, `short`, `out`), never how many;
+   * `null` for a line that is not sellable. Checkout holds the stock and refuses a short line.
+   */
+  readonly stock: StockFit | null;
   /** For display, `null` when not sellable: the CNK, the name in the asked locale, today's price incl. VAT. */
   readonly cnk: string | null;
   readonly name: string | null;
@@ -177,6 +203,12 @@ export const getCart = query({
       (await sellableFacts(ctx.tx, ids, input.locale)).map((fact) => [fact.id, fact]),
     );
     const prices = await storefrontPriceCards(ctx.tx, ids, ctx.now);
+    const stock = await storefrontStockFit(
+      ctx.tx,
+      new Map(lines.filter((l) => facts.has(l.productId)).map((l) => [l.productId, l.quantity])),
+      ctx.now,
+      await ownHolders(ctx, owner),
+    );
     const views = lines.map((line): CartLineView => {
       const fact = facts.get(line.productId);
       return {
@@ -184,6 +216,7 @@ export const getCart = query({
         quantity: line.quantity,
         sellable: fact !== undefined,
         maxQuantity: fact ? maxPerOrder(fact.isMedicine) : null,
+        stock: fact ? (stock.get(line.productId) ?? "out") : null,
         cnk: fact?.cnk ?? null,
         name: fact?.name ?? null,
         unitPriceCents: fact ? (prices.get(line.productId)?.amountCents ?? null) : null,
@@ -208,7 +241,10 @@ export const getCart = query({
  * that already has `CART_MAX_LINES`. A guest without a token gets `orders.cart_token_required`.
  * Setting the quantity a line already has changes nothing. `onlyIfAbsent` (igs-pharma#218, "Order my
  * list") adds the line only when the cart has none for the product, decided under the cart lock: an
- * existing quantity is never overwritten. `changed` says whether the cart changed.
+ * existing quantity is never overwritten. `withinStock` (the storefront) refuses RAISING a line above
+ * what is available today with `orders.cart_stock_short` (and the `productId`, never a count), so the
+ * shopper hears it on the line they changed instead of at checkout; lowering is always allowed.
+ * `changed` says whether the cart changed.
  */
 export const setCartLine = command({
   name: "orders.cart.set_line",
@@ -217,6 +253,7 @@ export const setCartLine = command({
     productId: z.uuid(),
     quantity: z.number().int().min(0).max(100),
     onlyIfAbsent: z.boolean().optional(),
+    withinStock: z.boolean().optional(),
   }),
   output: z.object({
     cartId: z.uuid().nullable(),
@@ -286,6 +323,17 @@ export const setCartLine = command({
     }
     if (!line && lines >= CART_MAX_LINES) {
       throw conflict("orders.cart_full", { max: CART_MAX_LINES });
+    }
+    if (input.withinStock && input.quantity > (line?.quantity ?? 0)) {
+      const fit = await storefrontStockFit(
+        ctx.tx,
+        new Map([[input.productId, input.quantity]]),
+        ctx.now,
+        await ownHolders(ctx, owner),
+      );
+      if (fit.get(input.productId) !== "enough") {
+        throw conflict("orders.cart_stock_short", { productId: input.productId });
+      }
     }
     await ctx.tx
       .insert(cartLines)
