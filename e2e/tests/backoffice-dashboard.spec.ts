@@ -74,9 +74,14 @@ test.afterAll(async () => {
 
 test.describe.configure({ mode: "serial" });
 
-test("signed out: the home is a plain page with a way in, not the dashboard", async ({ page }) => {
+test("signed out: the home is the front door with a way in, not the dashboard", async ({
+  page,
+}) => {
   await page.goto(`${PLATFORM}/`, { waitUntil: "networkidle" });
-  await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Sign in to the back-office" })).toHaveAttribute(
+    "href",
+    "/sign-in",
+  );
   await expect(page.getByTestId("tile-products")).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "Back-office" })).toHaveCount(0);
 });
