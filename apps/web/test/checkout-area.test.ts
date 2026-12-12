@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { resultOfCode } from "../src/lib/cart-area";
 import {
   EMPTY_PLACE_STATE,
+  STREET_MAX,
   addressErrors,
   brusselsDate,
   brusselsTime,
@@ -199,7 +200,7 @@ describe("the delivery step", () => {
       postalCode: "postalCodeInvalid",
       city: "cityRequired",
     });
-    expect(addressErrors({ ...address, street: "x".repeat(121) })).toEqual({
+    expect(addressErrors({ ...address, street: "x".repeat(129) })).toEqual({
       street: "streetTooLong",
     });
     expect(addressErrors({ ...address, street: "Rue\nNeuve 1", city: "Bru\tssel" })).toEqual({
@@ -261,5 +262,13 @@ describe("the form a checkout opens with", () => {
     });
     expect(state.values.phone).toBe("");
     expect(state.address).toEqual({ street: "", postalCode: "", city: "" });
+  });
+
+  it("accepts the longest address a customer can save, house number and box whole", () => {
+    // ADDRESS_LIMITS and streetLine of @igs/module-identity (not importable here: server-only):
+    // street 100, house number 10, box 10, written as `<street> <number> bus <box>`
+    const street = `${"s".repeat(100)} ${"1".repeat(10)} bus ${"b".repeat(10)}`;
+    expect(street.length).toBeLessThanOrEqual(STREET_MAX);
+    expect(addressErrors({ street, postalCode: "1000", city: "Brussel" })).toEqual({});
   });
 });

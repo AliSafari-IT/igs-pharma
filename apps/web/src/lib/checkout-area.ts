@@ -55,7 +55,8 @@ export type AddressErrorKey =
   | "cityInvalid";
 export type AddressErrors = Partial<Record<AddressField, AddressErrorKey>>;
 
-export const STREET_MAX = 120;
+/** Mirrors `DELIVERY_STREET_MAX` of `@igs/module-orders`: room for a saved address's one-line street. */
+export const STREET_MAX = 128;
 export const CITY_MAX = 80;
 /** No control character (a newline, a tab): the address ends up on a shipping label. */
 const HAS_CONTROL_CHARACTER = /\p{Cc}/u;

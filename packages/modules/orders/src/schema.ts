@@ -17,6 +17,7 @@ import {
   BE_POSTAL_CODE_PATTERN,
   DELIVERY_COUNTRY,
   DELIVERY_METHODS,
+  DELIVERY_STREET_MAX,
   MAX_DELIVERY_PRICE_CENTS,
   MAX_FREE_FROM_CENTS,
   SHIPMENT_PROVIDERS,
@@ -368,7 +369,10 @@ export const orderAddresses = orders.table(
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (t) => [
-    check("order_addresses_street_check", sql`char_length(${t.street}) BETWEEN 1 AND 120`),
+    check(
+      "order_addresses_street_check",
+      sql`char_length(${t.street}) BETWEEN 1 AND ${sql.raw(String(DELIVERY_STREET_MAX))}`,
+    ),
     check(
       "order_addresses_postal_code_check",
       sql`${t.postalCode} ~ ${sql.raw(`'${BE_POSTAL_CODE_PATTERN.source}'`)}`,

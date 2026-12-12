@@ -1,0 +1,2 @@
+ALTER TABLE "orders"."order_addresses" DROP CONSTRAINT "order_addresses_street_check";--> statement-breakpoint
+ALTER TABLE "orders"."order_addresses" ADD CONSTRAINT "order_addresses_street_check" CHECK (char_length("orders"."order_addresses"."street") BETWEEN 1 AND 128);
