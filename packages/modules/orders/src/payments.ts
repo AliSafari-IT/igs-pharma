@@ -267,7 +267,7 @@ async function settleOrder(
   const holderRef = holderOf(order.checkoutId);
   if (status === "paid" && simulated) {
     await ctx.run(releaseReservation, { holderRef, reason: "checkout_cancelled" });
-    await clearCartOf(ctx, order.checkoutId);
+    await clearCartOf(ctx, order.checkoutId, order.createdAt);
     return paidOrderStatus(ctx, order);
   }
   if (status === "paid") {
@@ -289,7 +289,7 @@ async function settleOrder(
       if (!isDomainError(error) || !lapsed.includes(error.code)) throw error;
       return "paid_stock_short";
     }
-    await clearCartOf(ctx, order.checkoutId);
+    await clearCartOf(ctx, order.checkoutId, order.createdAt);
     return paidOrderStatus(ctx, order);
   }
   // failed, canceled, expired: the stock goes back; the cart stays for another try
@@ -299,10 +299,11 @@ async function settleOrder(
 
 /**
  * A paid order takes what it ordered out of the cart it came from (a guest's by its cookie hash, a
- * customer's by id): each ordered quantity is subtracted, and the cart goes once it is empty. What the
- * shopper added after placing the order (another product, more of one) stays.
+ * customer's by id): each ordered quantity is subtracted from a line already there when the order was
+ * placed (`placedAt`), and the cart goes once it is empty. What the shopper added since stays: another
+ * product, more of one, or a line removed and added again (a new line, `addedAt` after `placedAt`).
  */
-async function clearCartOf(ctx: Ctx, checkoutId: string): Promise<void> {
+async function clearCartOf(ctx: Ctx, checkoutId: string, placedAt: Date): Promise<void> {
   const [checkout] = await ctx.tx
     .select({ customerId: checkouts.customerId, tokenHash: checkouts.tokenHash })
     .from(checkouts)
@@ -321,7 +322,11 @@ async function clearCartOf(ctx: Ctx, checkoutId: string): Promise<void> {
     .from(checkoutLines)
     .where(eq(checkoutLines.checkoutId, checkoutId));
   for (const line of ordered) {
-    const mine = and(eq(cartLines.cartId, cart.id), eq(cartLines.productId, line.productId));
+    const mine = and(
+      eq(cartLines.cartId, cart.id),
+      eq(cartLines.productId, line.productId),
+      lte(cartLines.addedAt, placedAt),
+    );
     await ctx.tx.delete(cartLines).where(and(mine, lte(cartLines.quantity, line.quantity)));
     await ctx.tx
       .update(cartLines)

@@ -247,6 +247,22 @@ describe("the outcomes the shopper picks", () => {
     );
   });
 
+  it("paid: a line removed and added again after placing the order stays in the cart", async () => {
+    const { orderId, token, actor, productId } = await placedOrder();
+    await startSimulatedPayment(orderId);
+    await settleSimulatedPayment(orderId, "pending");
+    kernel.clock.set(at(MINUTE));
+    await setCartLine({ cartToken: token, productId, quantity: 0 }, actor);
+    await setCartLine({ cartToken: token, productId, quantity: 1 }, actor);
+    await settleSimulatedPayment(orderId, "paid");
+    expect(
+      (await getCart({ cartToken: token }, actor)).lines.map((line) => [
+        line.productId,
+        line.quantity,
+      ]),
+    ).toEqual([[productId, 1]]);
+  });
+
   it("paid without a medicine: ready to prepare", async () => {
     const { orderId, token, actor } = await placedOrder();
     await startSimulatedPayment(orderId);
