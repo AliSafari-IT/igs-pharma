@@ -8,6 +8,7 @@ import type { ContentLocale } from "@igs/module-catalog";
 import { Container, Link } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
+import { helpCopy, helpLocale } from "../help";
 import { pharmacyIdentity } from "../server/pharmacy";
 import { OpeningHours } from "./opening-hours";
 
@@ -90,6 +91,15 @@ export async function SiteFooter({ locale }: { readonly locale: ContentLocale })
             {t("legal")}
           </h2>
           <ul className="mt-2 flex flex-col gap-1">
+            <li>
+              <Link
+                href={`/${locale}/help`}
+                data-testid="footer-help-link"
+                className="font-semibold"
+              >
+                {helpCopy(helpLocale(locale) ?? "nl").ui.footerLink}
+              </Link>
+            </li>
             {(["terms", "privacy", "cookies"] as const).map((doc) => (
               <li key={doc}>
                 <Link href={`/${locale}/legal/${doc}`}>{t(doc)}</Link>

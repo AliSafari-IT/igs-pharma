@@ -9,6 +9,7 @@ import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 
 import type { ContentLocale } from "@igs/module-catalog";
+import { helpCopy, helpLocale } from "../help";
 import { hasCustomerSessionCookie } from "../lib/account-area";
 import { promoAllowedOnPath, promoHref } from "../lib/promo-area";
 import { PREVIEW_HEADER } from "../preview";
@@ -43,6 +44,7 @@ const ICON = {
   pharmacy: "M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11zM12 7v6M9 10h6",
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
   cart: "M6 7h12l-1 13H7zM9 7a3 3 0 0 1 6 0",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01",
 } as const;
 
 function HeadIcon({ d }: { readonly d: string }) {
@@ -195,6 +197,7 @@ export async function StorefrontFrame({
       ? await livePromo(locale as PromoLocale)
       : null;
   const tPromo = promo ? await getTranslations({ locale, namespace: "promo" }) : null;
+  const helpUi = helpCopy(helpLocale(locale) ?? "nl").ui;
 
   // pb-16: room under the footer for the phone tab bar
   return (
@@ -260,6 +263,15 @@ export async function StorefrontFrame({
             >
               <HeadIcon d={ICON.pharmacy} />
               {t("headerPharmacyLink")}
+            </a>
+            {/* the Help Center: every customer task, explained */}
+            <a
+              href={`/${locale}/help`}
+              data-testid="header-help-link"
+              className={`${HEAD_LINK} hidden lg:inline-flex`}
+            >
+              <HeadIcon d={ICON.help} />
+              {helpUi.headerLink}
             </a>
             {tAccount ? (
               <a
