@@ -1,0 +1,617 @@
+/*
+ * The signed-out back-office home (public-home.tsx). Design tokens only, so it follows the light
+ * and dark themes. The drawings move only when the visitor has not asked for reduced motion: every
+ * animation sits inside the `no-preference` block at the end, so the still picture is the default.
+ */
+
+.ph-root {
+  min-height: 100vh;
+}
+
+.ph-chip {
+  margin-left: 0.25rem;
+  border-radius: 999px;
+  background: var(--color-bg);
+  padding: 0.15rem 0.6rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.ph-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.ph-eyebrow::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--color-accent);
+}
+
+/* an amber highlighter stroke under the key words (decorative; the text keeps the text colour) */
+.ph-underline {
+  background-image: linear-gradient(transparent 62%, var(--color-accent-subtle) 62%);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.ph-wrong-door {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 34rem;
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  padding: 0.85rem 1rem;
+  color: var(--color-text);
+}
+
+.ph-link {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.ph-link:hover {
+  color: var(--color-primary-hover);
+  text-decoration-thickness: 2px;
+}
+
+.ph-band {
+  background: var(--color-bg);
+  border-block: 1px solid var(--color-border);
+}
+
+.ph-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  padding: 1.25rem;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+
+.ph-card:hover {
+  box-shadow: var(--shadow-pop);
+}
+
+.ph-card-icon {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.ph-trust {
+  display: flex;
+  gap: 0.75rem;
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  padding: 1.1rem;
+  box-shadow: var(--shadow-card);
+}
+
+.ph-hero-art,
+.ph-sign-art {
+  width: 100%;
+  max-width: 34rem;
+  justify-self: center;
+}
+
+.ph-sign-art {
+  max-width: 17rem;
+}
+
+@media (min-width: 48rem) {
+  .ph-sign-art {
+    max-width: 24rem;
+  }
+}
+
+.ph-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ph-icon {
+  width: 3rem;
+  height: 3rem;
+  overflow: visible;
+}
+
+.ph-glyph {
+  width: 1.25em;
+  height: 1.25em;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ph-glyph-lg {
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-top: 0.1rem;
+  color: var(--color-primary);
+}
+
+.ph-check {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+}
+
+.ph-check circle {
+  fill: var(--color-primary-subtle);
+  stroke: var(--color-primary);
+  stroke-width: 1.5;
+}
+
+.ph-check path {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- drawing colours (tokens only) --- */
+
+.ph-panel {
+  fill: var(--color-bg);
+  stroke: var(--color-border);
+  stroke-width: 2;
+}
+.ph-f-primary {
+  fill: var(--color-primary);
+}
+.ph-f-secondary {
+  fill: var(--color-secondary);
+}
+.ph-f-muted {
+  fill: var(--color-primary-muted);
+}
+.ph-f-accent {
+  fill: var(--color-accent);
+}
+.ph-f-success {
+  fill: var(--color-success);
+}
+.ph-f-strong {
+  fill: var(--color-border-strong);
+}
+.ph-f-surface2 {
+  fill: var(--color-surface-2);
+}
+.ph-f-bg {
+  fill: var(--color-bg);
+}
+.ph-box,
+.ph-board {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+.ph-bottle {
+  fill: var(--color-primary-subtle);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+.ph-jar {
+  fill: var(--color-accent-subtle);
+  stroke: var(--color-accent-strong);
+  stroke-width: 2;
+}
+.ph-parcel {
+  fill: var(--color-accent-subtle);
+  stroke: var(--color-accent-strong);
+  stroke-width: 2;
+}
+.ph-halo {
+  fill: var(--color-secondary);
+  opacity: 0.35;
+}
+.ph-disc {
+  fill: var(--color-surface);
+  stroke: var(--color-primary);
+  stroke-width: 3;
+}
+.ph-heartbeat {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ph-key-cut {
+  fill: none;
+  stroke: var(--color-on-primary);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.ph-sparkle {
+  fill: var(--color-accent);
+}
+.ph-belt {
+  fill: var(--color-surface-2);
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+.ph-belt-marks {
+  stroke: var(--color-border-strong);
+  stroke-width: 3;
+  stroke-dasharray: 8 14;
+}
+.ph-trail {
+  stroke: var(--color-border-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 2 10;
+}
+.ph-sign-on-primary,
+.ph-sign-quiet {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.ph-sign-on-primary {
+  fill: var(--color-on-primary);
+}
+.ph-sign-quiet {
+  fill: var(--color-text);
+}
+.ph-board-quiet {
+  fill: var(--color-surface);
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+}
+.ph-bag-handle {
+  fill: none;
+  stroke: var(--color-accent-strong);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.ph-tick {
+  fill: none;
+  stroke: var(--color-bg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ph-tick-dark {
+  stroke: var(--color-success);
+}
+.ph-string {
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ph-tag {
+  fill: var(--color-primary-muted);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ph-hole {
+  fill: var(--color-bg);
+  stroke: var(--color-primary);
+  stroke-width: 2;
+}
+.ph-axis {
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.ph-plane {
+  fill: var(--color-bg);
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.ph-plane-fold {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.ph-plane-trail {
+  fill: none;
+  stroke: var(--color-secondary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 3 6;
+}
+.ph-shield {
+  fill: var(--color-primary-subtle);
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.ph-ping {
+  fill: var(--color-secondary);
+  opacity: 0;
+}
+
+/* pivots, so each moving part turns or grows around its own box */
+.ph-bob,
+.ph-lid,
+.ph-grow,
+.ph-halo,
+.ph-ping,
+.ph-key,
+.ph-sparkle,
+.ph-hop,
+.ph-glide {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ph-grow {
+  transform-origin: 50% 100%;
+}
+.ph-lid {
+  transform-origin: 0% 100%;
+}
+.ph-swing {
+  transform-box: view-box;
+  transform-origin: 23px 23px;
+}
+.ph-sway {
+  transform-box: view-box;
+  transform-origin: 162px 78px;
+}
+
+/* --- motion, only for those who have not asked for less --- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .ph-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .ph-bob {
+    animation: ph-bob 3.2s ease-in-out infinite;
+  }
+  .ph-halo {
+    animation: ph-breathe 4s ease-in-out infinite;
+  }
+  .ph-heartbeat {
+    stroke-dasharray: 100;
+    animation: ph-draw 3.6s ease-in-out infinite;
+  }
+  .ph-key {
+    animation: ph-turn 6s ease-in-out infinite;
+  }
+  .ph-sparkle {
+    animation: ph-twinkle 2.8s ease-in-out infinite;
+  }
+  .ph-belt-marks {
+    animation: ph-belt 1.2s linear infinite;
+  }
+  .ph-ride {
+    animation: ph-ride 9s linear infinite;
+  }
+  .ph-ride-2 {
+    animation-delay: -3s;
+  }
+  .ph-ride-3 {
+    animation-delay: -6s;
+  }
+
+  .ph-lid {
+    animation: ph-lid 3s ease-in-out infinite;
+  }
+  .ph-tick {
+    stroke-dasharray: 100;
+    animation: ph-tick 3s ease-in-out infinite;
+  }
+  .ph-swing {
+    animation: ph-swing 3.4s ease-in-out infinite;
+  }
+  .ph-grow {
+    animation: ph-grow 2.8s ease-in-out infinite;
+  }
+  .ph-glide {
+    animation: ph-glide 3.2s ease-in-out infinite;
+  }
+  .ph-plane-trail {
+    animation: ph-belt 1s linear infinite;
+  }
+  .ph-ping {
+    animation: ph-ping 2.6s ease-out infinite;
+  }
+
+  .ph-sway {
+    animation: ph-sway 3s ease-in-out infinite;
+  }
+  .ph-hop {
+    animation: ph-hop 2.4s ease-in-out infinite;
+  }
+  .ph-trail {
+    animation: ph-belt 1.4s linear infinite reverse;
+  }
+  a:hover > .ph-nudge,
+  a:focus-visible > .ph-nudge {
+    transform: translateX(3px);
+    transition: transform 150ms ease;
+  }
+
+  .ph-delay-1 {
+    animation-delay: 0.3s;
+  }
+  .ph-delay-2 {
+    animation-delay: 0.6s;
+  }
+  .ph-delay-3 {
+    animation-delay: 0.9s;
+  }
+}
+
+@keyframes ph-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+@keyframes ph-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.45;
+  }
+}
+@keyframes ph-draw {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  45%,
+  70% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -100;
+  }
+}
+@keyframes ph-turn {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+  70%,
+  85% {
+    transform: rotate(-90deg);
+  }
+}
+@keyframes ph-twinkle {
+  0%,
+  100% {
+    transform: scale(0.6);
+    opacity: 0.4;
+  }
+  50% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+@keyframes ph-belt {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes ph-ride {
+  from {
+    transform: translateX(-60px);
+  }
+  to {
+    transform: translateX(540px);
+  }
+}
+@keyframes ph-lid {
+  0%,
+  30%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50%,
+  70% {
+    transform: translateY(-5px) rotate(-12deg);
+  }
+}
+@keyframes ph-tick {
+  0%,
+  40% {
+    stroke-dashoffset: 100;
+  }
+  65%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ph-swing {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes ph-grow {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.6);
+  }
+}
+@keyframes ph-glide {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate(3px, -5px) rotate(-4deg);
+  }
+}
+@keyframes ph-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+@keyframes ph-sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes ph-hop {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(6px, -14px);
+  }
+  50% {
+    transform: translate(12px, 0);
+  }
+  75% {
+    transform: translate(6px, -6px);
+  }
+}
