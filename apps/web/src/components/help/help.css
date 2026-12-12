@@ -1,0 +1,571 @@
+/*
+ * The Help Center's drawings and their motion (components/help/illustrations.tsx). Colours come
+ * from the design tokens only, so every drawing follows the light and dark themes. Motion is CSS,
+ * never script; it stops for visitors who ask for less motion, and on a topic card it plays only
+ * while the card is hovered or focused. No inline style attributes: the CSP refuses them.
+ */
+
+.hc-art {
+  overflow: visible;
+}
+.hc-art * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* fills */
+.hc-p {
+  fill: var(--color-primary);
+}
+.hc-ps {
+  fill: var(--color-primary-subtle);
+}
+.hc-pm {
+  fill: var(--color-primary-muted);
+}
+.hc-s {
+  fill: var(--color-secondary);
+}
+.hc-a {
+  fill: var(--color-accent);
+}
+.hc-as {
+  fill: var(--color-accent-subtle);
+}
+.hc-bg {
+  fill: var(--color-bg);
+}
+.hc-sf {
+  fill: var(--color-surface-2);
+}
+.hc-ok {
+  fill: var(--color-success);
+}
+.hc-err {
+  fill: var(--color-error);
+}
+.hc-tx {
+  fill: var(--color-text);
+}
+.hc-op {
+  fill: var(--color-on-primary);
+}
+
+/* strokes */
+.hc-ln,
+.hc-lnw,
+.hc-lna,
+.hc-lnok,
+.hc-lnm,
+.hc-lnerr {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hc-ln {
+  stroke: var(--color-primary);
+}
+.hc-lnw {
+  stroke: var(--color-on-primary);
+}
+.hc-lna {
+  stroke: var(--color-accent);
+}
+.hc-lnok {
+  stroke: var(--color-success);
+}
+.hc-lnm {
+  stroke: var(--color-border-strong);
+}
+.hc-lnerr {
+  stroke: var(--color-error);
+}
+.hc-edge {
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+.hc-thin {
+  stroke-width: 2;
+}
+.hc-dash {
+  stroke-dasharray: 4 6;
+}
+
+/* the text inside a drawing */
+.hc-txt {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* motion */
+.hc-float {
+  animation: hc-float 3.2s ease-in-out infinite;
+}
+.hc-bob {
+  animation: hc-bob 1.6s ease-in-out infinite;
+}
+.hc-pulse {
+  animation: hc-pulse 2s ease-in-out infinite;
+}
+.hc-blink {
+  animation: hc-blink 2.4s ease-in-out infinite;
+}
+.hc-caret {
+  animation: hc-caret 1s steps(1) infinite;
+}
+.hc-spin {
+  animation: hc-spin 6s linear infinite;
+}
+.hc-tick {
+  animation: hc-spin 4s steps(12) infinite;
+  transform-origin: 50% 100%;
+}
+.hc-wiggle {
+  animation: hc-wiggle 2.6s ease-in-out infinite;
+}
+.hc-swing {
+  animation: hc-swing 3s ease-in-out infinite;
+  transform-origin: 50% 0;
+}
+.hc-ping {
+  animation: hc-ping 2.2s ease-out infinite;
+}
+.hc-drop {
+  animation: hc-drop 3s cubic-bezier(0.5, 0, 0.6, 1.4) infinite;
+}
+.hc-pop {
+  animation: hc-pop 3.6s ease-out infinite;
+}
+.hc-draw {
+  stroke-dasharray: 60;
+  animation: hc-draw 3.6s ease-in-out infinite;
+}
+.hc-grow {
+  transform-origin: 0 50%;
+  animation: hc-grow 3.6s ease-in-out infinite;
+}
+.hc-type {
+  transform-origin: 0 50%;
+  animation: hc-type 4s steps(8) infinite;
+}
+.hc-travel {
+  animation: hc-travel 4.8s ease-in-out infinite;
+}
+.hc-road {
+  animation: hc-road 0.9s linear infinite;
+}
+.hc-scan {
+  animation: hc-scan 2.4s ease-in-out infinite;
+}
+.hc-rise {
+  animation: hc-rise 3.6s ease-in-out infinite;
+}
+.hc-flame {
+  animation: hc-flame 0.25s ease-in-out infinite alternate;
+  transform-origin: 50% 0;
+}
+.hc-globe {
+  animation: hc-globe 4s ease-in-out infinite;
+}
+.hc-switch {
+  animation: hc-switch 3.6s ease-in-out infinite;
+}
+.hc-shadow {
+  animation: hc-shadow 1.6s ease-in-out infinite;
+}
+.hc-ring {
+  stroke-dasharray: 220;
+  animation: hc-ring 8s linear infinite;
+}
+.hc-slide {
+  animation: hc-slide 3.6s ease-in-out infinite;
+}
+.hc-open {
+  animation: hc-open 3.6s ease-in-out infinite;
+  transform-origin: 0 100%;
+}
+.hc-turn {
+  animation: hc-turn 3.6s ease-in-out infinite;
+}
+.hc-flip {
+  animation: hc-flip 3.6s ease-in-out infinite;
+}
+.hc-flip2 {
+  animation: hc-flip 3.6s ease-in-out infinite reverse;
+}
+.hc-dot {
+  animation: hc-dot 1.2s ease-in-out infinite;
+}
+
+.hc-d1 {
+  animation-delay: 0.3s;
+}
+.hc-d2 {
+  animation-delay: 0.6s;
+}
+.hc-d3 {
+  animation-delay: 0.9s;
+}
+.hc-d4 {
+  animation-delay: 1.2s;
+}
+.hc-d5 {
+  animation-delay: 1.5s;
+}
+.hc-d6 {
+  animation-delay: 1.8s;
+}
+
+@keyframes hc-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes hc-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+@keyframes hc-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes hc-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes hc-caret {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  51%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes hc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes hc-wiggle {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-10deg);
+  }
+  80% {
+    transform: rotate(10deg);
+  }
+  90% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes hc-swing {
+  0%,
+  100% {
+    transform: rotate(-8deg);
+  }
+  50% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes hc-ping {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.8);
+    opacity: 0;
+  }
+}
+@keyframes hc-drop {
+  0% {
+    transform: translateY(-46px);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  40%,
+  85% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 0;
+  }
+}
+@keyframes hc-pop {
+  0%,
+  10% {
+    transform: scale(0);
+    opacity: 0;
+  }
+  20% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  28%,
+  85% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes hc-draw {
+  0%,
+  10% {
+    stroke-dashoffset: 60;
+  }
+  40%,
+  85% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes hc-grow {
+  0%,
+  10% {
+    transform: scaleX(0);
+  }
+  70%,
+  90% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+@keyframes hc-type {
+  0% {
+    transform: scaleX(0);
+  }
+  70%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes hc-travel {
+  0%,
+  8% {
+    transform: translateX(0);
+  }
+  30%,
+  38% {
+    transform: translateX(52px);
+  }
+  60%,
+  68% {
+    transform: translateX(104px);
+  }
+  90%,
+  100% {
+    transform: translateX(156px);
+  }
+}
+@keyframes hc-road {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-20px);
+  }
+}
+@keyframes hc-scan {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(40px);
+  }
+}
+@keyframes hc-rise {
+  0%,
+  100% {
+    transform: translateY(4px) rotate(-3deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(3deg);
+  }
+}
+@keyframes hc-flame {
+  from {
+    transform: scaleY(0.75);
+  }
+  to {
+    transform: scaleY(1.2);
+  }
+}
+@keyframes hc-globe {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.2);
+  }
+}
+@keyframes hc-switch {
+  0%,
+  20% {
+    transform: translateX(0);
+  }
+  35%,
+  70% {
+    transform: translateX(18px);
+  }
+  85%,
+  100% {
+    transform: translateX(0);
+  }
+}
+@keyframes hc-shadow {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleX(0.6);
+    opacity: 0.25;
+  }
+}
+@keyframes hc-ring {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 220;
+  }
+}
+@keyframes hc-slide {
+  0%,
+  10% {
+    transform: translateX(-28px);
+    opacity: 0;
+  }
+  30%,
+  85% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+}
+@keyframes hc-open {
+  0%,
+  25%,
+  100% {
+    transform: translateY(0);
+  }
+  45%,
+  80% {
+    transform: translateY(-8px);
+  }
+}
+@keyframes hc-turn {
+  0%,
+  25%,
+  100% {
+    transform: rotate(0);
+  }
+  45%,
+  80% {
+    transform: rotate(90deg);
+  }
+}
+@keyframes hc-flip {
+  0%,
+  40% {
+    opacity: 1;
+  }
+  50%,
+  90% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes hc-dot {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-5px);
+  }
+}
+
+/* a topic card plays its drawing only while hovered or focused */
+.hc-card .hc-art * {
+  animation-play-state: paused;
+}
+.hc-card:hover .hc-art *,
+.hc-card:focus-within .hc-art * {
+  animation-play-state: running;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hc-art * {
+    animation: none !important;
+  }
+}
+
+/* the soft glow behind the hero */
+.hc-hero {
+  background: radial-gradient(circle at 15% 20%, var(--color-primary-subtle), transparent 55%),
+    radial-gradient(circle at 85% 80%, var(--color-accent-subtle), transparent 50%), var(--color-bg);
+}
+
+/* a search hit's matched letters */
+.hc-mark {
+  background: var(--color-accent-subtle);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 1px;
+}
+
+/* an anchor below the sticky nothing: give headings room when jumped to */
+.hc-article [id] {
+  scroll-margin-top: 1.5rem;
+}

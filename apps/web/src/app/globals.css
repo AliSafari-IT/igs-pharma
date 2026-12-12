@@ -6,6 +6,8 @@
 @import "@igs/ui/styles/global.css";
 /* the customer sign-in UI of @asafarim/app-auth (CUSTOMER_AUTH_MODE=app-auth) */
 @import "../components/account/app-auth.css";
+/* the Help Center's drawings and their motion */
+@import "../components/help/help.css";
 
 /* Tailwind scans this app automatically; shared components live in packages/ui. */
 @source "../../../../packages/ui/src";
