@@ -104,3 +104,4 @@ export {
   storefrontGate,
   storefrontLaunchFacts,
 } from "./launch";
+export * from "./legal-text";

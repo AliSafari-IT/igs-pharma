@@ -22,6 +22,13 @@ export { Skeleton } from "./components/skeleton";
 export { Container, type ContainerProps, Stack, type StackProps } from "./components/layout";
 export { Link, type LinkProps, type LinkVariant } from "./components/link";
 export { Price, type PriceProps, formatPrice } from "./components/price";
+export {
+  type RichBlock,
+  RichText,
+  type RichTextProps,
+  isSafeHref,
+  parseRichText,
+} from "./components/rich-text";
 export { VisuallyHidden } from "./components/visually-hidden";
 export type { ColorToken, ContrastPair, TextFg, UiFg } from "./contrast";
 export { cn } from "./utils";

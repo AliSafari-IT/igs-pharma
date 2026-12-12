@@ -38,8 +38,9 @@ export interface LaunchDecisions {
    */
   readonly famhpRegistered: boolean;
   /**
-   * 3.1–3.3 and the returns policy (5.6): the terms, privacy and cookie pages carry counsel's final
-   * text (the storefront's legal pages and their i18n messages), naming the data controller and the
+   * 3.1–3.3 and the returns policy (5.6): the terms, privacy and cookie texts counsel approved are
+   * published on the back-office's "Legal texts" page (versioned in `pharmacy.legal_document_versions`;
+   * until then the shop shows the built-in draft, marked as such), naming the data controller and the
    * privacy address.
    */
   readonly legalTexts: "pending" | "final";
@@ -298,7 +299,7 @@ export function launchReadiness(facts: LaunchFacts): LaunchReadiness {
     d.legalTexts === "final" ? "ok" : "missing",
     d.legalTexts === "final"
       ? "Counsel's final texts are on the site."
-      : "The legal pages still say the text is coming from the pharmacy's counsel.",
+      : "Counsel has not yet confirmed the terms, privacy and cookie texts: publish the approved versions under Settings › Legal texts, then mark them final.",
   );
   add(
     "order_mails",

@@ -2,7 +2,7 @@ import type { ResolvedActor } from "@igs/auth";
 import { deployStageEnv, envPresence, parseEnvFor } from "@igs/config";
 import { listStaff } from "@igs/module-identity";
 import { getDeliverySettings } from "@igs/module-orders";
-import { getPharmacyDetails } from "@igs/module-pharmacy";
+import { getPharmacyDetails, listLegalDocuments } from "@igs/module-pharmacy";
 import { getPromoAdmin } from "@igs/module-promo";
 import { logger } from "@igs/observability/logger";
 import { PERMISSIONS, type Permission, hasPermission } from "@igs/rbac";
@@ -14,6 +14,7 @@ import {
   auditCard,
   deliveryCard,
   launchCard,
+  legalCard,
   pharmacyCard,
   promoCard,
   serverCard,
@@ -56,9 +57,12 @@ export async function loadSettingsOverview(
   const can = (permission: Permission) => hasPermission(actor.roles, permission);
   const canReadAudit = can(PERMISSIONS.audit.eventsRead);
 
-  const [pharmacy, delivery, promo, launch, staff] = await Promise.all([
+  const [pharmacy, legal, delivery, promo, launch, staff] = await Promise.all([
     can(PERMISSIONS.storefront.pharmacyDetailsManage)
       ? settle(() => getPharmacyDetails({}, actor), failed("pharmacy_details"))
+      : undefined,
+    can(PERMISSIONS.storefront.pharmacyDetailsManage)
+      ? settle(() => listLegalDocuments({}, actor), failed("legal_texts"))
       : undefined,
     can(PERMISSIONS.orders.deliverySettingsManage)
       ? settle(() => getDeliverySettings({}, actor), failed("delivery_settings"))
@@ -72,6 +76,7 @@ export async function loadSettingsOverview(
 
   const cards: SettingsCard[] = [];
   if (pharmacy) cards.push(pharmacyCard(pharmacy));
+  if (legal) cards.push(legalCard(legal));
   if (delivery) cards.push(deliveryCard(delivery));
   if (promo) cards.push(promoCard(promo, now));
   if (launch) cards.push(launchCard(launch));
