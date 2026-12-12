@@ -126,6 +126,31 @@ export const EMPTY_PLACE_STATE: PlaceState = {
   addressErrors: {},
 };
 
+/**
+ * What a signed-in customer's account already knows (the account-details work): the name and
+ * e-mail of the account, the phone number of My details, and the primary saved address with its
+ * street already written as one line (`streetLine` of `@igs/module-identity`).
+ */
+export interface CheckoutProfile {
+  readonly name: string;
+  readonly email: string;
+  readonly phone: string | null;
+  readonly address: AddressValues | null;
+}
+
+/**
+ * The form a checkout opens with: empty for a guest, filled in from the account for a signed-in
+ * customer. Only the starting values: every field stays editable, and pickup stays the default.
+ */
+export function initialPlaceState(profile: CheckoutProfile | null): PlaceState {
+  if (!profile) return EMPTY_PLACE_STATE;
+  return {
+    ...EMPTY_PLACE_STATE,
+    values: { name: profile.name, email: profile.email, phone: profile.phone ?? "" },
+    address: profile.address ?? EMPTY_ADDRESS,
+  };
+}
+
 /** A UUID from a URL segment or form, else `null`. */
 export function uuidOf(value: unknown): string | null {
   return typeof value === "string" &&

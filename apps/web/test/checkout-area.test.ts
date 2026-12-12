@@ -4,11 +4,13 @@ import { describe, expect, it } from "vitest";
 
 import { resultOfCode } from "../src/lib/cart-area";
 import {
+  EMPTY_PLACE_STATE,
   addressErrors,
   brusselsDate,
   brusselsTime,
   contactErrors,
   deliveryChoiceOf,
+  initialPlaceState,
   normalisePhone,
   payReturnOf,
   paymentNoticeOf,
@@ -215,5 +217,49 @@ describe("the delivery step", () => {
     expect(deliveryChoiceOf("delivery", false)).toBe("pickup");
     expect(deliveryChoiceOf("pickup", true)).toBe("pickup");
     expect(deliveryChoiceOf(null, true)).toBe("pickup");
+  });
+});
+
+describe("the form a checkout opens with", () => {
+  it("is empty for a guest", () => {
+    expect(initialPlaceState(null)).toBe(EMPTY_PLACE_STATE);
+  });
+
+  it("holds a signed-in customer's name, e-mail, phone and primary address, pickup still chosen", () => {
+    const state = initialPlaceState({
+      name: "Ali Outllok",
+      email: "ali@example.be",
+      phone: "0484995707",
+      address: { street: "Rue Neuve 1 bus 2", postalCode: "1000", city: "Brussel" },
+    });
+    expect(state.values).toEqual({
+      name: "Ali Outllok",
+      email: "ali@example.be",
+      phone: "0484995707",
+    });
+    expect(state.address).toEqual({
+      street: "Rue Neuve 1 bus 2",
+      postalCode: "1000",
+      city: "Brussel",
+    });
+    expect(state).toMatchObject({
+      delivery: "pickup",
+      errors: {},
+      addressErrors: {},
+      failure: null,
+    });
+    // what the account holds passes the checkout's own rules
+    expect(contactErrors(state.values)).toEqual({});
+  });
+
+  it("leaves the phone and the address empty when the account has none", () => {
+    const state = initialPlaceState({
+      name: "A",
+      email: "a@example.be",
+      phone: null,
+      address: null,
+    });
+    expect(state.values.phone).toBe("");
+    expect(state.address).toEqual({ street: "", postalCode: "", city: "" });
   });
 });
