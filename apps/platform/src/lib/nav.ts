@@ -80,6 +80,12 @@ export const NAV: readonly NavGroup[] = [
         href: "/settings/pharmacy",
         permission: PERMISSIONS.storefront.pharmacyDetailsManage,
       },
+      // the terms, privacy and cookie texts, versioned (the owner only)
+      {
+        label: "Legal texts",
+        href: "/settings/legal",
+        permission: PERMISSIONS.storefront.pharmacyDetailsManage,
+      },
       // igs-pharma#268: the "What's new" promo video shown to webshop visitors
       {
         label: "What's new video",

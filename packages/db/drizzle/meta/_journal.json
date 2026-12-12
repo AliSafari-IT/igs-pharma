@@ -820,6 +820,20 @@
       "when": 1797090178628,
       "tag": "0116_identity_customer_details_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797095776925,
+      "tag": "0117_pharmacy_legal_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797095792734,
+      "tag": "0118_pharmacy_legal_documents_grants",
+      "breakpoints": true
     }
   ]
 }

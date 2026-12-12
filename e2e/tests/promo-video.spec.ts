@@ -189,12 +189,14 @@ test.describe("a live promo", () => {
         })
       ).status(),
     ).toBe(416);
-    // never while the shop is closed (the gate answers first)
+    // the closed shop's pre-launch preview (on by default) shows the promo too, so it serves the
+    // video of a live promo (igs-pharma#289); every other API route stays closed there
     const closed = await request.get(`${CLOSED}/api/promo/media/${mediaId}`, {
       headers: { range: "bytes=0-99" },
     });
-    expect(closed.status()).not.toBe(206);
+    expect(closed.status()).toBe(206);
     await sql`UPDATE promo.promos SET enabled = false WHERE id = ${promoId}`;
     expect((await request.get(`${OPEN}/api/promo/media/${mediaId}`)).status()).toBe(404);
+    expect((await request.get(`${CLOSED}/api/promo/media/${mediaId}`)).status()).toBe(404);
   });
 });

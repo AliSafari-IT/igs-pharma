@@ -10,7 +10,7 @@
 import type { EnvPresence, LaunchReadiness } from "@igs/config";
 import type { StaffMember } from "@igs/module-identity";
 import type { DeliverySettings } from "@igs/module-orders";
-import type { PharmacyDetails } from "@igs/module-pharmacy";
+import type { LegalDocumentHistory, PharmacyDetails } from "@igs/module-pharmacy";
 import type { PromoAdminView } from "@igs/module-promo";
 
 import type { TileResult } from "./dashboard";
@@ -43,6 +43,7 @@ export const SETTINGS_GROUPS: readonly { readonly id: SettingsGroupId; readonly 
 
 export type SettingsCardId =
   | "pharmacy"
+  | "legal"
   | "delivery"
   | "promo"
   | "launch"
@@ -160,6 +161,52 @@ export function promoStatus(
   if (view.endsAt && view.endsAt <= now) return { tone: "off", label: "Ended" };
   if (view.startsAt && view.startsAt > now) return { tone: "ok", label: "Scheduled" };
   return { tone: "ok", label: "Showing" };
+}
+
+/** The legal texts: terms, privacy and cookies, each versioned. */
+export function legalCard(result: TileResult<readonly LegalDocumentHistory[]>): SettingsCard {
+  const base = {
+    id: "legal",
+    group: "shop",
+    title: "Legal texts",
+    description: "The terms and conditions, privacy policy and cookie policy, versioned.",
+    href: "/settings/legal",
+    linkLabel: "Edit legal texts",
+    keywords: [
+      "terms",
+      "conditions",
+      "privacy",
+      "gdpr",
+      "cookies",
+      "withdrawal",
+      "returns",
+      "legal",
+    ],
+    historyAction: "pharmacy.legal.",
+  } as const;
+  if (result.state === "error") return { ...base, status: LOAD_FAILED, facts: [] };
+  const documents = result.data;
+  const unpublished = documents.filter((d) => !d.published).length;
+  const drafts = documents.filter((d) => d.draft).length;
+  const status: SettingsStatus =
+    unpublished > 0
+      ? { tone: "attention", label: `${unpublished} not published yet` }
+      : drafts > 0
+        ? { tone: "ok", label: `Published; ${drafts} draft${drafts === 1 ? "" : "s"} open` }
+        : { tone: "ok", label: "Published" };
+  const latest = documents
+    .flatMap((d) => d.versions.map((v) => v.updatedAt))
+    .sort((a, b) => b.getTime() - a.getTime())[0];
+  const name = { terms: "Terms", privacy: "Privacy", cookies: "Cookies" } as const;
+  return {
+    ...base,
+    status,
+    updatedAt: latest ?? null,
+    facts: documents.map((d) => ({
+      label: name[d.document],
+      value: d.published ? `Version ${d.published.version}` : "Built-in draft",
+    })),
+  };
 }
 
 /** The "What's new" video (igs-pharma#268). */

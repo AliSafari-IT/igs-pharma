@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deliveryCard,
   launchCard,
+  legalCard,
   matchesSearch,
   needingAttention,
   pharmacyCard,
@@ -21,6 +22,7 @@ const fakes = {
   getDeliverySettings: vi.fn(),
   getPharmacyDetails: vi.fn(),
   getPublicPharmacyIdentity: vi.fn(),
+  listLegalDocuments: vi.fn(),
   getPromoAdmin: vi.fn(),
   listStaff: vi.fn(),
   logger: { error: vi.fn() },
@@ -29,6 +31,7 @@ vi.mock("@igs/module-orders", () => ({ getDeliverySettings: fakes.getDeliverySet
 vi.mock("@igs/module-pharmacy", () => ({
   getPharmacyDetails: fakes.getPharmacyDetails,
   getPublicPharmacyIdentity: fakes.getPublicPharmacyIdentity,
+  listLegalDocuments: fakes.listLegalDocuments,
 }));
 vi.mock("@igs/module-promo", () => ({ getPromoAdmin: fakes.getPromoAdmin }));
 vi.mock("@igs/module-identity", () => ({ listStaff: fakes.listStaff }));
@@ -219,6 +222,7 @@ describe("loadSettingsOverview", () => {
     for (const fake of [
       fakes.getDeliverySettings,
       fakes.getPharmacyDetails,
+      fakes.listLegalDocuments,
       fakes.getPromoAdmin,
       fakes.listStaff,
       fakes.logger.error,
@@ -233,6 +237,14 @@ describe("loadSettingsOverview", () => {
       updatedAt: null,
     });
     fakes.getPublicPharmacyIdentity.mockResolvedValue(PHARMACY_IDENTITY);
+    fakes.listLegalDocuments.mockResolvedValue(
+      (["terms", "privacy", "cookies"] as const).map((document) => ({
+        document,
+        versions: [],
+        published: null,
+        draft: null,
+      })),
+    );
     fakes.getPromoAdmin.mockResolvedValue(promo);
     fakes.listStaff.mockResolvedValue([member("a", 1)]);
   });
@@ -242,6 +254,7 @@ describe("loadSettingsOverview", () => {
     const overview = await load("owner");
     expect(overview.cards.map((c) => c.id)).toEqual([
       "pharmacy",
+      "legal",
       "delivery",
       "promo",
       "launch",
@@ -259,6 +272,7 @@ describe("loadSettingsOverview", () => {
     expect(overview.cards.map((c) => c.id)).toEqual(["account"]);
     expect(overview.serverSettings).toBeUndefined();
     expect(fakes.getPharmacyDetails).not.toHaveBeenCalled();
+    expect(fakes.listLegalDocuments).not.toHaveBeenCalled();
     expect(fakes.getDeliverySettings).not.toHaveBeenCalled();
     expect(fakes.getPromoAdmin).not.toHaveBeenCalled();
     expect(fakes.listStaff).not.toHaveBeenCalled();
@@ -273,5 +287,42 @@ describe("loadSettingsOverview", () => {
       expect.objectContaining({ event: "platform.settings_overview_failed", source: "promo" }),
       expect.any(String),
     );
+  });
+});
+
+describe("legalCard", () => {
+  const history = (published: number | null, draft: number | null) => ({
+    versions: [],
+    published: published === null ? null : ({ version: published } as never),
+    draft: draft === null ? null : ({ version: draft } as never),
+  });
+
+  it("needs attention while a text is not published, and names each version", () => {
+    const card = legalCard({
+      state: "ok",
+      data: [
+        { document: "terms", ...history(2, 3) },
+        { document: "privacy", ...history(null, null) },
+        { document: "cookies", ...history(1, null) },
+      ],
+    });
+    expect(card.status).toEqual({ tone: "attention", label: "1 not published yet" });
+    expect(card.facts).toEqual([
+      { label: "Terms", value: "Version 2" },
+      { label: "Privacy", value: "Built-in draft" },
+      { label: "Cookies", value: "Version 1" },
+    ]);
+  });
+
+  it("is fine once every text is published, and says when drafts are open", () => {
+    const card = legalCard({
+      state: "ok",
+      data: [
+        { document: "terms", ...history(2, 3) },
+        { document: "privacy", ...history(1, null) },
+        { document: "cookies", ...history(1, null) },
+      ],
+    });
+    expect(card.status).toEqual({ tone: "ok", label: "Published; 1 draft open" });
   });
 });

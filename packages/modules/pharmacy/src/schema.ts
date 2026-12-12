@@ -1,6 +1,17 @@
 import type { OpeningWeek } from "@igs/config";
+import { newId } from "@igs/db/ids";
 import { sql } from "drizzle-orm";
-import { boolean, check, integer, jsonb, pgSchema, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  integer,
+  jsonb,
+  pgSchema,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 export const pharmacy = pgSchema("pharmacy");
 
@@ -50,6 +61,72 @@ export const pharmacyDetails = pharmacy.table(
     check(
       "details_opening_week_check",
       sql`${t.openingWeek} IS NULL OR jsonb_typeof(${t.openingWeek}) = 'object'`,
+    ),
+  ],
+);
+
+/**
+ * The shop's legal texts (terms, privacy, cookies), versioned. One row per version of a document,
+ * the four languages together, so a version is always complete and consistent across languages.
+ *
+ * - `draft`: being written; at most one per document; edited in place (`rev` guards concurrent edits).
+ * - `published`: the text the shop shows; at most one per document.
+ * - `superseded`: a former published version. Kept for good: it is what customers saw (and agreed to)
+ *   until the next one was published. Published and superseded rows are never changed or deleted.
+ *
+ * With no published row the shop shows the built-in draft text in code (`LEGAL_DEFAULTS`).
+ */
+export const legalDocumentVersions = pharmacy.table(
+  "legal_document_versions",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .$defaultFn(() => newId()),
+    document: text("document").notNull(),
+    version: integer("version").notNull(),
+    status: text("status").$type<"draft" | "published" | "superseded">().notNull(),
+    bodyNl: text("body_nl").notNull().default(""),
+    bodyFr: text("body_fr").notNull().default(""),
+    bodyDe: text("body_de").notNull().default(""),
+    bodyEn: text("body_en").notNull().default(""),
+    /** What changed and why, for the history (staff only, never shown in the shop). */
+    changeNote: text("change_note").notNull().default(""),
+    /** Bumped by one on every save of the draft. */
+    rev: integer("rev").notNull().default(1),
+    createdByType: text("created_by_type").notNull(),
+    createdById: text("created_by_id").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedByType: text("updated_by_type").notNull(),
+    updatedById: text("updated_by_id").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    publishedByType: text("published_by_type"),
+    publishedById: text("published_by_id"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("legal_document_versions_version_idx").on(t.document, t.version),
+    uniqueIndex("legal_document_versions_one_draft_idx")
+      .on(t.document)
+      .where(sql`${t.status} = 'draft'`),
+    uniqueIndex("legal_document_versions_one_published_idx")
+      .on(t.document)
+      .where(sql`${t.status} = 'published'`),
+    check(
+      "legal_document_versions_document_check",
+      sql`${t.document} IN ('terms', 'privacy', 'cookies')`,
+    ),
+    check(
+      "legal_document_versions_status_check",
+      sql`${t.status} IN ('draft', 'published', 'superseded')`,
+    ),
+    check("legal_document_versions_numbers_check", sql`${t.version} >= 1 AND ${t.rev} >= 1`),
+    check(
+      "legal_document_versions_published_check",
+      sql`(${t.status} = 'draft') = (${t.publishedAt} IS NULL)`,
+    ),
+    check(
+      "legal_document_versions_lengths_check",
+      sql`length(${t.bodyNl}) <= 100000 AND length(${t.bodyFr}) <= 100000 AND length(${t.bodyDe}) <= 100000 AND length(${t.bodyEn}) <= 100000 AND length(${t.changeNote}) <= 500`,
     ),
   ],
 );
