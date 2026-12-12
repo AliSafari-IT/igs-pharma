@@ -68,6 +68,7 @@ describe("what the preview opens", () => {
       "/fr/checkout/x",
       "/api/auth/sign-in/email",
       "/api/account/staff-session",
+      "/api/promo/media/0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b",
     ]) {
       expect(previewAllows(path), path).toBe(true);
     }
@@ -85,6 +86,10 @@ describe("what the preview opens", () => {
     vi.stubEnv("NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS", "false");
     expect(previewAllows("/api/auth/sign-in/email")).toBe(false);
     expect(previewAllows("/nl/account")).toBe(true);
+    // the promo videos do not depend on accounts; the rest of /api/promo stays closed
+    expect(previewAllows("/api/promo/media/0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b")).toBe(true);
+    expect(previewAllows("/api/promo")).toBe(false);
+    expect(previewAllows("/api/promo/media")).toBe(false);
   });
 
   it("counts only real page loads, never prefetches, app-router fetches or actions", () => {

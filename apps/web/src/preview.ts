@@ -57,17 +57,22 @@ export function guestPreviewEnabled(
 
 const LOCALES = ["nl", "fr", "de", "en"] as const;
 const LOCALE_PREFIX = `(?:/(?:${LOCALES.join("|")}))?`;
+/** The promo videos (igs-pharma#268), read by the "What's new" modal. */
+const PROMO_MEDIA_PREFIX = "/api/promo/media/";
+
 /** No order exists before the shop opens: its pages and the pay route stay closed. */
 const CLOSED_FOR_PREVIEW = new RegExp(`^${LOCALE_PREFIX}/orders(?:/|$)`);
 
 /**
  * Whether the preview opens `pathname`: every page but the orders (any method: signing in, the
- * account pages, the cart and the checkout post forms), and of the API only signing in and the staff-session route, while
- * customer accounts are switched on. Every other API route stays closed, also one added later
- * (fail closed).
+ * account pages, the cart and the checkout post forms), and of the API the promo videos (the "What's
+ * new" modal shows in the preview too; the route answers only the videos of a live promo), plus signing
+ * in and the staff-session route while customer accounts are switched on. Every other API route stays
+ * closed, also one added later (fail closed).
  */
 export function previewAllows(pathname: string): boolean {
   if (pathname === "/api" || pathname.startsWith("/api/")) {
+    if (pathname.startsWith(PROMO_MEDIA_PREFIX)) return true;
     if (!getFeatureFlags().customerAccounts) return false;
     return pathname.startsWith("/api/auth/") || pathname === STAFF_SESSION_PATH;
   }

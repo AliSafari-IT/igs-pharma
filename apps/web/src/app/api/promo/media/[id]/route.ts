@@ -12,7 +12,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * A promo video (igs-pharma#268), in ranges, as browsers and Safari in particular ask for it. Only the
  * videos of a promo that is switched on and inside its window are answered (anything else is a 404,
- * a draft's video included), and never while the shop is closed (the proxy answers `/api/*` first).
+ * a draft's video included). While the shop is closed the proxy lets it through only in the preview.
  * The URL names the upload (a new upload is a new URL), so a few minutes of caching is safe.
  */
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
