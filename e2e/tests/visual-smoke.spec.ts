@@ -79,15 +79,21 @@ test("platform /api/health/live: 200 without a session, no redirect, security he
   expect(response.headers()["x-content-type-options"]).toBe("nosniff");
 });
 
-test("platform /: Tailwind utilities, primary heading, Inter, no CSP violations", async ({
+test("platform /: Tailwind utilities, primary sign-in button, fonts, no CSP violations", async ({
   page,
 }) => {
   const violations = await watchCsp(page);
   const requests = watchRequests(page);
   await page.goto("http://localhost:3001/", { waitUntil: "networkidle" });
 
-  await expect(page.locator("main")).toHaveCSS("padding", "32px"); // p-8
-  await expect(page.locator("h1")).toHaveCSS("color", await primaryColor(page));
+  // the signed-out front door (igs-pharma#284): Tailwind utilities, the filled primary sign-in button,
+  // the Fraunces h1 and the drawings coloured by public-home.css (a token, not a raw value)
+  const signIn = page.getByRole("link", { name: "Sign in to the back-office" });
+  await expect(signIn).toHaveAttribute("href", "/sign-in");
+  await expect(signIn).toHaveCSS("background-color", await primaryColor(page));
+  await expect(signIn).toHaveCSS("min-height", "52px"); // size lg
+  await expect(page.locator("h1")).toHaveCSS("font-family", /^"?fraunces/);
+  await expect(page.locator(".ph-panel").first()).toHaveCSS("fill", await tokenColor(page, "bg"));
   expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toMatch(/^"?inter/);
   expect(offOrigin(requests, "http://localhost:3001/")).toEqual([]);
   expect(violations).toEqual([]);
