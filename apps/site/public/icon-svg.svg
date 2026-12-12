@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="250 155 500 500" width="500" height="500" role="img" aria-label="IGS Pharma Emblem">
+  <defs>
+    <g id="leaf">
+      <path d="M 0,-32 C -19,-17 -19,17 0,32 Z" fill="#356444" />
+      <path d="M 0,-32 C 19,-17 19,17 0,32 Z" fill="#73B496" />
+    </g>
+    <g id="quadrant">
+      <path d="M 448,218 L 448,353 L 313,353 L 313,347 A 22,22 0 0 1 335,325 L 420,325 L 420,240 A 22,22 0 0 1 442,218 Z" fill="#F4EAD5" />
+      <use href="#leaf" transform="translate(314, 219) rotate(-45) scale(-1.05, 1.05)" />
+      <use href="#leaf" transform="translate(382, 224) scale(0.95)" />
+      <use href="#leaf" transform="translate(319, 287) rotate(-90) scale(0.95)" />
+      <use href="#leaf" transform="translate(384, 288) rotate(-45) scale(1.18)" />
+    </g>
+  </defs>
+  <rect x="250" y="155" width="500" height="500" fill="#DCE6EE" />
+  <use href="#quadrant" />
+  <use href="#quadrant" transform="rotate(90 500 405)" />
+  <use href="#quadrant" transform="rotate(180 500 405)" />
+  <use href="#quadrant" transform="rotate(270 500 405)" />
+  <rect x="448" y="195" width="104" height="420" fill="#5AA384" />
+  <rect x="290" y="353" width="420" height="104" fill="#5AA384" />
+  <circle cx="500" cy="405" r="84" fill="#DCE6EE" />
+  <g transform="translate(500, 405)">
+    <use href="#leaf" transform="translate(-25, -30) rotate(-38) scale(-0.56, 0.56)" />
+    <use href="#leaf" transform="translate(-1, -34) rotate(24) scale(0.46)" />
+    <path d="M 3,-7 L 31,-41 A 9.5,9.5 0 1 1 45,-29 L 17,-7 Z" fill="#0E4D6B" />
+    <rect x="-50" y="-7" width="100" height="9" rx="4.5" fill="#0E4D6B" />
+    <path d="M -45,4 C -45,25 -33,38 -18,42 L 18,42 C 33,38 45,25 45,4 Z" fill="#0E4D6B" />
+    <rect x="-27" y="41" width="54" height="8" rx="4" fill="#0E4D6B" />
+    <path d="M -34,11 C -33,22 -27,30 -18,34" fill="none" stroke="#DCE6EE" stroke-width="3.5" stroke-linecap="round" />
+  </g>
+</svg>
