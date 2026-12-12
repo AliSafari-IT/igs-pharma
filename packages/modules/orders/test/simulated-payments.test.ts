@@ -226,6 +226,27 @@ describe("the outcomes the shopper picks", () => {
     expect((await settleSimulatedPayment(orderId, "paid")).changed).toBe(false);
   });
 
+  it("paid: only what was ordered leaves the cart; what was added since stays", async () => {
+    const { orderId, token, actor, productId } = await placedOrder({ quantity: 2 });
+    await startSimulatedPayment(orderId);
+    await settleSimulatedPayment(orderId, "pending");
+    // after placing the order: one more of the same product, and another product
+    const other = await product();
+    await setCartLine({ cartToken: token, productId, quantity: 3 }, actor);
+    await setCartLine({ cartToken: token, productId: other, quantity: 1 }, actor);
+    await settleSimulatedPayment(orderId, "paid");
+    const lines = (await getCart({ cartToken: token }, actor)).lines.map((line) => [
+      line.productId,
+      line.quantity,
+    ]);
+    expect(lines.sort()).toEqual(
+      [
+        [productId, 1],
+        [other, 1],
+      ].sort(),
+    );
+  });
+
   it("paid without a medicine: ready to prepare", async () => {
     const { orderId, token, actor } = await placedOrder();
     await startSimulatedPayment(orderId);

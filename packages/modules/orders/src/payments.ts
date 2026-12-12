@@ -10,7 +10,7 @@ import {
 } from "@igs/kernel";
 import { confirmReservation, releaseReservation } from "@igs/module-inventory";
 import { PERMISSIONS } from "@igs/rbac";
-import { and, asc, desc, eq, inArray, isNotNull, lte, notExists } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, notExists, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { ORDERS_AUDIT } from "./audit";
@@ -28,7 +28,15 @@ import {
 } from "./domain";
 import { paidOrderStatus } from "./eligibility";
 import { requestOrderMail } from "./mails";
-import { carts, checkouts, orderLines, ordersTable, payments } from "./schema";
+import {
+  cartLines,
+  carts,
+  checkoutLines,
+  checkouts,
+  orderLines,
+  ordersTable,
+  payments,
+} from "./schema";
 
 /**
  * Paying for an order (igs-pharma#116, D-045 steps 4–5). Mollie is reached only OUTSIDE the commands
@@ -289,18 +297,43 @@ async function settleOrder(
   return "cancelled";
 }
 
-/** A paid order empties the cart it came from (a guest's by its cookie hash, a customer's by id). */
+/**
+ * A paid order takes what it ordered out of the cart it came from (a guest's by its cookie hash, a
+ * customer's by id): each ordered quantity is subtracted, and the cart goes once it is empty. What the
+ * shopper added after placing the order (another product, more of one) stays.
+ */
 async function clearCartOf(ctx: Ctx, checkoutId: string): Promise<void> {
   const [checkout] = await ctx.tx
     .select({ customerId: checkouts.customerId, tokenHash: checkouts.tokenHash })
     .from(checkouts)
     .where(eq(checkouts.id, checkoutId));
   if (!checkout) return;
-  if (checkout.customerId) {
-    await ctx.tx.delete(carts).where(eq(carts.customerId, checkout.customerId));
-  } else if (checkout.tokenHash) {
-    await ctx.tx.delete(carts).where(eq(carts.tokenHash, checkout.tokenHash));
+  const owner = checkout.customerId
+    ? eq(carts.customerId, checkout.customerId)
+    : checkout.tokenHash
+      ? eq(carts.tokenHash, checkout.tokenHash)
+      : null;
+  if (!owner) return;
+  const [cart] = await ctx.tx.select({ id: carts.id }).from(carts).where(owner).for("update");
+  if (!cart) return;
+  const ordered = await ctx.tx
+    .select({ productId: checkoutLines.productId, quantity: checkoutLines.quantity })
+    .from(checkoutLines)
+    .where(eq(checkoutLines.checkoutId, checkoutId));
+  for (const line of ordered) {
+    const mine = and(eq(cartLines.cartId, cart.id), eq(cartLines.productId, line.productId));
+    await ctx.tx.delete(cartLines).where(and(mine, lte(cartLines.quantity, line.quantity)));
+    await ctx.tx
+      .update(cartLines)
+      .set({ quantity: sql`${cartLines.quantity} - ${line.quantity}`, updatedAt: ctx.now })
+      .where(mine);
   }
+  const [left] = await ctx.tx
+    .select({ productId: cartLines.productId })
+    .from(cartLines)
+    .where(eq(cartLines.cartId, cart.id))
+    .limit(1);
+  if (!left) await ctx.tx.delete(carts).where(eq(carts.id, cart.id));
 }
 
 /**
