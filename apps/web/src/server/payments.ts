@@ -9,6 +9,8 @@ import {
 import { logger } from "@igs/observability/logger";
 import { createMollieClient } from "@igs/payments";
 
+import { inGuestPreview } from "./preview-mode";
+
 export interface PaymentsSetup {
   readonly provider: PaymentProvider;
   readonly urls: PaymentUrls;
@@ -55,6 +57,16 @@ export function paymentsSetup(): PaymentsSetup | null {
     },
   };
   return setup;
+}
+
+/**
+ * Whether "Pay now" takes a TEST payment (no money; the shopper picks the outcome) instead of Mollie:
+ * always in the preview before launch, and in local development without a Mollie key. Never in a
+ * production shop that is open: there only Mollie takes payments.
+ */
+export async function simulatedPaymentsActive(): Promise<boolean> {
+  if (await inGuestPreview()) return true;
+  return process.env["NODE_ENV"] === "development" && paymentsSetup() === null;
 }
 
 /**

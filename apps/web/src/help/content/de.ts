@@ -116,7 +116,7 @@ export const de: HelpCopy = {
     "shop-preview": {
       title: "Der Shop ist eine Vorschau",
       summary:
-        "Sie können sich vor der Eröffnung 2027 schon umsehen; bestellen können Sie ab dem Start.",
+        "Sie können sich vor der Eröffnung 2027 schon umsehen und eine Testbestellung aufgeben; echte Bestellungen gibt es ab dem Start.",
       keywords: ["vorschau", "eröffnung", "start", "2027", "bald", "nicht geöffnet", "test"],
       blocks: [
         {
@@ -129,7 +129,7 @@ export const de: HelpCopy = {
           items: [
             "Alle Kategorien ansehen und Produkte suchen.",
             "Produktinformationen, Preise und Bestand lesen.",
-            "Den Warenkorb füllen und die Kasse bis zum Zahlungsschritt ausprobieren.",
+            "Den Warenkorb füllen, eine Testbestellung aufgeben und mit einer Testzahlung bezahlen: Sie wählen, was die Bank antwortet.",
           ],
           when: "cart",
         },
@@ -143,7 +143,7 @@ export const de: HelpCopy = {
         },
         {
           type: "warn",
-          text: "In der Vorschau können Sie nicht bezahlen, und keine Bestellung wird vorbereitet. Es wird nichts belastet.",
+          text: "In der Vorschau wird kein Geld belastet, und keine Bestellung wird vorbereitet oder geliefert.",
         },
         {
           type: "tip",
@@ -608,7 +608,7 @@ export const de: HelpCopy = {
         },
         {
           type: "warn",
-          text: "Während der Vorschau ist die Zahlung noch nicht aktiv: Sie sehen „Online-Zahlung ist bald möglich“, und es wird nichts belastet.",
+          text: "Während der Vorschau öffnet **Jetzt bezahlen** eine **Testzahlung** statt Mollie: Sie wählen, was die Bank antwortet (bezahlt, fehlgeschlagen, abgebrochen, abgelaufen, noch in Bearbeitung, …) und sehen, wie Ihre Bestellung folgt. Es wird nichts belastet.",
         },
       ],
     },

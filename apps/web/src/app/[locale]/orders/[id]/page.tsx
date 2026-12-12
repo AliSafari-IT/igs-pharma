@@ -14,7 +14,11 @@ import {
   uuidOf,
 } from "../../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../../server/cart";
-import { paymentsSetup, refreshPayment } from "../../../../server/payments";
+import {
+  paymentsSetup,
+  refreshPayment,
+  simulatedPaymentsActive,
+} from "../../../../server/payments";
 import { INTL_LOCALE } from "../../../../server/storefront";
 
 interface Props {
@@ -32,7 +36,8 @@ export const metadata = { robots: { index: false, follow: false } };
  * it stands, what was ordered. While the order waits for payment it offers "Pay now" (a link to
  * `./pay`, which sends the shopper to Mollie); without payment configured it says so plainly, and
  * nothing suggests the order was paid. Mollie sends the shopper back here, so an unsettled payment
- * is re-read once on view.
+ * is re-read once on view. In the preview before launch "Pay now" opens the TEST payment page, and a
+ * test payment says so here: no money was charged.
  */
 export default async function OrderPage({ params, searchParams }: Props) {
   const { locale: rawLocale, id } = await params;
@@ -46,6 +51,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const intl = INTL_LOCALE[locale];
 
   const payments = paymentsSetup();
+  const simulated = await simulatedPaymentsActive();
   let order: OrderView | null = null;
   try {
     const { actor, token } = await cartActor();
@@ -53,6 +59,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
     order = await getOrder(read, actor);
     if (
       payments &&
+      order.paymentProvider === "mollie" &&
       order.status === "pending_payment" &&
       order.paymentStatus &&
       UNSETTLED.has(order.paymentStatus)
@@ -91,6 +98,15 @@ export default async function OrderPage({ params, searchParams }: Props) {
                 {t("statusLinkBody")}
               </Alert>
             ) : null}
+            {payReturn === "amountMismatch" ? (
+              <Alert
+                variant="error"
+                title={t("paymentAmountMismatch")}
+                data-testid="payment-amount-mismatch"
+              >
+                {t("paymentAmountMismatchDetail")}
+              </Alert>
+            ) : null}
             {payReturn === "unavailable" ? (
               <Alert
                 variant="error"
@@ -101,11 +117,28 @@ export default async function OrderPage({ params, searchParams }: Props) {
               </Alert>
             ) : null}
             <PaymentNotice
-              notice={paymentNoticeOf(order.status, order.paymentStatus, payments !== null)}
+              notice={paymentNoticeOf(
+                order.status,
+                order.paymentStatus,
+                order.paymentProvider === "simulated" ? simulated : payments !== null,
+              )}
               payHref={`/${locale}/orders/${orderId}/pay${statusToken ? `?t=${statusToken}` : ""}`}
               cartHref={`/${locale}/cart`}
+              test={order.paymentProvider === "simulated"}
               t={t}
             />
+            {order.paymentProvider === "simulated" ? (
+              <TestPaymentNote
+                finishHref={
+                  simulated &&
+                  order.status === "pending_payment" &&
+                  (order.paymentStatus === "pending" || order.paymentStatus === "authorized")
+                    ? `/${locale}/orders/${orderId}/test-payment${statusToken ? `?t=${statusToken}` : ""}`
+                    : null
+                }
+                t={t}
+              />
+            ) : null}
             {order.tracking ? (
               <section
                 aria-labelledby="order-tracking"
@@ -186,22 +219,50 @@ export default async function OrderPage({ params, searchParams }: Props) {
   );
 }
 
+/** The order was paid (or is being paid) with a test payment of the preview: nothing was charged. */
+function TestPaymentNote({
+  finishHref,
+  t,
+}: {
+  readonly finishHref: string | null;
+  readonly t: (key: string) => string;
+}) {
+  return (
+    <div
+      role="note"
+      className="flex flex-col items-start gap-2 rounded-[var(--radius-md)] border-l-4 border-[var(--color-accent)] bg-[var(--color-accent-subtle)] p-4 text-[var(--color-text)]"
+      data-testid="test-payment-done"
+    >
+      <p>{t("testPaymentNote")}</p>
+      {finishHref ? (
+        // a plain link: the test payment page settles nothing on its own
+        <a href={finishHref} className="font-semibold underline" data-testid="test-payment-finish">
+          {t("testPaymentFinish")}
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 function PaymentNotice({
   notice,
   payHref,
   cartHref,
+  test,
   t,
 }: {
   readonly notice: ReturnType<typeof paymentNoticeOf>;
   readonly payHref: string;
   readonly cartHref: string;
+  /** "Pay now" opens the test payment page (the preview). */
+  readonly test: boolean;
   readonly t: (key: string) => string;
 }) {
   switch (notice) {
     case "pay":
       return (
         <div className="flex flex-col items-start gap-3" data-testid="payment-pay">
-          <p>{t("payDetail")}</p>
+          <p>{t(test ? "payDetailTest" : "payDetail")}</p>
           {/* a plain link, never prefetched: following it starts the payment */}
           <Button asChild variant="primary" size="lg">
             <a href={payHref}>{t("payNow")}</a>

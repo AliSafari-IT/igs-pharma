@@ -22,6 +22,7 @@ export {
   type OrderLocale,
   type OrderStatus,
   PAYMENT_STATUSES,
+  type PaymentProviderName,
   type PaymentStatus,
   REFUND_NOTE_MAX,
   REFUND_REASONS,
@@ -130,6 +131,8 @@ export {
   type OrderPayment,
   PAYMENTS_ACTOR,
   PAYMENT_WEBHOOK_ACTOR,
+  SIMULATED_OUTCOMES,
+  type SimulatedOutcome,
   type PaymentProvider,
   type PaymentUrls,
   type ProviderPaymentView,
@@ -140,7 +143,10 @@ export {
   getOrderPayment,
   listUnsettledPayments,
   recordPaymentStatus,
+  settleSimulatedPayment,
+  simulatedOutcomesFrom,
   startPayment,
+  startSimulatedPayment,
   syncPayment,
 } from "./payments";
 export {

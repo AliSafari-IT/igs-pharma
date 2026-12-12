@@ -116,7 +116,7 @@ export const nl: HelpCopy = {
     "shop-preview": {
       title: "De winkel is een preview",
       summary:
-        "Je kunt al rondkijken voor de winkel in 2027 opent; bestellen kan vanaf de lancering.",
+        "Je kunt al rondkijken en een testbestelling plaatsen voor de winkel in 2027 opent; echt bestellen kan vanaf de lancering.",
       keywords: ["preview", "opening", "lancering", "2027", "binnenkort", "niet open", "test"],
       blocks: [
         {
@@ -129,7 +129,7 @@ export const nl: HelpCopy = {
           items: [
             "Alle categorieën bekijken en producten zoeken.",
             "Productinformatie, prijzen en voorraad lezen.",
-            "Je mandje vullen en het afrekenen uitproberen tot de betaalstap.",
+            "Je mandje vullen, een testbestelling plaatsen en betalen met een testbetaling: je kiest zelf wat de bank antwoordt.",
           ],
           when: "cart",
         },
@@ -143,7 +143,7 @@ export const nl: HelpCopy = {
         },
         {
           type: "warn",
-          text: "In de preview kun je niet betalen en wordt geen bestelling klaargemaakt. Er wordt niets aangerekend.",
+          text: "In de preview wordt geen geld aangerekend en wordt geen bestelling klaargemaakt of geleverd.",
         },
         {
           type: "tip",
@@ -604,7 +604,7 @@ export const nl: HelpCopy = {
         },
         {
           type: "warn",
-          text: "Tijdens de preview is betalen nog niet actief: je ziet “Online betalen is binnenkort mogelijk” en er wordt niets aangerekend.",
+          text: "Tijdens de preview opent **Nu betalen** een **testbetaling** in plaats van Mollie: je kiest wat de bank antwoordt (betaald, mislukt, geannuleerd, verlopen, nog in behandeling, …) en ziet hoe je bestelling volgt. Er wordt niets aangerekend.",
         },
       ],
     },

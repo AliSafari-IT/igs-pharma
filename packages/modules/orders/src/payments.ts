@@ -20,7 +20,9 @@ import {
   ORDER_CURRENCY,
   type OrderLocale,
   type OrderStatus,
+  PAYMENT_PROVIDERS,
   PAYMENT_STATUSES,
+  type PaymentProviderName,
   type PaymentStatus,
   holderOf,
 } from "./domain";
@@ -43,7 +45,9 @@ import { carts, checkouts, orderLines, ordersTable, payments } from "./schema";
  *   when the holds lapsed; `failed` / `canceled` / `expired` cancel the order and give the stock back.
  *
  * The provider is a PORT (`PaymentProvider`): the module never imports the Mollie client, the apps
- * pass it in. Every call runs as `system_payments` (`orders.payment.manage`, system-only); the route
+ * pass it in. The preview before launch takes a SIMULATED payment instead (`startSimulatedPayment`,
+ * `settleSimulatedPayment`): no provider, no money; the shopper picks what the "bank" answers, and
+ * that answer goes through `recordPaymentStatus` like Mollie's would. Every call runs as `system_payments` (`orders.payment.manage`, system-only); the route
  * checks first that the shopper owns the order.
  */
 
@@ -117,6 +121,7 @@ export interface OrderPayment {
   readonly orderStatus: OrderStatus;
   readonly amountCents: number;
   readonly status: PaymentStatus;
+  readonly provider: PaymentProviderName;
   readonly providerPaymentId: string | null;
   readonly checkoutUrl: string | null;
 }
@@ -136,6 +141,7 @@ export const getOrderPayment = query({
         orderStatus: ordersTable.status,
         amountCents: payments.amountCents,
         status: payments.status,
+        provider: payments.provider,
         providerPaymentId: payments.providerPaymentId,
         checkoutUrl: payments.checkoutUrl,
       })
@@ -150,11 +156,12 @@ export const getOrderPayment = query({
       locale: row.locale as OrderLocale,
       orderStatus: row.orderStatus as OrderStatus,
       status: row.status as PaymentStatus,
+      provider: row.provider as PaymentProviderName,
     };
   },
 });
 
-/** Provider payments still in progress and quiet for `quietMinutes`: the reconciliation re-reads them. */
+/** Mollie payments still in progress and quiet for `quietMinutes`: the reconciliation re-reads them. */
 export const listUnsettledPayments = query({
   name: "orders.payment.list_unsettled",
   input: z.object({
@@ -169,6 +176,8 @@ export const listUnsettledPayments = query({
       .from(payments)
       .where(
         and(
+          // a simulated payment has no provider to ask: only the shopper settles it
+          eq(payments.provider, "mollie"),
           inArray(payments.status, ["open", "pending", "authorized"]),
           lte(payments.updatedAt, before),
         ),
@@ -184,7 +193,8 @@ export const listUnsettledPayments = query({
 /**
  * Links the provider's payment to ours: its id, where the shopper pays, and its first status. Our
  * payment id was the idempotency key, so attaching the same provider payment again changes nothing;
- * a different one is refused (`orders.payment_provider_mismatch`).
+ * a different one, or one from another provider than the payment's (`provider`, Mollie unless
+ * said), is refused (`orders.payment_provider_mismatch`).
  */
 export const attachProviderPayment = command({
   name: "orders.payment.attach_provider",
@@ -193,6 +203,7 @@ export const attachProviderPayment = command({
     providerPaymentId,
     checkoutUrl: z.string().url().startsWith("https://").nullable(),
     status: providerStatus,
+    provider: z.enum(PAYMENT_PROVIDERS).default("mollie"),
   }),
   output: z.object({ paymentId: z.uuid(), status: z.string() }),
   permission: PERMISSIONS.orders.paymentManage,
@@ -204,6 +215,7 @@ export const attachProviderPayment = command({
       .where(eq(payments.id, input.paymentId))
       .for("update");
     if (!payment) throw notFound("orders.payment_not_found");
+    if (payment.provider !== input.provider) throw conflict("orders.payment_provider_mismatch");
     if (payment.providerPaymentId !== null) {
       if (payment.providerPaymentId !== input.providerPaymentId) {
         throw conflict("orders.payment_provider_mismatch");
@@ -401,6 +413,7 @@ export const expireUnpaidOrders = command({
           // a payment still running at the provider decides itself: the shopper may be paying right
           // now, and Mollie ends an unpaid payment on its own (the webhook or reconciliation then
           // cancels the order). Expiring here could take money for an order that no longer exists.
+          // A simulated payment takes no money and has nobody to end it: it expires with its order.
           notExists(
             ctx.tx
               .select({ id: payments.id })
@@ -408,6 +421,7 @@ export const expireUnpaidOrders = command({
               .where(
                 and(
                   eq(payments.orderId, ordersTable.id),
+                  eq(payments.provider, "mollie"),
                   isNotNull(payments.providerPaymentId),
                   inArray(payments.status, ["created", "open", "pending", "authorized"]),
                 ),
@@ -454,6 +468,8 @@ export async function startPayment(
 ): Promise<string | null> {
   const payment = await getOrderPayment({ orderId }, PAYMENTS_ACTOR);
   if (payment.orderStatus !== "pending_payment") return null;
+  // a test payment of the preview is never sent on to Mollie
+  if (payment.provider !== "mollie") return null;
   if (payment.providerPaymentId) {
     return payment.status === "open" && payment.checkoutUrl ? payment.checkoutUrl : null;
   }
@@ -512,3 +528,80 @@ export async function syncPayment(
 
 /** Final order states a late payment cannot reopen. */
 const CLOSED = new Set(["expired", "cancelled"]);
+
+// ── simulated (the preview before launch) ────────────────────────────────────────────────────────
+
+/**
+ * What the shopper may make the simulated "bank" answer: Mollie's own outcomes, plus a payment of
+ * the wrong amount (`wrongAmount`, refused by `recordPaymentStatus`: nothing moves).
+ */
+export const SIMULATED_OUTCOMES = [
+  "paid",
+  "failed",
+  "canceled",
+  "expired",
+  "pending",
+  "authorized",
+  "wrongAmount",
+] as const;
+export type SimulatedOutcome = (typeof SIMULATED_OUTCOMES)[number];
+
+/** Statuses a simulated payment can still be settled from. */
+const SIMULATED_OPEN: ReadonlySet<PaymentStatus> = new Set(["open", "pending", "authorized"]);
+
+/** The outcomes that still move a payment in `status` forward (none once it ended). */
+export function simulatedOutcomesFrom(status: PaymentStatus): readonly SimulatedOutcome[] {
+  if (!SIMULATED_OPEN.has(status)) return [];
+  return SIMULATED_OUTCOMES.filter(
+    (outcome) => outcome === "wrongAmount" || isForward(status, outcome),
+  );
+}
+
+/** A simulated payment's id: derived from ours, so starting it twice attaches the same one. */
+const simulatedIdOf = (paymentId: string) => `tr_sim${paymentId.replaceAll("-", "")}`;
+
+/**
+ * "Pay now" on a test order (placed with `paymentProvider: "simulated"`): opens its simulated
+ * payment. Answers whether the shopper may go on to the test payment page: the order still waits
+ * for payment, and its payment is simulated and not settled. A Mollie payment is never simulated
+ * (`false`).
+ */
+export async function startSimulatedPayment(orderId: string): Promise<boolean> {
+  const payment = await getOrderPayment({ orderId }, PAYMENTS_ACTOR);
+  if (payment.orderStatus !== "pending_payment" || payment.provider !== "simulated") return false;
+  if (payment.providerPaymentId) return SIMULATED_OPEN.has(payment.status);
+  await attachProviderPayment(
+    {
+      paymentId: payment.paymentId,
+      providerPaymentId: simulatedIdOf(payment.paymentId),
+      checkoutUrl: null,
+      status: "open",
+      provider: "simulated",
+    },
+    PAYMENTS_ACTOR,
+  );
+  return true;
+}
+
+/**
+ * The shopper's answer on the test payment page, recorded as the provider's would be (forward only,
+ * the order settles as with Mollie: paid → reviewed or prepared, failed/canceled/expired → cancelled
+ * and the stock back). `wrongAmount` reports a paid amount one euro off the order's: refused with
+ * `orders.payment_amount_mismatch`, and nothing moves. Only a simulated payment is settled here
+ * (`orders.payment_not_simulated`).
+ */
+export async function settleSimulatedPayment(orderId: string, outcome: SimulatedOutcome) {
+  const payment = await getOrderPayment({ orderId }, PAYMENTS_ACTOR);
+  if (payment.provider !== "simulated" || !payment.providerPaymentId) {
+    throw conflict("orders.payment_not_simulated");
+  }
+  return recordPaymentStatus(
+    {
+      providerPaymentId: payment.providerPaymentId,
+      status: outcome === "wrongAmount" ? "paid" : outcome,
+      amountCents: outcome === "wrongAmount" ? payment.amountCents + 100 : payment.amountCents,
+      currency: ORDER_CURRENCY,
+    },
+    PAYMENTS_ACTOR,
+  );
+}

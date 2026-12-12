@@ -20,7 +20,7 @@
   "comingSoon": {
     "title": "Opening soon",
     "body": "IGS-Pharma, your online pharmacy in Belgium, is opening soon.",
-    "previewNote": "The webshop is not operational yet: it will be launched in 2027. You can already look around; ordering is not possible yet.",
+    "previewNote": "The webshop is not operational yet: it will be launched in 2027. You can already look around and try ordering with a test payment.",
     "previewLink": "Look around the shop"
   },
   "storefront": {
@@ -130,7 +130,7 @@
     "headerPharmacyLink": "Our pharmacy",
     "askPharmacistHeading": "Ask your pharmacist",
     "headerCart": "Cart",
-    "previewBanner": "Preview: this webshop is not operational yet and will be launched in 2027. You can look around and fill your cart, but you cannot pay or order yet.",
+    "previewBanner": "Preview: this webshop is not operational yet and will be launched in 2027. You can look around and place a test order: you pay with a test payment, no money is charged and nothing is delivered.",
     "previewBannerNoCart": "Preview: this webshop is not operational yet and will be launched in 2027. You can already look around, but you cannot order yet.",
     "deliveryNote": "Pickup at the pharmacy is free. Home delivery {price}, free from {amount}. Prices include VAT.",
     "deliveryNoteNever": "Pickup at the pharmacy is free. Home delivery {price}. Prices include VAT."
@@ -401,7 +401,6 @@
     "failureNotFound": "We can no longer find this checkout. Go back to your cart.",
     "failureInvalid": "Please check your details.",
     "failureFeeChanged": "The delivery price changed while you were ordering. Check the new amount and confirm again.",
-    "failureNotOpenYet": "The order could not be placed: the webshop is a preview until it opens in 2027, and payments are not active yet. Thank you for trying it out!",
     "failureFailed": "That did not work. Please try again.",
     "pickupWhere": "If you choose pickup, you collect your order here:",
     "stepDelivery": "How would you like to get your order?",
@@ -470,7 +469,37 @@
     "deliveryCost": "Delivery",
     "deliveryFree": "Free",
     "deliveryTitle": "Delivery",
-    "deliveryHome": "Home delivery"
+    "deliveryHome": "Home delivery",
+    "payDetailTest": "Your order is registered but not paid yet. In the preview you pay with a test payment: no money is charged.",
+    "paymentAmountMismatch": "The payment was refused",
+    "paymentAmountMismatchDetail": "The amount the bank reported does not match your order. Nothing was charged; your order still waits for payment.",
+    "testPaymentNote": "Test payment: the webshop is a preview until it opens in 2027. No money is charged and nothing is delivered.",
+    "testPaymentFinish": "Finish the test payment"
+  },
+  "testPayment": {
+    "title": "Test payment",
+    "noMoneyTitle": "No money is charged",
+    "noMoneyBody": "The webshop opens in 2027, so this is a test payment. Choose what your bank answers and see how the shop handles it.",
+    "reference": "Order number",
+    "amount": "Amount",
+    "pendingNow": "Your bank is still processing this test payment. Choose how it ends.",
+    "authorizedNow": "The amount is reserved on your card but not charged yet. Choose how it ends.",
+    "choose": "What does your bank answer?",
+    "paid": "Payment succeeds",
+    "paidDetail": "The order is paid and goes to the pharmacy.",
+    "failed": "Payment fails",
+    "failedDetail": "The bank refuses the payment, for example a declined card. The order is cancelled.",
+    "canceled": "Cancel the payment",
+    "canceledDetail": "As if you stopped on the payment page. The order is cancelled.",
+    "expired": "Payment times out",
+    "expiredDetail": "As if you left the payment page open too long. The order is cancelled.",
+    "pending": "Bank needs more time",
+    "pendingDetail": "The payment stays pending; you choose later how it ends.",
+    "authorized": "Card authorised only",
+    "authorizedDetail": "The amount is reserved on the card but not charged yet; you choose later how it ends.",
+    "wrongAmount": "Wrong amount arrives",
+    "wrongAmountDetail": "The bank reports an amount that does not match the order. The shop refuses it and the order still waits for payment.",
+    "back": "Back to your order without paying"
   },
   "promo": {
     "close": "Close",

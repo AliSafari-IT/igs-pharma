@@ -107,7 +107,7 @@ export const en: HelpCopy = {
     "shop-preview": {
       title: "The shop is in preview",
       summary:
-        "You can already look around before the shop opens in 2027; ordering comes at launch.",
+        "You can already look around and place a test order before the shop opens in 2027; real orders come at launch.",
       keywords: ["preview", "opening", "launch", "2027", "coming soon", "not open", "test"],
       blocks: [
         {
@@ -120,7 +120,7 @@ export const en: HelpCopy = {
           items: [
             "Browse every category and search for products.",
             "Read product information, prices and stock.",
-            "Fill your cart and try checkout up to the payment step.",
+            "Fill your cart, place a test order and pay with a test payment: you choose what the bank answers.",
           ],
           when: "cart",
         },
@@ -134,7 +134,7 @@ export const en: HelpCopy = {
         },
         {
           type: "warn",
-          text: "In the preview you cannot pay, and no order is prepared. Nothing is charged.",
+          text: "In the preview no money is charged, and no order is prepared or delivered.",
         },
         {
           type: "tip",
@@ -577,7 +577,7 @@ export const en: HelpCopy = {
         },
         {
           type: "warn",
-          text: "During the preview, payment is not active yet: you see “Online payment opens soon” and nothing is charged.",
+          text: "During the preview, **Pay now** opens a **test payment** instead of Mollie: you choose what the bank answers (paid, failed, cancelled, timed out, still pending, …) and see how your order follows. Nothing is charged.",
         },
       ],
     },

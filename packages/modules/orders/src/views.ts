@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { cartToken, ownerOf } from "./cart";
 import type { DeliveryMethod } from "./delivery-domain";
-import type { CheckoutStatus, OrderStatus, PaymentStatus } from "./domain";
+import type { CheckoutStatus, OrderStatus, PaymentProviderName, PaymentStatus } from "./domain";
 import {
   checkoutLines,
   checkouts,
@@ -136,6 +136,8 @@ export interface OrderView {
   readonly lines: readonly BasketLineView[];
   /** The latest payment's status, `null` when there is none. */
   readonly paymentStatus: PaymentStatus | null;
+  /** Who takes the latest payment: `simulated` for a test payment of the preview. */
+  readonly paymentProvider: PaymentProviderName | null;
 }
 
 export const getOrder = query({
@@ -196,7 +198,7 @@ export const getOrder = query({
       .where(eq(orderLines.orderId, order.id))
       .orderBy(asc(orderLines.cnk));
     const [payment] = await ctx.tx
-      .select({ status: payments.status })
+      .select({ status: payments.status, provider: payments.provider })
       .from(payments)
       .where(eq(payments.orderId, order.id))
       // the latest attempt decides (retries add rows); the id (UUIDv7) breaks a same-instant tie
@@ -231,6 +233,7 @@ export const getOrder = query({
       createdAt: order.createdAt,
       lines,
       paymentStatus: (payment?.status as PaymentStatus | undefined) ?? null,
+      paymentProvider: (payment?.provider as PaymentProviderName | undefined) ?? null,
     };
   },
 });

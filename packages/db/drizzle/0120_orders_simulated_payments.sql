@@ -1,0 +1,2 @@
+ALTER TABLE "orders"."payments" DROP CONSTRAINT "payments_provider_check";--> statement-breakpoint
+ALTER TABLE "orders"."payments" ADD CONSTRAINT "payments_provider_check" CHECK (provider IN ('mollie', 'simulated'));

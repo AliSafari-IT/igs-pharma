@@ -19,7 +19,7 @@ import {
 } from "../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { requestOrigin } from "../../../server/customer";
-import { inGuestPreview } from "../../../server/preview-mode";
+import { simulatedPaymentsActive } from "../../../server/payments";
 
 const text = (form: FormData, name: string) => {
   const value = form.get(name);
@@ -63,10 +63,9 @@ export async function placeOrderAction(_previous: PlaceState, form: FormData): P
   if (Object.keys(errors).length > 0 || Object.keys(problems).length > 0) {
     return { values, errors, failure: null, ...shown };
   }
-  // before launch the shop is a preview: everything up to here works, but no order is placed (no
-  // stock taken, nothing to pay: payments are not active yet)
-  if (await inGuestPreview()) return { values, errors, failure: "notOpenYet", ...shown };
-
+  // before launch (the preview) the order is placed too, as a TEST order: its payment is simulated
+  // (no money moves, the shopper picks the outcome), never Mollie
+  const paymentProvider = (await simulatedPaymentsActive()) ? "simulated" : "mollie";
   const { actor, token } = await cartActor();
   let orderId: string | null = null;
   let statusToken: string | null = null;
@@ -89,6 +88,7 @@ export async function placeOrderAction(_previous: PlaceState, form: FormData): P
                 },
               }
             : { method: "pickup" },
+        paymentProvider,
       },
       actor,
       { origin: await requestOrigin() },

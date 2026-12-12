@@ -20,7 +20,7 @@
   "comingSoon": {
     "title": "Binnenkort open",
     "body": "IGS-Pharma, uw online apotheek in België, opent binnenkort.",
-    "previewNote": "De webwinkel werkt nog niet: hij wordt in 2027 gelanceerd. U kunt al rondkijken; bestellen is nog niet mogelijk.",
+    "previewNote": "De webwinkel werkt nog niet: hij wordt in 2027 gelanceerd. U kunt al rondkijken en een testbestelling plaatsen met een testbetaling.",
     "previewLink": "Rondkijken in de webwinkel"
   },
   "storefront": {
@@ -130,7 +130,7 @@
     "headerPharmacyLink": "Onze apotheek",
     "askPharmacistHeading": "Vraag het uw apotheker",
     "headerCart": "Winkelmandje",
-    "previewBanner": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt rondkijken en uw winkelmandje vullen, maar nog niet betalen of bestellen.",
+    "previewBanner": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt rondkijken en een testbestelling plaatsen: u betaalt met een testbetaling, er wordt geen geld aangerekend en niets geleverd.",
     "previewBannerNoCart": "Voorproefje: deze webwinkel werkt nog niet en wordt in 2027 gelanceerd. U kunt al rondkijken, maar nog niet bestellen.",
     "deliveryNote": "Afhalen in de apotheek is gratis. Levering aan huis {price}, gratis vanaf {amount}. Prijzen inclusief btw.",
     "deliveryNoteNever": "Afhalen in de apotheek is gratis. Levering aan huis {price}. Prijzen inclusief btw."
@@ -401,7 +401,6 @@
     "failureNotFound": "We vinden deze bestelling niet meer. Ga terug naar je winkelmandje.",
     "failureInvalid": "Controleer je gegevens.",
     "failureFeeChanged": "De bezorgprijs is gewijzigd terwijl u bestelde. Controleer het nieuwe bedrag en bevestig opnieuw.",
-    "failureNotOpenYet": "De bestelling kon niet worden geplaatst: de webwinkel is een voorproefje tot hij in 2027 opent, en betalen is nog niet mogelijk. Bedankt om hem uit te proberen!",
     "failureFailed": "Dat is niet gelukt. Probeer het opnieuw.",
     "pickupWhere": "Kiest u afhalen, dan haalt u uw bestelling hier op:",
     "stepDelivery": "Hoe wilt u uw bestelling krijgen?",
@@ -470,7 +469,37 @@
     "deliveryCost": "Levering",
     "deliveryFree": "Gratis",
     "deliveryTitle": "Levering",
-    "deliveryHome": "Levering aan huis"
+    "deliveryHome": "Levering aan huis",
+    "payDetailTest": "Je bestelling is geregistreerd maar nog niet betaald. In het voorproefje betaal je met een testbetaling: er wordt geen geld aangerekend.",
+    "paymentAmountMismatch": "De betaling werd geweigerd",
+    "paymentAmountMismatchDetail": "Het bedrag dat de bank doorgaf, klopt niet met je bestelling. Er is niets aangerekend; je bestelling wacht nog op betaling.",
+    "testPaymentNote": "Testbetaling: de webwinkel is een voorproefje tot hij in 2027 opent. Er wordt geen geld aangerekend en niets geleverd.",
+    "testPaymentFinish": "Testbetaling afronden"
+  },
+  "testPayment": {
+    "title": "Testbetaling",
+    "noMoneyTitle": "Er wordt geen geld aangerekend",
+    "noMoneyBody": "De webwinkel opent in 2027, dus dit is een testbetaling. Kies wat je bank antwoordt en zie hoe de winkel daarmee omgaat.",
+    "reference": "Bestelnummer",
+    "amount": "Bedrag",
+    "pendingNow": "Je bank verwerkt deze testbetaling nog. Kies hoe ze afloopt.",
+    "authorizedNow": "Het bedrag is gereserveerd op je kaart maar nog niet afgeschreven. Kies hoe het afloopt.",
+    "choose": "Wat antwoordt je bank?",
+    "paid": "Betaling lukt",
+    "paidDetail": "De bestelling is betaald en gaat naar de apotheek.",
+    "failed": "Betaling mislukt",
+    "failedDetail": "De bank weigert de betaling, bijvoorbeeld een geweigerde kaart. De bestelling wordt geannuleerd.",
+    "canceled": "Betaling annuleren",
+    "canceledDetail": "Alsof je stopt op de betaalpagina. De bestelling wordt geannuleerd.",
+    "expired": "Betaling verloopt",
+    "expiredDetail": "Alsof je de betaalpagina te lang open liet. De bestelling wordt geannuleerd.",
+    "pending": "Bank heeft meer tijd nodig",
+    "pendingDetail": "De betaling blijft in behandeling; je kiest later hoe ze afloopt.",
+    "authorized": "Kaart enkel gereserveerd",
+    "authorizedDetail": "Het bedrag is gereserveerd op de kaart maar nog niet afgeschreven; je kiest later hoe het afloopt.",
+    "wrongAmount": "Verkeerd bedrag komt binnen",
+    "wrongAmountDetail": "De bank geeft een bedrag door dat niet klopt met de bestelling. De winkel weigert het en de bestelling wacht nog op betaling.",
+    "back": "Terug naar je bestelling zonder te betalen"
   },
   "promo": {
     "close": "Sluiten",
