@@ -410,6 +410,58 @@ export async function storefrontAvailability(
   );
 }
 
+/** Whether a wanted quantity is there for a shopper (igs-pharma#116): never a count. */
+export type StockFit = "enough" | "short" | "out";
+
+/**
+ * Whether each wanted quantity is available, for the storefront cart: `enough`, `short` (some, not
+ * that many) or `out`. A plain function on the caller's transaction (the calling command or query
+ * has authorized the actor), built on `availabilityFor` (#99). The live holds of `ownHolderRefs` (the
+ * shopper's own open checkouts) count as available: they are given back when checkout starts again.
+ * The answer never carries a count, so the storefront cannot leak stock levels (#62).
+ */
+export async function storefrontStockFit(
+  tx: Tx,
+  wanted: ReadonlyMap<string, number>,
+  now: Date,
+  ownHolderRefs: readonly string[] = [],
+): Promise<ReadonlyMap<string, StockFit>> {
+  const ids = [...wanted.keys()];
+  if (ids.length === 0) return new Map();
+  const availability = await availabilityFor(tx, ids, now);
+  const own = new Map<string, number>();
+  if (ownHolderRefs.length > 0) {
+    const rows = await tx
+      .select({
+        productId: reservations.productId,
+        held: sql<number>`coalesce(sum(${reservations.quantity}), 0)::int`,
+      })
+      .from(reservations)
+      .where(
+        and(
+          eq(reservations.status, "active"),
+          eq(reservations.kind, "hold"),
+          eq(reservations.locationId, DEFAULT_LOCATION_ID),
+          sql`${reservations.expiresAt} > ${now.toISOString()}::timestamptz`,
+          inArray(reservations.holderRef, [...ownHolderRefs]),
+          inArray(reservations.productId, ids),
+        ),
+      )
+      .groupBy(reservations.productId);
+    for (const row of rows) own.set(row.productId, Number(row.held));
+  }
+  return new Map(
+    ids.map((id): [string, StockFit] => {
+      const a = availability.get(id);
+      const available = a
+        ? Math.max(0, a.sellable - Math.max(0, a.held - (own.get(id) ?? 0)) - a.ordered)
+        : 0;
+      const quantity = wanted.get(id) ?? 0;
+      return [id, available <= 0 ? "out" : available < quantity ? "short" : "enough"];
+    }),
+  );
+}
+
 /** One reservation of a holder, whatever its status (igs-pharma#158). */
 export interface HolderReservation {
   readonly reservationId: string;

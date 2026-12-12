@@ -9,10 +9,13 @@ import {
   isCartToken,
   isSuccessResult,
   productIdOf,
+  productOf,
+  productsOf,
   quantityOf,
   resultMessageKey,
   resultOf,
   resultOfCode,
+  shortProductIds,
 } from "../src/lib/cart-area";
 
 const NOT_FOUND = "NEXT_HTTP_ERROR_FALLBACK;404";
@@ -104,6 +107,27 @@ describe("the cart forms", () => {
       }
       expect(messages.storefront.headerCart, locale).toBeTruthy();
     }
+  });
+});
+
+describe("a refused raise (stockShort)", () => {
+  it("maps the code, is an error, and reads its line only as a product id", () => {
+    expect(resultOfCode("orders.cart_stock_short")).toBe("stockShort");
+    expect(isSuccessResult("stockShort")).toBe(false);
+    expect(resultMessageKey("stockShort")).toBe("resultStockShort");
+    const id = "0192f000-0000-7000-8000-000000000001";
+    expect(productOf({ product: id })).toBe(id);
+    for (const bad of [undefined, "", "../x", [id]]) expect(productOf({ product: bad })).toBeNull();
+  });
+
+  it("keeps a checkout refusal's product ids and drops its stock counts", () => {
+    const a = "0192f000-0000-7000-8000-000000000001";
+    const b = "0192f000-0000-7000-8000-000000000002";
+    expect(shortProductIds(`${a}:1,${b}:0`)).toEqual([a, b]);
+    expect(shortProductIds(undefined)).toEqual([]);
+    expect(productsOf({ products: `${a},nope,${b}` })).toEqual([a, b]);
+    expect(productsOf({ products: [a] })).toEqual([]);
+    expect(shortProductIds(Array.from({ length: 40 }, () => a).join(","))).toHaveLength(30);
   });
 });
 
