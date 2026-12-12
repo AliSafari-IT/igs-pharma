@@ -7,7 +7,13 @@ import type { ReactNode } from "react";
 import { StorefrontFrame } from "../storefront-frame";
 import { SignOutButton } from "./sign-out-button";
 
-export type AccountSection = "overview" | "orders" | "profile" | "security" | "privacy";
+export type AccountSection =
+  | "overview"
+  | "orders"
+  | "profile"
+  | "addresses"
+  | "security"
+  | "privacy";
 
 const SECTIONS: readonly {
   readonly key: AccountSection;
@@ -17,6 +23,7 @@ const SECTIONS: readonly {
   { key: "overview", path: "", label: "navOverview" },
   { key: "orders", path: "/orders", label: "navOrders" },
   { key: "profile", path: "/profile", label: "navProfile" },
+  { key: "addresses", path: "/addresses", label: "navAddresses" },
   { key: "security", path: "/security", label: "navSecurity" },
   { key: "privacy", path: "/privacy", label: "navPrivacy" },
 ];

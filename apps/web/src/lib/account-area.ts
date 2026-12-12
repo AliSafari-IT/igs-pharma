@@ -10,6 +10,11 @@ export const CONSENT_POLICY_VERSION = "2026-10";
 export const ACCOUNT_RESULTS = [
   "profileSaved",
   "profileInvalid",
+  "phoneInvalid",
+  "birthDateInvalid",
+  "addressSaved",
+  "addressRemoved",
+  "addressPrimarySet",
   "consentSaved",
   "requested",
   "alreadyOpen",
@@ -19,7 +24,14 @@ export const ACCOUNT_RESULTS = [
 export type AccountResult = (typeof ACCOUNT_RESULTS)[number];
 
 /** Results that are good news; the rest are shown as errors. */
-const SUCCESS: readonly AccountResult[] = ["profileSaved", "consentSaved", "requested"];
+const SUCCESS: readonly AccountResult[] = [
+  "profileSaved",
+  "addressSaved",
+  "addressRemoved",
+  "addressPrimarySet",
+  "consentSaved",
+  "requested",
+];
 
 export const isSuccessResult = (result: AccountResult): boolean => SUCCESS.includes(result);
 
@@ -63,4 +75,13 @@ export function hasCustomerSessionCookie(
       ? /(?:^|;\s*)(?:__Host-)?igs-c\.sid=[^;]+/
       : /(?:^|;\s*)(?:__Secure-)?igs-c\.session_token=[^;]+/;
   return pattern.test(cookie ?? "");
+}
+
+/**
+ * Where "Later" on the complete-your-details banner goes back to: the page it was on, a path below
+ * the locale with its query. Anything that could leave the site (`//host`, a backslash, a scheme,
+ * white space) falls back to the home page (`""`).
+ */
+export function bannerReturnPath(value: string): string {
+  return /^\/[^\s\\]*$/.test(value) && !value.includes("//") ? value : "";
 }

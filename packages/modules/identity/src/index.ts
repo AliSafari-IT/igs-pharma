@@ -57,6 +57,30 @@ export {
 } from "./field-intake";
 export { type OwnAccount, getOwnAccount, updateOwnProfile } from "./self";
 export {
+  ADDRESS_FIELDS,
+  DETAILS_BANNER_SNOOZE_MS,
+  type AddressField,
+  type AddressInput,
+  type AddressProblem,
+  type BirthDateProblem,
+  type DetailsCompletion,
+  type DetailsStep,
+  type OwnAddress,
+  type OwnDetails,
+  addressProblems,
+  birthDateProblem,
+  detailsCompletion,
+  getOwnDetails,
+  makeOwnAddressPrimary,
+  normalisePhone,
+  phoneValid,
+  removeOwnAddress,
+  saveOwnAddress,
+  showDetailsBanner,
+  snoozeDetailsBanner,
+  streetLine,
+} from "./details";
+export {
   CUSTOMER_SEARCH_MAX,
   CUSTOMER_SIGN_IN_MAIL_GAP_MS,
   CUSTOMER_STATUSES,
@@ -96,6 +120,9 @@ export {
   type MailTemplate,
   USER_LOCALES,
   type UserLocale,
+  ADDRESS_LIMITS,
+  ADDRESS_MAX,
+  type GeocodeStatus,
 } from "./schema";
 export { IDENTITY_AUDIT, type RegisterAuditAction, registerAuditActions } from "./audit";
 export {

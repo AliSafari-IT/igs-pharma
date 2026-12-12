@@ -28,6 +28,10 @@ export const IDENTITY_AUDIT = {
   fieldIntakeActivated: "identity.field_intake.activated",
   // igs-pharma#279: a staff member opened a customer's page (who looked at whom)
   customerViewed: "identity.customer.viewed",
+  // a customer's saved addresses (ids and flags only, never the address)
+  addressSaved: "identity.address.saved",
+  addressPrimarySet: "identity.address.primary_set",
+  addressRemoved: "identity.address.removed",
 } as const;
 
 const roleChange = z.object({
@@ -46,7 +50,17 @@ const profileUpdated = z.object({
   userId: z.uuid(),
   nameChanged: z.boolean(),
   localeChanged: z.boolean(),
+  // added with the phone number and date of birth; absent on older events
+  phoneChanged: z.boolean().optional(),
+  birthDateChanged: z.boolean().optional(),
 });
+const addressSaved = z.object({
+  userId: z.uuid(),
+  addressId: z.uuid(),
+  created: z.boolean(),
+  locationChanged: z.boolean(),
+});
+const addressChanged = z.object({ userId: z.uuid(), addressId: z.uuid() });
 const bootstrapped = z.object({ userId: z.uuid(), roleKey: z.string() });
 const customerLinked = z.object({ userId: z.uuid(), created: z.boolean() });
 // field intake: identifiers and flags only, never the address or the note (D-028)
@@ -91,4 +105,7 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.fieldIntakeCancelled, fieldIntakeChanged);
   register(IDENTITY_AUDIT.fieldIntakeActivated, fieldIntakeActivated);
   register(IDENTITY_AUDIT.customerViewed, userChange);
+  register(IDENTITY_AUDIT.addressSaved, addressSaved);
+  register(IDENTITY_AUDIT.addressPrimarySet, addressChanged);
+  register(IDENTITY_AUDIT.addressRemoved, addressChanged);
 }

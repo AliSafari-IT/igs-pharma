@@ -23,6 +23,9 @@ export const identity: SchemaGrants = {
     table("identity.mail_tokens", "mutable", { app: ALL, since: 44 }),
     // field intake (back-office): staff invitations to create a webshop account; DELETE for the purge
     table("identity.field_intakes", "mutable", { app: ALL, since: 109 }),
+    // a customer's own details and saved addresses (storefront); DELETE: removing an address
+    table("identity.customer_profiles", "mutable", { app: ALL, since: 116 }),
+    table("identity.customer_addresses", "mutable", { app: ALL, since: 116 }),
     table("identity.roles", "catalogue", { app: ["SELECT"] }),
     table("identity.permissions", "catalogue", { app: ["SELECT"] }),
     table("identity.role_permissions", "catalogue", { app: ["SELECT"] }),

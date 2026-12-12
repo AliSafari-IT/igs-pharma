@@ -806,6 +806,20 @@
       "when": 1797030396202,
       "tag": "0114_rbac_seed_drop_early_access",
       "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797090166417,
+      "tag": "0115_identity_customer_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797090178628,
+      "tag": "0116_identity_customer_details_grants",
+      "breakpoints": true
     }
   ]
 }
