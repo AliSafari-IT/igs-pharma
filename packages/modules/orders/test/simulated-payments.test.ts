@@ -276,6 +276,30 @@ describe("the outcomes the shopper picks", () => {
     expect(again.lines).toEqual([[again.productId, 1]]);
   });
 
+  it("paid: a line edited in the same instant the order was placed stays", async () => {
+    const productId = await product();
+    const token = newCartToken();
+    const actor = guest();
+    await setCartLine({ cartToken: token, productId, quantity: 2 }, actor);
+    const { checkoutId } = await startCheckout({ cartToken: token, locale: "fr" }, actor);
+    // placed a moment after the checkout started, and the line edited at that very instant
+    kernel.clock.set(at(1));
+    const { orderId } = await placeOrder(
+      { cartToken: token, checkoutId, contact, paymentProvider: "simulated" },
+      actor,
+    );
+    await setCartLine({ cartToken: token, productId, quantity: 1 }, actor);
+    await setCartLine({ cartToken: token, productId, quantity: 2 }, actor);
+    await startSimulatedPayment(orderId);
+    await settleSimulatedPayment(orderId, "paid");
+    expect(
+      (await getCart({ cartToken: token }, actor)).lines.map((line) => [
+        line.productId,
+        line.quantity,
+      ]),
+    ).toEqual([[productId, 2]]);
+  });
+
   it("paid without a medicine: ready to prepare", async () => {
     const { orderId, token, actor } = await placedOrder();
     await startSimulatedPayment(orderId);

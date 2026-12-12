@@ -267,7 +267,7 @@ async function settleOrder(
   const holderRef = holderOf(order.checkoutId);
   if (status === "paid" && simulated) {
     await ctx.run(releaseReservation, { holderRef, reason: "checkout_cancelled" });
-    await clearCartOf(ctx, order.checkoutId, order.createdAt);
+    await clearCartOf(ctx, order.checkoutId);
     return paidOrderStatus(ctx, order);
   }
   if (status === "paid") {
@@ -289,7 +289,7 @@ async function settleOrder(
       if (!isDomainError(error) || !lapsed.includes(error.code)) throw error;
       return "paid_stock_short";
     }
-    await clearCartOf(ctx, order.checkoutId, order.createdAt);
+    await clearCartOf(ctx, order.checkoutId);
     return paidOrderStatus(ctx, order);
   }
   // failed, canceled, expired: the stock goes back; the cart stays for another try
@@ -299,14 +299,19 @@ async function settleOrder(
 
 /**
  * A paid order takes what it ordered out of the cart it came from (a guest's by its cookie hash, a
- * customer's by id): the lines of its products the shopper has not touched since it was placed
- * (`updatedAt` not after `placedAt`), and the cart once it is empty. A line the shopper changed since
- * (its quantity, or removed and added again) stays as they left it, as does any other product: the
- * shop never guesses which units of an edited line were the ordered ones.
+ * customer's by id): the lines of its products the shopper has not touched since the checkout copied
+ * them (`updatedAt` not after the checkout's `createdAt`), and the cart once it is empty. A line
+ * changed since (its quantity, or removed and added again), even in the same instant the order was
+ * placed, stays as the shopper left it, as does any other product: the shop never guesses which units
+ * of an edited line were the ordered ones.
  */
-async function clearCartOf(ctx: Ctx, checkoutId: string, placedAt: Date): Promise<void> {
+async function clearCartOf(ctx: Ctx, checkoutId: string): Promise<void> {
   const [checkout] = await ctx.tx
-    .select({ customerId: checkouts.customerId, tokenHash: checkouts.tokenHash })
+    .select({
+      customerId: checkouts.customerId,
+      tokenHash: checkouts.tokenHash,
+      copiedAt: checkouts.createdAt,
+    })
     .from(checkouts)
     .where(eq(checkouts.id, checkoutId));
   if (!checkout) return;
@@ -330,7 +335,7 @@ async function clearCartOf(ctx: Ctx, checkoutId: string, placedAt: Date): Promis
           cartLines.productId,
           ordered.map((line) => line.productId),
         ),
-        lte(cartLines.updatedAt, placedAt),
+        lte(cartLines.updatedAt, checkout.copiedAt),
       ),
     );
   }
