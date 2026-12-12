@@ -238,6 +238,8 @@ export const listUnsettledRefunds = query({
   input: z.object({
     quietMinutes: z.number().int().min(1).max(1440),
     limit: z.number().int().min(1).max(200),
+    /** Only the refunds of test payments (no payment provider configured to run the others). */
+    simulatedOnly: z.boolean().default(false),
   }),
   permission: PERMISSIONS.orders.paymentManage,
   async handler({ input, ctx }): Promise<readonly string[]> {
@@ -245,7 +247,15 @@ export const listUnsettledRefunds = query({
     const rows = await ctx.tx
       .select({ id: refunds.id })
       .from(refunds)
-      .where(and(inArray(refunds.status, ["requested", "pending"]), lte(refunds.updatedAt, before)))
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(
+        and(
+          inArray(refunds.status, ["requested", "pending"]),
+          lte(refunds.updatedAt, before),
+          // filtered before the limit: refunds waiting for a provider never crowd these out
+          input.simulatedOnly ? eq(payments.provider, "simulated") : undefined,
+        ),
+      )
       .orderBy(asc(refunds.updatedAt))
       .limit(input.limit);
     return rows.map((row) => row.id);

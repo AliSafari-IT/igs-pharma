@@ -220,7 +220,11 @@ export async function runPaymentReconciliation(
     }
   }
   const refundIds = await listUnsettledRefunds(
-    { quietMinutes: UNSETTLED_QUIET_MINUTES, limit: UNSETTLED_BATCH },
+    {
+      quietMinutes: UNSETTLED_QUIET_MINUTES,
+      limit: UNSETTLED_BATCH,
+      simulatedOnly: refundProvider === null,
+    },
     PAYMENTS_ACTOR,
   );
   for (const id of refundIds) {

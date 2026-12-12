@@ -22,20 +22,26 @@ import { registerAuditActions as registerPricingAudit, setPrice } from "@igs/mod
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  CHECKOUT_HOLD_MINUTES,
   OrderMailRequested,
   PAYMENTS_ACTOR,
   type PaymentProvider,
   RefundRequested,
   SIMULATED_OUTCOMES,
   UNPAID_ORDER_HOURS,
+  advanceOrder,
+  decideReview,
   executeRefund,
+  expireUnpaidOrders,
   getCart,
   getOrder,
+  getOrderForStaff,
   getOrderPayment,
+  listUnsettledRefunds,
   newCartToken,
   placeOrder,
+  recordPaymentStatus,
   registerAuditActions,
-  requestRefund,
   runPaymentReconciliation,
   setCartLine,
   settleSimulatedPayment,
@@ -206,7 +212,7 @@ describe("starting a test payment", () => {
 });
 
 describe("the outcomes the shopper picks", () => {
-  it("paid: a medicine goes to the pharmacist, the holds become the order's, the cart is emptied", async () => {
+  it("paid: a medicine goes to the pharmacist, the stock goes back (a test order takes none), the cart is emptied", async () => {
     const { orderId, token, actor, checkoutId } = await placedOrder({ medicine: true });
     await startSimulatedPayment(orderId);
     expect(await settleSimulatedPayment(orderId, "paid")).toMatchObject({
@@ -214,7 +220,7 @@ describe("the outcomes the shopper picks", () => {
       orderStatus: "in_review",
       changed: true,
     });
-    expect(await holdsOf(checkoutId)).toEqual([{ kind: "order", status: "active" }]);
+    expect(await holdsOf(checkoutId)).toEqual([{ kind: "hold", status: "released" }]);
     expect((await getCart({ cartToken: token }, actor)).lines).toEqual([]);
     // a second "paid" (a double click) changes nothing
     expect((await settleSimulatedPayment(orderId, "paid")).changed).toBe(false);
@@ -242,6 +248,15 @@ describe("the outcomes the shopper picks", () => {
       expect(await orderStatus(token, orderId, actor)).toBe("cancelled");
     });
   }
+
+  it("paid after the stock holds lapsed: still paid, never stock-short (a test order takes no stock)", async () => {
+    const { orderId, token, actor } = await placedOrder();
+    await startSimulatedPayment(orderId);
+    await settleSimulatedPayment(orderId, "pending");
+    kernel.clock.set(at((CHECKOUT_HOLD_MINUTES + 5) * MINUTE));
+    expect((await settleSimulatedPayment(orderId, "paid")).orderStatus).toBe("ready_to_prepare");
+    expect(await orderStatus(token, orderId, actor)).toBe("ready_to_prepare");
+  });
 
   it("pending, then authorized, then paid: the order waits until the end", async () => {
     const { orderId, token, actor } = await placedOrder();
@@ -317,13 +332,39 @@ describe("reconciliation, expiry and refunds", () => {
     expect(await startSimulatedPayment(orderId)).toBe(false);
   });
 
-  it("a test payment is refunded by the simulation, also without a payment provider", async () => {
-    const { orderId } = await placedOrder();
+  it("an expired order ends its open test payment: a test page left open can no longer pay it", async () => {
+    const { orderId, token, actor } = await placedOrder();
     await startSimulatedPayment(orderId);
-    // paid after the order closed: the refund is due
-    await iso.sql`UPDATE orders.orders SET status = 'expired', version = version + 1 WHERE id = ${orderId}`;
+    await settleSimulatedPayment(orderId, "pending");
+    kernel.clock.set(at(UNPAID_ORDER_HOURS * 60 * MINUTE));
+    await expireUnpaidOrders({}, PAYMENTS_ACTOR);
+    expect((await getOrderPayment({ orderId }, PAYMENTS_ACTOR)).status).toBe("expired");
+    expect(await settleSimulatedPayment(orderId, "paid")).toMatchObject({
+      changed: false,
+      paymentStatus: "expired",
+      orderStatus: "expired",
+    });
+    expect(await orderStatus(token, orderId, actor)).toBe("expired");
+  });
+
+  it("an order that expired before its first Pay now is not opened", async () => {
+    const { orderId } = await placedOrder();
+    kernel.clock.set(at(UNPAID_ORDER_HOURS * 60 * MINUTE));
+    await expireUnpaidOrders({}, PAYMENTS_ACTOR);
+    expect(await startSimulatedPayment(orderId)).toBe(false);
+    expect((await getOrderPayment({ orderId }, PAYMENTS_ACTOR)).providerPaymentId).toBeNull();
+  });
+
+  it("a test payment is refunded by the simulation, also without a payment provider", async () => {
+    const { orderId } = await placedOrder({ medicine: true });
+    await startSimulatedPayment(orderId);
     await settleSimulatedPayment(orderId, "paid");
-    const { refundId } = await requestRefund({ orderId, reason: "paid_after_close" }, owner);
+    // the pharmacist's refusal requests the refund
+    const { version } = await getOrderForStaff({ orderId }, owner);
+    await decideReview({ orderId, decision: "rejected", expectedVersion: version }, pharmacist);
+    const [requested] = await iso.sql<{ id: string }[]>`
+      SELECT id FROM orders.refunds WHERE order_id = ${orderId}`;
+    const refundId = requested?.id as string;
     expect(await executeRefund(refundId, null)).toMatchObject({
       status: "refunded",
       changed: true,
@@ -335,5 +376,59 @@ describe("reconciliation, expiry and refunds", () => {
       provider_refund_id: expect.stringMatching(/^re_sim/),
     });
     expect(await executeRefund(refundId, null)).toMatchObject({ changed: false });
+  });
+
+  it("without a payment provider, only test refunds are listed, before the batch limit", async () => {
+    const real = await placedOrder({ medicine: true, mollie: true });
+    // a real paid order (as Mollie would have said), rejected: its refund waits for a provider
+    await iso.sql`UPDATE orders.payments SET provider_payment_id = 'tr_realpay1234', status = 'open'
+      WHERE order_id = ${real.orderId}`;
+    await recordPaymentStatus(
+      { providerPaymentId: "tr_realpay1234", status: "paid", amountCents: 1_000, currency: "EUR" },
+      PAYMENTS_ACTOR,
+    );
+    const realVersion = (await getOrderForStaff({ orderId: real.orderId }, owner)).version;
+    await decideReview(
+      { orderId: real.orderId, decision: "rejected", expectedVersion: realVersion },
+      pharmacist,
+    );
+    const test = await placedOrder({ medicine: true });
+    await startSimulatedPayment(test.orderId);
+    await settleSimulatedPayment(test.orderId, "paid");
+    const testVersion = (await getOrderForStaff({ orderId: test.orderId }, owner)).version;
+    await decideReview(
+      { orderId: test.orderId, decision: "rejected", expectedVersion: testVersion },
+      pharmacist,
+    );
+    kernel.clock.set(at(20 * MINUTE));
+    const ids = async (simulatedOnly: boolean) => {
+      const listed = await listUnsettledRefunds(
+        { quietMinutes: 10, limit: 1, simulatedOnly },
+        PAYMENTS_ACTOR,
+      );
+      const rows = await iso.sql<{ order_id: string }[]>`
+        SELECT order_id FROM orders.refunds WHERE id = ANY(${listed as string[]})`;
+      return rows.map((row) => row.order_id);
+    };
+    // the older real refund fills a batch of one; only test refunds are asked for without a provider
+    expect(await ids(false)).toEqual([real.orderId]);
+    expect(await ids(true)).toEqual([test.orderId]);
+  });
+});
+
+describe("staff", () => {
+  it("see a test order, and can never prepare or hand it over", async () => {
+    const { orderId } = await placedOrder();
+    await startSimulatedPayment(orderId);
+    await settleSimulatedPayment(orderId, "paid");
+    const view = await getOrderForStaff({ orderId }, owner);
+    expect(view).toMatchObject({ status: "ready_to_prepare", testOrder: true });
+    expect(
+      await codeOf(
+        advanceOrder({ orderId, to: "preparing", expectedVersion: view.version }, owner),
+      ),
+    ).toBe("orders.test_order");
+    const real = await placedOrder({ mollie: true });
+    expect((await getOrderForStaff({ orderId: real.orderId }, owner)).testOrder).toBe(false);
   });
 });

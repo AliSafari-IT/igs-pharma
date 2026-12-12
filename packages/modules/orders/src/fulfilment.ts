@@ -7,7 +7,7 @@ import {
   reserveStock,
 } from "@igs/module-inventory";
 import { PERMISSIONS } from "@igs/rbac";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { ORDERS_AUDIT } from "./audit";
@@ -22,7 +22,7 @@ import {
 import { assertOrderSellable, notSellableLinesOf, paidOrderStatus } from "./eligibility";
 import { requestOrderMail } from "./mails";
 import { recordRefund } from "./refunds";
-import { orderLines, orderReviews, ordersTable, shipments } from "./schema";
+import { orderLines, orderReviews, ordersTable, payments, shipments } from "./schema";
 import { cancelShipmentOf, requestShipment } from "./shipments";
 
 /** Pharmacist review and fulfilment of paid orders (asafarim-docs:ventures/igs-pharma, D-045). */
@@ -143,7 +143,9 @@ const GOODS_STEPS: readonly FulfilmentStep[] = [
 /**
  * Moves an order to its next fulfilment step. Errors: `orders.invalid_transition` (not a step from
  * here, or not one for its delivery method), `orders.line_not_sellable`, `inventory.allocation_short`
- * (packing), `orders.shipment_label_missing` (handing over a parcel without its label).
+ * (packing), `orders.shipment_label_missing` (handing over a parcel without its label),
+ * `orders.test_order` (a test order of the preview, paid with a test payment: no money came in, so it
+ * is never prepared, its stock never leaves and no parcel is asked for; staff cancel it instead).
  */
 export const advanceOrder = command({
   name: "orders.order.advance",
@@ -153,6 +155,12 @@ export const advanceOrder = command({
   audit: "none",
   async handler({ input, ctx }) {
     const order = await lockOrder(ctx, input.orderId, input.expectedVersion);
+    const [test] = await ctx.tx
+      .select({ id: payments.id })
+      .from(payments)
+      .where(and(eq(payments.orderId, order.id), eq(payments.provider, "simulated")))
+      .limit(1);
+    if (test) throw conflict("orders.test_order");
     const from = order.status as OrderStatus;
     const deliveryMethod = order.deliveryMethod === "delivery" ? "delivery" : "pickup";
     if (!canTransition(from, input.to, { needsReview: order.needsReview, deliveryMethod })) {

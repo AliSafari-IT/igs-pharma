@@ -246,13 +246,22 @@ export const attachProviderPayment = command({
 
 // ── record ───────────────────────────────────────────────────────────────────────────────────────
 
-/** The order's next status once its payment settled, and whether the stock holds are still ours. */
+/**
+ * The order's next status once its payment settled, and whether the stock holds are still ours. A
+ * paid TEST order (the preview) takes no stock: its holds go back, and it is never fulfilled.
+ */
 async function settleOrder(
   ctx: Ctx,
   order: typeof ordersTable.$inferSelect,
   status: PaymentStatus,
+  simulated: boolean,
 ): Promise<OrderStatus> {
   const holderRef = holderOf(order.checkoutId);
+  if (status === "paid" && simulated) {
+    await ctx.run(releaseReservation, { holderRef, reason: "checkout_cancelled" });
+    await clearCartOf(ctx, order.checkoutId);
+    return paidOrderStatus(ctx, order);
+  }
   if (status === "paid") {
     const items = await ctx.tx
       .select({ productId: orderLines.productId, quantity: orderLines.quantity })
@@ -300,6 +309,14 @@ async function clearCartOf(ctx: Ctx, checkoutId: string): Promise<void> {
  * A `paid` amount that is not the order's is refused (`orders.payment_amount_mismatch`) and nothing
  * moves. The order moves only while it waits for payment (`pending_payment`).
  */
+const recordedOutput = z.object({
+  paymentId: z.uuid(),
+  orderId: z.uuid(),
+  paymentStatus: z.string(),
+  orderStatus: z.string(),
+  changed: z.boolean(),
+});
+
 export const recordPaymentStatus = command({
   name: "orders.payment.record_status",
   input: z.object({
@@ -308,13 +325,7 @@ export const recordPaymentStatus = command({
     amountCents: z.number().int().min(1),
     currency: z.string().length(3),
   }),
-  output: z.object({
-    paymentId: z.uuid(),
-    orderId: z.uuid(),
-    paymentStatus: z.string(),
-    orderStatus: z.string(),
-    changed: z.boolean(),
-  }),
+  output: recordedOutput,
   permission: PERMISSIONS.orders.paymentManage,
   // audits only when something changed: a repeated webhook is not a change
   audit: "none",
@@ -331,59 +342,79 @@ export const recordPaymentStatus = command({
       .where(eq(ordersTable.id, payment.orderId))
       .for("update");
     if (!order) throw notFound("orders.order_not_found");
-
-    const from = payment.status as PaymentStatus;
-    const to = input.status as PaymentStatus;
-    const unchanged = {
-      paymentId: payment.id,
-      orderId: order.id,
-      paymentStatus: from,
-      orderStatus: order.status,
-      changed: false,
-    };
-    if (!isForward(from, to)) return unchanged;
-    if (
-      to === "paid" &&
-      (input.amountCents !== payment.amountCents || input.currency !== ORDER_CURRENCY)
-    ) {
-      throw conflict("orders.payment_amount_mismatch");
-    }
-
-    await ctx.tx
-      .update(payments)
-      .set({ status: to, updatedAt: ctx.now })
-      .where(eq(payments.id, payment.id));
-
-    let orderStatus = order.status as OrderStatus;
-    if (order.status === "pending_payment" && isEnd(to)) {
-      orderStatus = await settleOrder(ctx, order, to);
-      await ctx.tx
-        .update(ordersTable)
-        .set({
-          status: orderStatus,
-          version: order.version + 1,
-          updatedByType: ctx.actor.type,
-          updatedById: ctx.actor.id,
-          updatedAt: ctx.now,
-        })
-        .where(eq(ordersTable.id, order.id));
-      // what the customer is told: received (now checked by the pharmacy), or a stock problem;
-      // never approved or ready (#157)
-      if (orderStatus === "in_review" || orderStatus === "ready_to_prepare") {
-        await requestOrderMail(ctx, { orderId: order.id, kind: "order_received" });
-      } else if (orderStatus === "paid_stock_short") {
-        await requestOrderMail(ctx, { orderId: order.id, kind: "stock_short" });
-      }
-    }
-    await ctx.audit.record({
-      action: ORDERS_AUDIT.paymentStatusRecorded,
-      entityType: "order",
-      entityId: order.id,
-      data: { paymentId: payment.id, orderId: order.id, status: to, orderStatus },
+    return applyPaymentStatus(ctx, payment, order, {
+      status: input.status as PaymentStatus,
+      amountCents: input.amountCents,
+      currency: input.currency,
     });
-    return { ...unchanged, paymentStatus: to, orderStatus, changed: true };
   },
 });
+
+/**
+ * Records a payment's new status on the locked payment and order (both `FOR UPDATE` by the caller):
+ * the body of `recordPaymentStatus`, shared with the test payment's settlement.
+ */
+async function applyPaymentStatus(
+  ctx: Ctx,
+  payment: typeof payments.$inferSelect,
+  order: typeof ordersTable.$inferSelect,
+  input: {
+    readonly status: PaymentStatus;
+    readonly amountCents: number;
+    readonly currency: string;
+  },
+): Promise<z.infer<typeof recordedOutput>> {
+  const from = payment.status as PaymentStatus;
+  const to = input.status;
+  const unchanged = {
+    paymentId: payment.id,
+    orderId: order.id,
+    paymentStatus: from,
+    orderStatus: order.status,
+    changed: false,
+  };
+  if (!isForward(from, to)) return unchanged;
+  if (
+    to === "paid" &&
+    (input.amountCents !== payment.amountCents || input.currency !== ORDER_CURRENCY)
+  ) {
+    throw conflict("orders.payment_amount_mismatch");
+  }
+
+  await ctx.tx
+    .update(payments)
+    .set({ status: to, updatedAt: ctx.now })
+    .where(eq(payments.id, payment.id));
+
+  let orderStatus = order.status as OrderStatus;
+  if (order.status === "pending_payment" && isEnd(to)) {
+    orderStatus = await settleOrder(ctx, order, to, payment.provider === "simulated");
+    await ctx.tx
+      .update(ordersTable)
+      .set({
+        status: orderStatus,
+        version: order.version + 1,
+        updatedByType: ctx.actor.type,
+        updatedById: ctx.actor.id,
+        updatedAt: ctx.now,
+      })
+      .where(eq(ordersTable.id, order.id));
+    // what the customer is told: received (now checked by the pharmacy), or a stock problem;
+    // never approved or ready (#157)
+    if (orderStatus === "in_review" || orderStatus === "ready_to_prepare") {
+      await requestOrderMail(ctx, { orderId: order.id, kind: "order_received" });
+    } else if (orderStatus === "paid_stock_short") {
+      await requestOrderMail(ctx, { orderId: order.id, kind: "stock_short" });
+    }
+  }
+  await ctx.audit.record({
+    action: ORDERS_AUDIT.paymentStatusRecorded,
+    entityType: "order",
+    entityId: order.id,
+    data: { paymentId: payment.id, orderId: order.id, status: to, orderStatus },
+  });
+  return { ...unchanged, paymentStatus: to, orderStatus, changed: true };
+}
 
 // ── expire ───────────────────────────────────────────────────────────────────────────────────────
 
@@ -437,6 +468,18 @@ export const expireUnpaidOrders = command({
         holderRef: holderOf(order.checkoutId),
         reason: "checkout_cancelled",
       });
+      // a test payment still open ends with its order (the order is locked first, as when it is
+      // settled): a test page left open can no longer pay it
+      await ctx.tx
+        .update(payments)
+        .set({ status: "expired", updatedAt: ctx.now })
+        .where(
+          and(
+            eq(payments.orderId, order.id),
+            eq(payments.provider, "simulated"),
+            inArray(payments.status, ["created", "open", "pending", "authorized"]),
+          ),
+        );
       await ctx.tx
         .update(ordersTable)
         .set({
@@ -557,51 +600,106 @@ export function simulatedOutcomesFrom(status: PaymentStatus): readonly Simulated
   );
 }
 
-/** A simulated payment's id: derived from ours, so starting it twice attaches the same one. */
+/** A simulated payment's id: derived from ours, so opening it twice gives the same one. */
 const simulatedIdOf = (paymentId: string) => `tr_sim${paymentId.replaceAll("-", "")}`;
 
 /**
- * "Pay now" on a test order (placed with `paymentProvider: "simulated"`): opens its simulated
- * payment. Answers whether the shopper may go on to the test payment page: the order still waits
- * for payment, and its payment is simulated and not settled. A Mollie payment is never simulated
- * (`false`).
+ * Locks a test order and then its latest payment: the order first, as the expiry does, so the two
+ * never wait on each other.
  */
-export async function startSimulatedPayment(orderId: string): Promise<boolean> {
-  const payment = await getOrderPayment({ orderId }, PAYMENTS_ACTOR);
-  if (payment.orderStatus !== "pending_payment" || payment.provider !== "simulated") return false;
-  if (payment.providerPaymentId) return SIMULATED_OPEN.has(payment.status);
-  await attachProviderPayment(
-    {
-      paymentId: payment.paymentId,
-      providerPaymentId: simulatedIdOf(payment.paymentId),
-      checkoutUrl: null,
-      status: "open",
-      provider: "simulated",
-    },
-    PAYMENTS_ACTOR,
-  );
-  return true;
+async function lockOrderPayment(ctx: Ctx, orderId: string) {
+  const [order] = await ctx.tx
+    .select()
+    .from(ordersTable)
+    .where(eq(ordersTable.id, orderId))
+    .for("update");
+  if (!order) throw notFound("orders.order_not_found");
+  const [payment] = await ctx.tx
+    .select()
+    .from(payments)
+    .where(eq(payments.orderId, orderId))
+    .orderBy(desc(payments.createdAt), desc(payments.id))
+    .limit(1)
+    .for("update");
+  if (!payment) throw notFound("orders.payment_not_found");
+  return { order, payment };
 }
 
 /**
- * The shopper's answer on the test payment page, recorded as the provider's would be (forward only,
- * the order settles as with Mollie: paid → reviewed or prepared, failed/canceled/expired → cancelled
- * and the stock back). `wrongAmount` reports a paid amount one euro off the order's: refused with
- * `orders.payment_amount_mismatch`, and nothing moves. Only a simulated payment is settled here
- * (`orders.payment_not_simulated`).
+ * Opens a test order's simulated payment (`open`), or finds it still open. `open: false` when the
+ * order no longer waits for payment (checked under the same lock as the change), its payment is not
+ * simulated, or it already ended.
  */
-export async function settleSimulatedPayment(orderId: string, outcome: SimulatedOutcome) {
-  const payment = await getOrderPayment({ orderId }, PAYMENTS_ACTOR);
-  if (payment.provider !== "simulated" || !payment.providerPaymentId) {
-    throw conflict("orders.payment_not_simulated");
-  }
-  return recordPaymentStatus(
-    {
-      providerPaymentId: payment.providerPaymentId,
-      status: outcome === "wrongAmount" ? "paid" : outcome,
-      amountCents: outcome === "wrongAmount" ? payment.amountCents + 100 : payment.amountCents,
+export const openSimulatedPayment = command({
+  name: "orders.payment.open_simulated",
+  input: z.object({ orderId: z.uuid() }),
+  output: z.object({ open: z.boolean() }),
+  permission: PERMISSIONS.orders.paymentManage,
+  audit: "none",
+  async handler({ input, ctx }) {
+    const { order, payment } = await lockOrderPayment(ctx, input.orderId);
+    if (order.status !== "pending_payment" || payment.provider !== "simulated") {
+      return { open: false };
+    }
+    if (payment.providerPaymentId) {
+      return { open: SIMULATED_OPEN.has(payment.status as PaymentStatus) };
+    }
+    await ctx.tx
+      .update(payments)
+      .set({ providerPaymentId: simulatedIdOf(payment.id), status: "open", updatedAt: ctx.now })
+      .where(eq(payments.id, payment.id));
+    await ctx.audit.record({
+      action: ORDERS_AUDIT.paymentAttached,
+      entityType: "order",
+      entityId: order.id,
+      data: { paymentId: payment.id, orderId: order.id, status: "open" },
+    });
+    return { open: true };
+  },
+});
+
+/**
+ * Records the shopper's answer on the test payment page as the provider's would be (forward only;
+ * the order settles as with Mollie, except that a paid test order takes no stock). Only while the
+ * order waits for payment, checked under the lock: an order that expired meanwhile changes nothing.
+ * `wrongAmount` reports a paid amount one euro off the order's: `orders.payment_amount_mismatch`,
+ * nothing moves. A payment that is not an opened simulated one: `orders.payment_not_simulated`.
+ */
+export const recordSimulatedOutcome = command({
+  name: "orders.payment.record_simulated",
+  input: z.object({ orderId: z.uuid(), outcome: z.enum(SIMULATED_OUTCOMES) }),
+  output: recordedOutput,
+  permission: PERMISSIONS.orders.paymentManage,
+  audit: "none",
+  async handler({ input, ctx }) {
+    const { order, payment } = await lockOrderPayment(ctx, input.orderId);
+    if (payment.provider !== "simulated" || !payment.providerPaymentId) {
+      throw conflict("orders.payment_not_simulated");
+    }
+    if (order.status !== "pending_payment") {
+      return {
+        paymentId: payment.id,
+        orderId: order.id,
+        paymentStatus: payment.status,
+        orderStatus: order.status,
+        changed: false,
+      };
+    }
+    const wrong = input.outcome === "wrongAmount";
+    return applyPaymentStatus(ctx, payment, order, {
+      status: wrong ? "paid" : (input.outcome as PaymentStatus),
+      amountCents: wrong ? payment.amountCents + 100 : payment.amountCents,
       currency: ORDER_CURRENCY,
-    },
-    PAYMENTS_ACTOR,
-  );
+    });
+  },
+});
+
+/** "Pay now" on a test order: whether the shopper may go on to the test payment page. */
+export async function startSimulatedPayment(orderId: string): Promise<boolean> {
+  return (await openSimulatedPayment({ orderId }, PAYMENTS_ACTOR)).open;
+}
+
+/** The shopper's answer on the test payment page (`recordSimulatedOutcome`, as the payments actor). */
+export async function settleSimulatedPayment(orderId: string, outcome: SimulatedOutcome) {
+  return recordSimulatedOutcome({ orderId, outcome }, PAYMENTS_ACTOR);
 }
