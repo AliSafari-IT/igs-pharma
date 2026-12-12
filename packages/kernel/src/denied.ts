@@ -25,7 +25,7 @@ export const KERNEL_AUDIT = {
 } as const;
 
 const accessDenied = z.object({
-  /** The command or query that refused, e.g. `identity.early_access.approve`. */
+  /** The command or query that refused, e.g. `identity.staff.list`. */
   operation: z.string().max(200),
   /** Its permission (`public` for none). */
   permission: z.string().max(200),
