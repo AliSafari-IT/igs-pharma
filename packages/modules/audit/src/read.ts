@@ -21,7 +21,7 @@ export const AUDIT_MAX_PAGE_SIZE = 100;
 /** The action of a refused call (`@igs/kernel`, igs-pharma#210). */
 export const DENIED_ACTION = "kernel.access.denied";
 
-/** An action, or a prefix of one ending in `.` (`identity.early_access.`). */
+/** An action, or a prefix of one ending in `.` (`identity.field_intake.`). */
 const ACTION = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*\.?$/;
 
 const input = z
