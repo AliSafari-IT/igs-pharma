@@ -419,7 +419,7 @@
     "postalCode": "Postcode",
     "city": "Gemeente",
     "streetRequired": "Vul straat en nummer in.",
-    "streetTooLong": "Dit is te lang (maximaal 120 tekens).",
+    "streetTooLong": "Dit is te lang (maximaal 128 tekens).",
     "streetInvalid": "Gebruik geen speciale tekens of regeleinden.",
     "postalCodeInvalid": "Vul een Belgische postcode in van vier cijfers.",
     "cityRequired": "Vul de gemeente in.",
