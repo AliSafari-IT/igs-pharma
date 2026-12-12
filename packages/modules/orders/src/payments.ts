@@ -10,7 +10,7 @@ import {
 } from "@igs/kernel";
 import { confirmReservation, releaseReservation } from "@igs/module-inventory";
 import { PERMISSIONS } from "@igs/rbac";
-import { and, asc, desc, eq, inArray, isNotNull, lte, notExists, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, lte, notExists } from "drizzle-orm";
 import { z } from "zod";
 
 import { ORDERS_AUDIT } from "./audit";
@@ -299,9 +299,10 @@ async function settleOrder(
 
 /**
  * A paid order takes what it ordered out of the cart it came from (a guest's by its cookie hash, a
- * customer's by id): each ordered quantity is subtracted from a line already there when the order was
- * placed (`placedAt`), and the cart goes once it is empty. What the shopper added since stays: another
- * product, more of one, or a line removed and added again (a new line, `addedAt` after `placedAt`).
+ * customer's by id): the lines of its products the shopper has not touched since it was placed
+ * (`updatedAt` not after `placedAt`), and the cart once it is empty. A line the shopper changed since
+ * (its quantity, or removed and added again) stays as they left it, as does any other product: the
+ * shop never guesses which units of an edited line were the ordered ones.
  */
 async function clearCartOf(ctx: Ctx, checkoutId: string, placedAt: Date): Promise<void> {
   const [checkout] = await ctx.tx
@@ -318,20 +319,20 @@ async function clearCartOf(ctx: Ctx, checkoutId: string, placedAt: Date): Promis
   const [cart] = await ctx.tx.select({ id: carts.id }).from(carts).where(owner).for("update");
   if (!cart) return;
   const ordered = await ctx.tx
-    .select({ productId: checkoutLines.productId, quantity: checkoutLines.quantity })
+    .select({ productId: checkoutLines.productId })
     .from(checkoutLines)
     .where(eq(checkoutLines.checkoutId, checkoutId));
-  for (const line of ordered) {
-    const mine = and(
-      eq(cartLines.cartId, cart.id),
-      eq(cartLines.productId, line.productId),
-      lte(cartLines.addedAt, placedAt),
+  if (ordered.length > 0) {
+    await ctx.tx.delete(cartLines).where(
+      and(
+        eq(cartLines.cartId, cart.id),
+        inArray(
+          cartLines.productId,
+          ordered.map((line) => line.productId),
+        ),
+        lte(cartLines.updatedAt, placedAt),
+      ),
     );
-    await ctx.tx.delete(cartLines).where(and(mine, lte(cartLines.quantity, line.quantity)));
-    await ctx.tx
-      .update(cartLines)
-      .set({ quantity: sql`${cartLines.quantity} - ${line.quantity}`, updatedAt: ctx.now })
-      .where(mine);
   }
   const [left] = await ctx.tx
     .select({ productId: cartLines.productId })

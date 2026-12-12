@@ -226,41 +226,54 @@ describe("the outcomes the shopper picks", () => {
     expect((await settleSimulatedPayment(orderId, "paid")).changed).toBe(false);
   });
 
-  it("paid: only what was ordered leaves the cart; what was added since stays", async () => {
-    const { orderId, token, actor, productId } = await placedOrder({ quantity: 2 });
-    await startSimulatedPayment(orderId);
-    await settleSimulatedPayment(orderId, "pending");
-    // after placing the order: one more of the same product, and another product
-    const other = await product();
-    await setCartLine({ cartToken: token, productId, quantity: 3 }, actor);
-    await setCartLine({ cartToken: token, productId: other, quantity: 1 }, actor);
-    await settleSimulatedPayment(orderId, "paid");
-    const lines = (await getCart({ cartToken: token }, actor)).lines.map((line) => [
-      line.productId,
-      line.quantity,
-    ]);
-    expect(lines.sort()).toEqual(
-      [
-        [productId, 1],
-        [other, 1],
-      ].sort(),
-    );
+  let minutes = 0;
+  /** Pending test order of `quantity`, cart edited a minute later by `edit`, then paid: the cart. */
+  async function cartAfter(
+    quantity: number,
+    edit: (cart: { token: string; actor: Actor; productId: string }) => Promise<void>,
+  ) {
+    kernel.clock.set(at(++minutes * MINUTE));
+    const placed = await placedOrder({ quantity });
+    await startSimulatedPayment(placed.orderId);
+    await settleSimulatedPayment(placed.orderId, "pending");
+    kernel.clock.set(at(++minutes * MINUTE));
+    await edit(placed);
+    await settleSimulatedPayment(placed.orderId, "paid");
+    const lines = (await getCart({ cartToken: placed.token }, placed.actor)).lines;
+    return { productId: placed.productId, lines: lines.map((l) => [l.productId, l.quantity]) };
+  }
+
+  it("paid: an untouched cart is emptied", async () => {
+    expect((await cartAfter(2, async () => {})).lines).toEqual([]);
   });
 
-  it("paid: a line removed and added again after placing the order stays in the cart", async () => {
-    const { orderId, token, actor, productId } = await placedOrder();
-    await startSimulatedPayment(orderId);
-    await settleSimulatedPayment(orderId, "pending");
-    kernel.clock.set(at(MINUTE));
-    await setCartLine({ cartToken: token, productId, quantity: 0 }, actor);
-    await setCartLine({ cartToken: token, productId, quantity: 1 }, actor);
-    await settleSimulatedPayment(orderId, "paid");
-    expect(
-      (await getCart({ cartToken: token }, actor)).lines.map((line) => [
-        line.productId,
-        line.quantity,
-      ]),
-    ).toEqual([[productId, 1]]);
+  it("paid: another product added since stays", async () => {
+    let other = "";
+    const { lines } = await cartAfter(1, async ({ token, actor }) => {
+      other = await product();
+      await setCartLine({ cartToken: token, productId: other, quantity: 1 }, actor);
+    });
+    expect(lines).toEqual([[other, 1]]);
+  });
+
+  it("paid: a line edited since stays as the shopper left it", async () => {
+    // more of it
+    const more = await cartAfter(2, async ({ token, actor, productId }) => {
+      await setCartLine({ cartToken: token, productId, quantity: 3 }, actor);
+    });
+    expect(more.lines).toEqual([[more.productId, 3]]);
+    // down to one, then back up to two
+    const back = await cartAfter(2, async ({ token, actor, productId }) => {
+      await setCartLine({ cartToken: token, productId, quantity: 1 }, actor);
+      await setCartLine({ cartToken: token, productId, quantity: 2 }, actor);
+    });
+    expect(back.lines).toEqual([[back.productId, 2]]);
+    // removed, then added again
+    const again = await cartAfter(1, async ({ token, actor, productId }) => {
+      await setCartLine({ cartToken: token, productId, quantity: 0 }, actor);
+      await setCartLine({ cartToken: token, productId, quantity: 1 }, actor);
+    });
+    expect(again.lines).toEqual([[again.productId, 1]]);
   });
 
   it("paid without a medicine: ready to prepare", async () => {
