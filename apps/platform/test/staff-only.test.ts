@@ -22,7 +22,8 @@ const OPEN: Readonly<Record<string, string>> = {
   "api/auth/[...all]/route.ts":
     "Better Auth or app-auth (STAFF_AUTH_MODE): each endpoint checks its own session, rate limited",
   // exceptions beyond sign-in, enrolment, setup and health:
-  "page.tsx": "home: signed out it shows only a sign-in link; signed in it calls requireStaffActor",
+  "page.tsx":
+    "home: signed out it shows the public front door (static text, sign-in and webshop links); signed in it calls requireStaffActor",
   "account/page.tsx":
     "signed out it shows only a sign-in prompt; it shows nothing but the actor's own",
   "api/csp-report/route.ts":

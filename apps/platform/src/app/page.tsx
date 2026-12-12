@@ -1,30 +1,25 @@
 import { DEFAULT_LOW_STOCK } from "@igs/module-inventory";
-import { Container, Link } from "@igs/ui";
+import { Container } from "@igs/ui";
 
 import { DashboardTile, Stat } from "../components/dashboard-tile";
 import { NeedsAttention } from "../components/needs-attention";
 import { PageHeader } from "../components/page-header";
+import { PublicHome } from "../components/public-home";
 import { needsAttention } from "../lib/dashboard";
 import { currentActor, requireStaffActor } from "../server/actor";
 import { loadDashboard } from "../server/dashboard";
 import { ensureKernelConfigured } from "../server/kernel";
 import { loadLaunchChecklist } from "../server/launch";
+import { storefrontUrl } from "../server/storefront-url";
 
 /**
  * The back-office home (igs-pharma#115). A signed-in staff member sees the tiles they may see; a
- * visitor who is not signed in sees a plain page with a way in (the staff pages themselves send
- * them to sign in).
+ * visitor who is not signed in sees the front door: what the back-office is for, the way in for
+ * staff, and the way to the webshop for anyone else (the staff pages themselves send them to sign in).
  */
 export default async function DashboardPage() {
   if (!(await currentActor())) {
-    return (
-      <main className="p-8">
-        <h1 className="text-2xl font-semibold text-[var(--color-primary)]">IGS-Pharma Platform</h1>
-        <p className="mt-4">
-          <Link href="/sign-in">Sign in</Link>
-        </p>
-      </main>
-    );
+    return <PublicHome webshopUrl={storefrontUrl()} />;
   }
   const actor = await requireStaffActor();
   await ensureKernelConfigured();

@@ -7,6 +7,8 @@
 @import "../components/responsive-table.css";
 /* the staff sign-in UI of @asafarim/app-auth (STAFF_AUTH_MODE=app-auth, #254) */
 @import "../components/app-auth.css";
+/* the signed-out home: what the back-office is, the way in, and the way to the webshop */
+@import "../components/public-home.css";
 
 /* Tailwind scans this app automatically; shared components live in packages/ui. */
 @source "../../../../packages/ui/src";
