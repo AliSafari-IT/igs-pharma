@@ -169,7 +169,7 @@ export async function StorefrontFrame({
   const t = await getTranslations({ locale, namespace: "storefront" });
   const theme = themeFromCookie((await cookies()).get(THEME_COOKIE)?.value);
   const signedIn = hasCustomerSessionCookie(requestHeaders.get("cookie"));
-  // the preview before the shop opens: the banner, and no promo (the cart works up to payment)
+  // the preview before the shop opens: the banner (the cart works up to payment)
   const guest = requestHeaders.get(PREVIEW_HEADER) === "1";
   const { customerAccounts, cart } = getFeatureFlags();
   const itemCount = cart ? await cartItemCount(locale) : null;
@@ -188,10 +188,10 @@ export async function StorefrontFrame({
     );
   }
 
-  // the "What's new" promo (#268): only on an open shop (not in the preview), never on the cart,
-  // checkout, orders or account pages
+  // the "What's new" promo (#268): on the open shop and in the preview alike (before launch every
+  // visitor browses the preview), never on the cart, checkout, orders or account pages
   const promo =
-    !guest && promoAllowedOnPath(path) && PROMO_LOCALES.includes(locale as PromoLocale)
+    promoAllowedOnPath(path) && PROMO_LOCALES.includes(locale as PromoLocale)
       ? await livePromo(locale as PromoLocale)
       : null;
   const tPromo = promo ? await getTranslations({ locale, namespace: "promo" }) : null;
