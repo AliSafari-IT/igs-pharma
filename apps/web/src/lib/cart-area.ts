@@ -31,6 +31,8 @@ export const CART_RESULTS = [
   "full",
   "unavailable",
   "short",
+  // a raise refused on the line itself (igs-pharma#116): `&product=` says which line
+  "stockShort",
   "empty",
   "failed",
   // "Order my list" from the Android app (igs-pharma#218): all added, or some could not be
@@ -75,12 +77,41 @@ export function resultOfCode(code: string): CartResult {
       return "unavailable";
     case "orders.checkout_short":
       return "short";
+    case "orders.cart_stock_short":
+      return "stockShort";
     case "orders.cart_empty":
       return "empty";
     default:
       return "failed";
   }
 }
+
+/** `?product=` from the URL (the line a `stockShort` is about), or `null`. */
+export function productOf(params: Readonly<Record<string, string | string[] | undefined>>) {
+  const value = params["product"];
+  return typeof value === "string" ? productIdOf(value) : null;
+}
+
+/**
+ * The product ids of a refused checkout (`orders.checkout_short` details: `id:available,…`), the
+ * availability counts stripped so no stock level reaches the URL. At most `CART_MAX_IDS`.
+ */
+export function shortProductIds(details: string | undefined): string[] {
+  return (details ?? "")
+    .split(",")
+    .map((entry) => productIdOf(entry.split(":")[0] ?? ""))
+    .filter((id): id is string => id !== null)
+    .slice(0, CART_MAX_IDS);
+}
+
+/** `?products=` from the URL (the products a `short` checkout refusal named), or `[]`. */
+export function productsOf(params: Readonly<Record<string, string | string[] | undefined>>) {
+  const value = params["products"];
+  return typeof value === "string" ? shortProductIds(value) : [];
+}
+
+/** As many product ids as a cart can hold lines (CART_MAX_LINES of @igs/module-orders). */
+const CART_MAX_IDS = 30;
 
 /** A quantity from a form: a whole number from 0 to 100, else `null`. */
 export function quantityOf(value: FormDataEntryValue | null): number | null {

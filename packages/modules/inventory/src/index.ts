@@ -106,7 +106,9 @@ export {
   getStock,
   getStockSummary,
   listStock,
+  type StockFit,
   storefrontAvailability,
+  storefrontStockFit,
 } from "./queries";
 export { type AllocationResult, fefoCompare, planFefo } from "./allocations";
 export { INVENTORY_AUDIT, type RegisterAuditAction, registerAuditActions } from "./audit";

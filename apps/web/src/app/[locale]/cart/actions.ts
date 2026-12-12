@@ -12,6 +12,7 @@ import {
   productIdOf,
   quantityOf,
   resultOfCode,
+  shortProductIds,
 } from "../../../lib/cart-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { requestOrigin } from "../../../server/customer";
@@ -28,9 +29,15 @@ const text = (form: FormData, name: string) => {
   return typeof value === "string" ? value : "";
 };
 
-/** `redirect` throws, so it is always called OUTSIDE a try block. */
-function back(locale: string, result: CartResult): never {
-  redirect(`/${locale}/cart?result=${result}`);
+/**
+ * `redirect` throws, so it is always called OUTSIDE a try block. A `stockShort` names its product
+ * with `&product=`, a `short` checkout refusal its products with `&products=` (product ids only,
+ * never a stock count, nothing personal), so the page can say which products they are.
+ */
+function back(locale: string, result: CartResult, productIds: readonly string[] = []): never {
+  const key = result === "stockShort" ? "product" : result === "short" ? "products" : null;
+  const ids = key ? productIds.slice(0, key === "product" ? 1 : undefined).join(",") : "";
+  redirect(`/${locale}/cart?result=${result}${key && ids ? `&${key}=${ids}` : ""}`);
 }
 
 /** "Add to cart" on a product page: one more of it, up to the per-order limit. */
@@ -49,17 +56,23 @@ export async function addToCart(form: FormData): Promise<void> {
   try {
     const cart = await getCart({ cartToken: token, locale }, actor);
     const current = cart.lines.find((line) => line.productId === productId)?.quantity ?? 0;
-    await setCartLine({ cartToken: token, productId, quantity: current + 1 }, actor, {
-      origin: await requestOrigin(),
-    });
+    await setCartLine(
+      { cartToken: token, productId, quantity: current + 1, withinStock: true },
+      actor,
+      { origin: await requestOrigin() },
+    );
   } catch (error) {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
   }
-  back(locale, result);
+  back(locale, result, productId ? [productId] : []);
 }
 
-/** The quantity field of a cart line; 0 (or "Remove") takes the line out. */
+/**
+ * The quantity field of a cart line; 0 (or "Remove") takes the line out. A raise above what is in
+ * stock is refused (`stockShort`) and the line keeps its quantity, so the shopper hears it on the
+ * line they changed and not at checkout.
+ */
 export async function updateCartLine(form: FormData): Promise<void> {
   const locale = cartLocale(text(form, "locale"));
   const productId = productIdOf(form.get("productId"));
@@ -71,14 +84,14 @@ export async function updateCartLine(form: FormData): Promise<void> {
   if (actor.type === "anonymous" && !token) back(locale, "failed");
   let result: CartResult = quantity === 0 ? "removed" : "updated";
   try {
-    await setCartLine({ cartToken: token, productId, quantity }, actor, {
+    await setCartLine({ cartToken: token, productId, quantity, withinStock: true }, actor, {
       origin: await requestOrigin(),
     });
   } catch (error) {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
   }
-  back(locale, result);
+  back(locale, result, productId ? [productId] : []);
 }
 
 /**
@@ -92,6 +105,7 @@ export async function startCheckoutAction(form: FormData): Promise<void> {
   if (actor.type === "anonymous" && !token) back(locale, "empty");
   let checkoutId: string | null = null;
   let result: CartResult = "failed";
+  let refused: string[] = [];
   try {
     ({ checkoutId } = await startCheckout({ cartToken: token, locale }, actor, {
       origin: await requestOrigin(),
@@ -99,8 +113,11 @@ export async function startCheckoutAction(form: FormData): Promise<void> {
   } catch (error) {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
+    const products = error.details?.["products"];
+    // the ids the refusal named, so the cart lists exactly those; the counts are dropped
+    if (result === "short") refused = shortProductIds(typeof products === "string" ? products : "");
   }
-  if (!checkoutId) back(locale, result);
+  if (!checkoutId) back(locale, result, refused);
   redirect(`/${locale}/checkout/${checkoutId}`);
 }
 
