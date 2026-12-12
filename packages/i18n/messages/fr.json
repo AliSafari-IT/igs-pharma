@@ -419,7 +419,7 @@
     "postalCode": "Code postal",
     "city": "Commune",
     "streetRequired": "Indiquez la rue et le numéro.",
-    "streetTooLong": "C'est trop long (120 caractères au maximum).",
+    "streetTooLong": "C'est trop long (128 caractères au maximum).",
     "streetInvalid": "N'utilisez pas de caractères spéciaux ni de retours à la ligne.",
     "postalCodeInvalid": "Indiquez un code postal belge de quatre chiffres.",
     "cityRequired": "Indiquez la commune.",

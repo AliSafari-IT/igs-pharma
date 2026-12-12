@@ -21,6 +21,7 @@ import { registerAuditActions as registerPricingAudit, setPrice } from "@igs/mod
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  DELIVERY_STREET_MAX,
   getDeliveryQuote,
   getOrder,
   getOrderForStaff,
@@ -320,7 +321,7 @@ describe("a delivery order", () => {
       { ...address, postalCode: "abcd" },
       { ...address, street: "   " },
       { ...address, city: "" },
-      { ...address, street: "x".repeat(121) },
+      { ...address, street: "x".repeat(DELIVERY_STREET_MAX + 1) },
     ]) {
       expect(
         await codeOf(

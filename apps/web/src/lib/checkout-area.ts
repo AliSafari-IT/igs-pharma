@@ -55,7 +55,8 @@ export type AddressErrorKey =
   | "cityInvalid";
 export type AddressErrors = Partial<Record<AddressField, AddressErrorKey>>;
 
-export const STREET_MAX = 120;
+/** Mirrors `DELIVERY_STREET_MAX` of `@igs/module-orders`: room for a saved address's one-line street. */
+export const STREET_MAX = 128;
 export const CITY_MAX = 80;
 /** No control character (a newline, a tab): the address ends up on a shipping label. */
 const HAS_CONTROL_CHARACTER = /\p{Cc}/u;
@@ -125,6 +126,31 @@ export const EMPTY_PLACE_STATE: PlaceState = {
   address: EMPTY_ADDRESS,
   addressErrors: {},
 };
+
+/**
+ * What a signed-in customer's account already knows (the account-details work): the name and
+ * e-mail of the account, the phone number of My details, and the primary saved address with its
+ * street already written as one line (`streetLine` of `@igs/module-identity`).
+ */
+export interface CheckoutProfile {
+  readonly name: string;
+  readonly email: string;
+  readonly phone: string | null;
+  readonly address: AddressValues | null;
+}
+
+/**
+ * The form a checkout opens with: empty for a guest, filled in from the account for a signed-in
+ * customer. Only the starting values: every field stays editable, and pickup stays the default.
+ */
+export function initialPlaceState(profile: CheckoutProfile | null): PlaceState {
+  if (!profile) return EMPTY_PLACE_STATE;
+  return {
+    ...EMPTY_PLACE_STATE,
+    values: { name: profile.name, email: profile.email, phone: profile.phone ?? "" },
+    address: profile.address ?? EMPTY_ADDRESS,
+  };
+}
 
 /** A UUID from a URL segment or form, else `null`. */
 export function uuidOf(value: unknown): string | null {

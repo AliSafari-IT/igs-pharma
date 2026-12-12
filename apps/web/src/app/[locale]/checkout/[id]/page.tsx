@@ -9,8 +9,14 @@ import { notFound, redirect } from "next/navigation";
 
 import { CheckoutForm, type DeliveryOffer } from "../../../../components/checkout/checkout-form";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
-import { brusselsTime, uuidOf } from "../../../../lib/checkout-area";
+import {
+  type PlaceState,
+  brusselsTime,
+  initialPlaceState,
+  uuidOf,
+} from "../../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../../server/cart";
+import { checkoutProfile } from "../../../../server/checkout-profile";
 import { pharmacyIdentity } from "../../../../server/pharmacy";
 import { INTL_LOCALE } from "../../../../server/storefront";
 import { startCheckoutAction } from "../../cart/actions";
@@ -38,9 +44,12 @@ export default async function CheckoutPage({ params }: Props) {
   let checkout: CheckoutView | null = null;
   // what home delivery would cost this checkout; `null` while it is off (pickup orders only)
   let delivery: DeliveryOffer | null = null;
+  // the form's starting values: a signed-in customer's details, empty for a guest
+  let initial: PlaceState = initialPlaceState(null);
   try {
     const { actor, token } = await cartActor();
     checkout = await getCheckout({ cartToken: token, checkoutId }, actor);
+    initial = initialPlaceState(await checkoutProfile(actor));
     if (getFeatureFlags().homeDelivery) {
       const quote = await getDeliveryQuote({ itemsTotalCents: checkout.totalCents }, actor);
       delivery = {
@@ -151,6 +160,7 @@ export default async function CheckoutPage({ params }: Props) {
                 checkoutId={checkout.checkoutId}
                 intl={intl}
                 delivery={delivery}
+                initial={initial}
               />
             </section>
           </>

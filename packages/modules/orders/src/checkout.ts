@@ -22,6 +22,7 @@ import { loadDeliverySettings } from "./delivery";
 import {
   BE_POSTAL_CODE_PATTERN,
   DELIVERY_COUNTRY,
+  DELIVERY_STREET_MAX,
   deliveryFeeCents,
   deliveryVatCents,
 } from "./delivery-domain";
@@ -248,7 +249,7 @@ const delivery = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("delivery"),
     address: z.object({
-      street: z.string().trim().min(1).max(120).regex(NO_CONTROL_CHARACTERS),
+      street: z.string().trim().min(1).max(DELIVERY_STREET_MAX).regex(NO_CONTROL_CHARACTERS),
       postalCode: z.string().trim().regex(BE_POSTAL_CODE_PATTERN),
       city: z.string().trim().min(1).max(80).regex(NO_CONTROL_CHARACTERS),
     }),

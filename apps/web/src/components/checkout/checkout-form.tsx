@@ -12,8 +12,8 @@ import {
   CONTACT_FIELDS,
   type DeliveryChoice,
   EMAIL_MAX,
-  EMPTY_PLACE_STATE,
   NAME_MAX,
+  type PlaceState,
   STREET_MAX,
 } from "../../lib/checkout-area";
 import { ErrorSummary } from "../account/error-summary";
@@ -38,6 +38,8 @@ interface Props {
   readonly intl: string;
   /** `null` while home delivery is off: the shop takes pickup orders only. */
   readonly delivery: DeliveryOffer | null;
+  /** The starting values: empty for a guest, the account's details for a signed-in customer. */
+  readonly initial: PlaceState;
 }
 const FIELD_IDS = {
   name: "checkout-name",
@@ -53,9 +55,9 @@ const FIELD_IDS = {
  * to the Server Action); with it, the values stay in the fields and each problem is shown under its
  * field and in a summary at the top, read out at once.
  */
-export function CheckoutForm({ locale, checkoutId, intl, delivery }: Props) {
+export function CheckoutForm({ locale, checkoutId, intl, delivery, initial }: Props) {
   const t = useTranslations("checkout");
-  const [state, action, pending] = useActionState(placeOrderAction, EMPTY_PLACE_STATE);
+  const [state, action, pending] = useActionState(placeOrderAction, initial);
   // what the shopper clicked, else what the server last answered with (a refused form keeps it)
   const [picked, setPicked] = useState<DeliveryChoice | null>(null);
   const choice: DeliveryChoice = delivery ? (picked ?? state.delivery) : "pickup";

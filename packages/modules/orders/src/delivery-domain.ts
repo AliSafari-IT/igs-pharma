@@ -31,6 +31,12 @@ export type DeliveryMethod = (typeof DELIVERY_METHODS)[number];
 export const DELIVERY_COUNTRY = "BE";
 /** A Belgian postal code: four digits, the first not 0. */
 export const BE_POSTAL_CODE_PATTERN = /^[1-9][0-9]{3}$/;
+/**
+ * The street of a delivery address, written as one line (`Bosniëstraat 104 bus 2`). Room for the
+ * longest line a saved address makes (`streetLine` of `@igs/module-identity`: 100 + " " + 10 +
+ * " bus " + 10 = 126), so a prefilled address is never refused for its length.
+ */
+export const DELIVERY_STREET_MAX = 128;
 
 /** The two numbers staff control. `freeFromCents` is `null` when delivery is never free. */
 export interface DeliveryRates {
