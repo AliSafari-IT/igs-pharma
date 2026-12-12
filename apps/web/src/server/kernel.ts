@@ -23,6 +23,7 @@ import {
   registerAuditActions as registerOrdersAuditActions,
 } from "@igs/module-orders";
 import { registerAuditActions as registerPharmacyAuditActions } from "@igs/module-pharmacy";
+import { registerAuditActions as registerPrivacyAuditActions } from "@igs/module-privacy";
 import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { configureStorefront } from "@igs/module-storefront";
 import { logger } from "@igs/observability/logger";
@@ -74,6 +75,8 @@ export function ensureAuthConfigured(): void {
   registerPharmacyAuditActions(registerAuditAction);
   registerPromoAuditActions(registerAuditAction);
   registerInventoryAuditActions(registerAuditAction);
+  // My privacy (igs-pharma#115): a customer's consent choices and data requests audit too
+  registerPrivacyAuditActions(registerAuditAction);
   configureKernel({ audit: createAuditPort({ hmacKey: env.AUDIT_HMAC_KEY }) });
   // The name says "auth" but this is the web app's one synchronous composition root: every request
   // path goes through it, so the storefront read model's setting is parsed HERE (modules do not read
