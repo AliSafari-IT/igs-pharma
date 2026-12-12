@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ACCOUNT_RESULTS,
+  bannerReturnPath,
   hasCustomerSessionCookie,
   isSuccessResult,
   resultMessageKey,
@@ -26,6 +27,9 @@ describe("resultOf", () => {
     expect(resultMessageKey("freshRequired")).toBe("resultFreshRequired");
     expect(ACCOUNT_RESULTS.filter(isSuccessResult)).toEqual([
       "profileSaved",
+      "addressSaved",
+      "addressRemoved",
+      "addressPrimarySet",
       "consentSaved",
       "requested",
     ]);
@@ -83,5 +87,23 @@ describe("hasCustomerSessionCookie", () => {
     expect(hasCustomerSessionCookie("__Secure-igs-c.session_token=x", "app-auth")).toBe(false);
     expect(hasCustomerSessionCookie("__Host-igs-s.sid=tok", "app-auth")).toBe(false);
     expect(hasCustomerSessionCookie("__Host-igs-c.sid=", "app-auth")).toBe(false);
+  });
+});
+
+describe("bannerReturnPath", () => {
+  it("keeps a path below the locale, with its query", () => {
+    expect(bannerReturnPath("/c/vitamins?page=2")).toBe("/c/vitamins?page=2");
+    expect(bannerReturnPath("")).toBe("");
+  });
+  it("never leaves the site", () => {
+    for (const bad of [
+      "//evil.example",
+      "/\\evil.example",
+      "https://evil.example",
+      "/a//b",
+      "/a b",
+    ]) {
+      expect(bannerReturnPath(bad)).toBe("");
+    }
   });
 });

@@ -15,6 +15,7 @@ import { PREVIEW_HEADER } from "../preview";
 import { cartItemCount } from "../server/cart";
 import { livePromo } from "../server/promo";
 import { categoryTree } from "../server/storefront";
+import { DetailsBanner } from "./account/details-banner";
 import { BrandIcon } from "./brand";
 import { CategoryNav } from "./category-nav";
 import { ON_DUTY_DISPLAY, ON_DUTY_TEL } from "./pharmacy-panel";
@@ -298,6 +299,7 @@ export async function StorefrontFrame({
         </Container>
       </header>
       <CategoryNav locale={locale} tree={tree} activeSlug={activeSlug} />
+      <DetailsBanner locale={locale} path={path} signedIn={signedIn} />
       <div className="flex-1">
         {bleed ? (
           <main id="main" className="min-w-0">

@@ -2,7 +2,14 @@
 
 import { FreshSessionRequiredError, requireFreshSession } from "@igs/auth";
 import { isDomainError } from "@igs/kernel";
-import { updateOwnProfile } from "@igs/module-identity";
+import {
+  birthDateProblem,
+  makeOwnAddressPrimary,
+  phoneValid,
+  removeOwnAddress,
+  snoozeDetailsBanner,
+  updateOwnProfile,
+} from "@igs/module-identity";
 import {
   CONSENT_PURPOSES,
   SELF_DSR_TYPES,
@@ -11,7 +18,11 @@ import {
 } from "@igs/module-privacy";
 import { redirect } from "next/navigation";
 
-import { type AccountResult, CONSENT_POLICY_VERSION } from "../../../lib/account-area";
+import {
+  type AccountResult,
+  CONSENT_POLICY_VERSION,
+  bannerReturnPath,
+} from "../../../lib/account-area";
 import { accountLocale } from "../../../server/account";
 import { requestOrigin, requireCustomer } from "../../../server/customer";
 
@@ -38,12 +49,27 @@ async function start(form: FormData, page: string) {
   return { locale, session, origin: await requestOrigin() };
 }
 
+/**
+ * Name, e-mail language, phone and date of birth. An empty phone or date clears it: both are
+ * optional here, the banner asks for the phone.
+ */
 export async function saveProfile(form: FormData): Promise<void> {
   const { locale, session, origin } = await start(form, "profile");
+  const phone = text(form, "phone").trim();
+  const birthDate = text(form, "birthDate").trim();
+  if (phone !== "" && !phoneValid(phone)) back(locale, "profile", "phoneInvalid");
+  if (birthDate !== "" && birthDateProblem(birthDate, new Date())) {
+    back(locale, "profile", "birthDateInvalid");
+  }
   let result: AccountResult = "profileSaved";
   try {
     await updateOwnProfile(
-      { name: text(form, "name"), locale: text(form, "emailLocale") },
+      {
+        name: text(form, "name"),
+        locale: text(form, "emailLocale"),
+        phone: phone === "" ? null : phone,
+        birthDate: birthDate === "" ? null : birthDate,
+      },
       session.actor,
       { origin },
     );
@@ -94,4 +120,42 @@ export async function requestData(form: FormData): Promise<void> {
     else throw error;
   }
   back(locale, "privacy", result);
+}
+
+/** "Make primary" on My addresses. */
+export async function makeAddressPrimary(form: FormData): Promise<void> {
+  const { locale, session, origin } = await start(form, "addresses");
+  let result: AccountResult = "addressPrimarySet";
+  try {
+    await makeOwnAddressPrimary({ addressId: text(form, "addressId") }, session.actor, { origin });
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    result = "failed";
+  }
+  back(locale, "addresses", result);
+}
+
+/** "Remove" on My addresses. Orders keep their own copy of the address. */
+export async function removeAddress(form: FormData): Promise<void> {
+  const { locale, session, origin } = await start(form, "addresses");
+  let result: AccountResult = "addressRemoved";
+  try {
+    await removeOwnAddress({ addressId: text(form, "addressId") }, session.actor, { origin });
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    result = "failed";
+  }
+  back(locale, "addresses", result);
+}
+
+/** "Later" on the complete-your-details banner: hidden for a week, back to the same page. */
+export async function snoozeBanner(form: FormData): Promise<void> {
+  const locale = accountLocale(text(form, "locale"));
+  const session = await requireCustomer(locale);
+  try {
+    await snoozeDetailsBanner({}, session.actor, { origin: await requestOrigin() });
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+  }
+  redirect(`/${locale}${bannerReturnPath(text(form, "path"))}`);
 }

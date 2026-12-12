@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
+import { birthDateField, phoneField, writeOwnProfile } from "./details";
 import { USER_LOCALES, type UserLocale, users } from "./schema";
 
 /**
@@ -38,17 +39,29 @@ export const getOwnAccount = query({
   },
 });
 
-/** Name and language: the whole profile until checkout adds addresses and a phone number (Sprint 3). */
+/**
+ * Name, language, phone number and date of birth. `null` clears the phone or the date; an absent
+ * field is left alone. The phone and the date live in `customer_profiles` (`./details.ts`).
+ */
 export const updateOwnProfile = command({
   name: "identity.self.profile.update",
   input: z
     .object({
       name: z.string().trim().min(1).max(100).optional(),
       locale: z.enum(USER_LOCALES).optional(),
+      phone: phoneField.optional(),
+      birthDate: birthDateField.optional(),
     })
-    .refine((value) => value.name !== undefined || value.locale !== undefined, {
+    .refine((value) => Object.values(value).some((field) => field !== undefined), {
       message: "identity.profile_empty",
-    }),
+    })
+    .refine(
+      (value) =>
+        value.birthDate == null ||
+        (value.birthDate >= "1900-01-01" &&
+          value.birthDate <= new Date().toISOString().slice(0, 10)),
+      { message: "identity.birth_date_invalid", path: ["birthDate"] },
+    ),
   permission: PERMISSIONS.account.selfUpdate,
   async handler({ input, ctx }) {
     const [updated] = await ctx.tx
@@ -61,6 +74,12 @@ export const updateOwnProfile = command({
       .where(and(eq(users.id, ctx.actor.id), eq(users.status, "active")))
       .returning({ id: users.id });
     if (!updated) throw notFound("identity.user_not_found");
+    if (input.phone !== undefined || input.birthDate !== undefined) {
+      await writeOwnProfile(ctx, {
+        ...(input.phone === undefined ? {} : { phone: input.phone }),
+        ...(input.birthDate === undefined ? {} : { birthDate: input.birthDate }),
+      });
+    }
     await ctx.audit.record({
       action: IDENTITY_AUDIT.profileUpdated,
       entityType: "user",
@@ -70,6 +89,8 @@ export const updateOwnProfile = command({
         userId: ctx.actor.id,
         nameChanged: input.name !== undefined,
         localeChanged: input.locale !== undefined,
+        phoneChanged: input.phone !== undefined,
+        birthDateChanged: input.birthDate !== undefined,
       },
     });
   },

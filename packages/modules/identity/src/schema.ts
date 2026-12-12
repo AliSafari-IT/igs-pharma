@@ -5,6 +5,8 @@ import {
   boolean,
   check,
   customType,
+  date,
+  doublePrecision,
   index,
   integer,
   pgSchema,
@@ -439,6 +441,109 @@ export const fieldIntakes = identity.table(
     check(
       "field_intakes_user_check",
       sql`(status IN ('activated', 'existing')) = (user_id IS NOT NULL)`,
+    ),
+  ],
+);
+
+/**
+ * A customer's own details beyond the name and language on `users` (account-details work): the
+ * phone number used to prefill checkout and an optional date of birth, asked for pharmacist advice
+ * and products with an age limit, never required. One row per customer, made on the first save;
+ * deleted with the account. `banner_snoozed_until`: "Later" on the complete-your-details banner.
+ */
+export const PHONE_PATTERN = /^\+?[0-9]{6,15}$/;
+export const ADDRESS_COUNTRY = "BE";
+export const ADDRESS_POSTAL_CODE_PATTERN = /^[1-9][0-9]{3}$/;
+export const ADDRESS_LIMITS = { label: 40, street: 100, number: 10, box: 10, city: 80 } as const;
+/** At most this many saved addresses per customer. */
+export const ADDRESS_MAX = 10;
+export const GEOCODE_STATUSES = ["pending", "ok", "not_found", "failed"] as const;
+export type GeocodeStatus = (typeof GEOCODE_STATUSES)[number];
+
+export const customerProfiles = identity.table(
+  "customer_profiles",
+  {
+    userId: uuid("user_id")
+      .primaryKey()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Separators removed: `+32470123456`. */
+    phone: text("phone"),
+    birthDate: date("birth_date", { mode: "string" }),
+    bannerSnoozedUntil: timestamp("banner_snoozed_until", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  () => [
+    check("customer_profiles_phone_check", sql.raw(`phone ~ '${PHONE_PATTERN.source}'`)),
+    check("customer_profiles_birth_date_check", sql`birth_date >= DATE '1900-01-01'`),
+  ],
+);
+
+/**
+ * A customer's saved addresses (Belgium only, like home delivery). At most one primary per customer
+ * (partial unique index); the first one saved becomes it. Coordinates come later, from a worker job
+ * (no outside call inside a command, D-019): `geocode_status` starts `pending` and goes back to it
+ * whenever the location changes. An order never points here: it keeps its own copy
+ * (`orders.order_addresses`), so deleting an address never touches an order. Deleted with the account.
+ */
+export const customerAddresses = identity.table(
+  "customer_addresses",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    label: text("label"),
+    street: text("street").notNull(),
+    houseNumber: text("house_number").notNull(),
+    box: text("box"),
+    postalCode: text("postal_code").notNull(),
+    city: text("city").notNull(),
+    country: text("country").default(ADDRESS_COUNTRY).notNull(),
+    isPrimary: boolean("is_primary").default(false).notNull(),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    geocodeStatus: text("geocode_status").$type<GeocodeStatus>().default("pending").notNull(),
+    geocodedAt: timestamp("geocoded_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("customer_addresses_user_id_idx").on(t.userId),
+    uniqueIndex("customer_addresses_one_primary").on(t.userId).where(sql`is_primary`),
+    check(
+      "customer_addresses_label_check",
+      sql.raw(`char_length(label) BETWEEN 1 AND ${ADDRESS_LIMITS.label}`),
+    ),
+    check(
+      "customer_addresses_street_check",
+      sql.raw(`char_length(street) BETWEEN 1 AND ${ADDRESS_LIMITS.street}`),
+    ),
+    check(
+      "customer_addresses_number_check",
+      sql.raw(`char_length(house_number) BETWEEN 1 AND ${ADDRESS_LIMITS.number}`),
+    ),
+    check(
+      "customer_addresses_box_check",
+      sql.raw(`char_length(box) BETWEEN 1 AND ${ADDRESS_LIMITS.box}`),
+    ),
+    check(
+      "customer_addresses_postal_code_check",
+      sql.raw(`postal_code ~ '${ADDRESS_POSTAL_CODE_PATTERN.source}'`),
+    ),
+    check(
+      "customer_addresses_city_check",
+      sql.raw(`char_length(city) BETWEEN 1 AND ${ADDRESS_LIMITS.city}`),
+    ),
+    check("customer_addresses_country_check", sql.raw(`country = '${ADDRESS_COUNTRY}'`)),
+    check("customer_addresses_geocode_status_check", oneOf("geocode_status", GEOCODE_STATUSES)),
+    // coordinates exactly when geocoding found the address, and inside the valid ranges
+    check(
+      "customer_addresses_coordinates_check",
+      sql`(geocode_status = 'ok') = (latitude IS NOT NULL AND longitude IS NOT NULL)
+        AND (latitude IS NULL) = (longitude IS NULL)
+        AND (latitude IS NULL OR latitude BETWEEN -90 AND 90)
+        AND (longitude IS NULL OR longitude BETWEEN -180 AND 180)`,
     ),
   ],
 );

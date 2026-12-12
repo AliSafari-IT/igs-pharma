@@ -342,6 +342,9 @@ describe("registerAuditActions", () => {
       "identity.field_intake.cancelled",
       "identity.field_intake.activated",
       "identity.customer.viewed",
+      "identity.address.saved",
+      "identity.address.primary_set",
+      "identity.address.removed",
     ]);
   });
 });
