@@ -104,7 +104,10 @@ export function HelpNav({
   );
 }
 
-/** "Still have a question?": the pharmacy's phone and e-mail, and who to call when it is closed. */
+/**
+ * "Still have a question?": the pharmacy's phone and e-mail (left out while the details are still
+ * stand-ins), and who to call when it is closed.
+ */
 export function HelpContactCard({
   copy,
   identity,
@@ -125,20 +128,23 @@ export function HelpContactCard({
           {ui.stillNeedHelp}
         </h2>
         <p className="mt-1 text-[var(--color-text-muted)]">{ui.stillNeedHelpText}</p>
-        <div className="mt-4 flex flex-wrap gap-3">
-          <a
-            href={`tel:${tel}`}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 font-semibold text-[var(--color-on-primary)] no-underline hover:bg-[var(--color-primary-hover)]"
-          >
-            {ui.callUs} · {identity.phone}
-          </a>
-          <a
-            href={`mailto:${identity.email}`}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[var(--color-primary)] px-5 font-semibold text-[var(--color-primary)] no-underline hover:bg-[var(--color-primary-subtle)]"
-          >
-            {ui.mailUs}
-          </a>
-        </div>
+        {/* stand-in details are not a number to call or an address to write to */}
+        {identity.isPlaceholder ? null : (
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href={`tel:${tel}`}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 font-semibold text-[var(--color-on-primary)] no-underline hover:bg-[var(--color-primary-hover)]"
+            >
+              {ui.callUs} · {identity.phone}
+            </a>
+            <a
+              href={`mailto:${identity.email}`}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-full border-2 border-[var(--color-primary)] px-5 font-semibold text-[var(--color-primary)] no-underline hover:bg-[var(--color-primary-subtle)]"
+            >
+              {ui.mailUs}
+            </a>
+          </div>
+        )}
         <p className="mt-4 text-sm">
           <span className="font-semibold">{ui.emergency}: </span>
           {ui.emergencyText}

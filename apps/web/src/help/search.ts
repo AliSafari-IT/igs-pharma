@@ -143,7 +143,7 @@ export function searchHelp(
   const asked = tokens(query);
   if (normalize(query).replace(/ /g, "").length < 2 || asked.length === 0) return [];
   const phrase = normalize(query);
-  const hits: HelpSearchHit[] = [];
+  const hits: (HelpSearchHit & { readonly found: number })[] = [];
   for (const { doc, fields } of index) {
     let score = 0;
     let found = 0;
@@ -161,9 +161,13 @@ export function searchHelp(
     score *= found / asked.length;
     if (found === asked.length) score += 5;
     if (asked.length > 1 && normalize(doc.title).includes(phrase)) score += 15;
-    hits.push({ slug: doc.slug, score, snippet: snippet(doc, asked) });
+    hits.push({ slug: doc.slug, score, found, snippet: snippet(doc, asked) });
   }
-  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+  // every word found goes first, then the most words found, then the score
+  return hits
+    .sort((a, b) => b.found - a.found || b.score - a.score)
+    .slice(0, limit)
+    .map(({ found: _found, ...hit }) => hit);
 }
 
 /** About 140 characters of the body around the first typed word, or the summary. */
@@ -194,7 +198,7 @@ export function highlightRanges(text: string, query: string): [number, number][]
       const start = match.index ?? 0;
       if (word === q || (q.length >= 2 && word.startsWith(q))) {
         // highlight just the typed part of a longer word
-        const length = word === q ? match[0].length : Math.min(q.length, match[0].length);
+        const length = word === q ? match[0].length : originalLength(match[0], q.length);
         ranges.push([start, start + length]);
         break;
       }
@@ -205,4 +209,16 @@ export function highlightRanges(text: string, query: string): [number, number][]
     }
   }
   return ranges;
+}
+
+/** How many characters of `word` it takes to make `normalized` characters once normalized. */
+function originalLength(word: string, normalized: number): number {
+  let taken = 0;
+  let length = 0;
+  for (const char of word) {
+    if (taken >= normalized) break;
+    taken += normalize(char).length;
+    length += char.length;
+  }
+  return length;
 }

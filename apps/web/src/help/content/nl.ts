@@ -208,7 +208,17 @@ export const nl: HelpCopy = {
       blocks: [
         {
           type: "p",
-          text: "De website past zich aan je scherm aan. Op een telefoon geeft een menu onderaan je met één tik **Winkel**, **Zoeken**, **Mandje** en **Account**.",
+          text: "De website past zich aan je scherm aan. Op een telefoon geeft een menu onderaan je met één tik **Winkel** en **Zoeken**.",
+        },
+        {
+          type: "p",
+          text: "Ook je **Mandje** staat daar.",
+          when: "cart",
+        },
+        {
+          type: "p",
+          text: "En ook je **Account**.",
+          when: "accounts",
         },
         { type: "h", text: "De IGS-Pharma-app voor Android" },
         {
@@ -466,6 +476,18 @@ export const nl: HelpCopy = {
             "**Je gegevens**: je naam, e-mailadres en telefoonnummer.",
             "Druk op **Bestelling plaatsen**. Je betaalt in de volgende stap.",
           ],
+          when: "homeDelivery",
+        },
+        {
+          type: "steps",
+          items: [
+            "Druk in je mandje op **Afrekenen**. We houden de producten nu voor je opzij.",
+            "**Je bestelling**: controleer de producten en het totaal.",
+            "**Afhalen**: je haalt je bestelling gratis af in de apotheek.",
+            "**Je gegevens**: je naam, e-mailadres en telefoonnummer.",
+            "Druk op **Bestelling plaatsen**. Je betaalt in de volgende stap.",
+          ],
+          when: "!homeDelivery",
         },
         {
           type: "p",
@@ -483,6 +505,12 @@ export const nl: HelpCopy = {
               q: "“De bezorgprijs is gewijzigd terwijl u bestelde”?",
               a: "De apotheek heeft intussen haar leveringsprijzen aangepast. Bekijk het nieuwe bedrag en bevestig opnieuw.",
             },
+          ],
+          when: "homeDelivery",
+        },
+        {
+          type: "faq",
+          items: [
             {
               q: "“Deze bestelling werd vervangen door een nieuwere”?",
               a: "Je bent opnieuw begonnen met afrekenen, bijvoorbeeld in een ander tabblad. Alleen het nieuwste telt: ga terug naar je mandje.",
@@ -634,7 +662,7 @@ export const nl: HelpCopy = {
         {
           type: "steps",
           items: [
-            "Kies bij het afrekenen **Afhalen in de apotheek**. Dat is altijd gratis.",
+            "Kies bij het afrekenen **Afhalen in de apotheek** als je een keuze krijgt. Dat is altijd gratis.",
             "Wacht op onze e-mail: “Klaar om af te halen”.",
             "Kom tijdens de openingsuren naar de apotheek en geef je bestelnummer.",
           ],

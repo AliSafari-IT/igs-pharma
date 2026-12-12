@@ -209,7 +209,17 @@ export const fr: HelpCopy = {
       blocks: [
         {
           type: "p",
-          text: "Le site s'adapte à votre écran. Sur un téléphone, un menu en bas vous donne **Boutique**, **Rechercher**, **Panier** et **Compte** en un geste.",
+          text: "Le site s'adapte à votre écran. Sur un téléphone, un menu en bas vous donne **Boutique** et **Rechercher** en un geste.",
+        },
+        {
+          type: "p",
+          text: "Votre **Panier** s'y trouve aussi.",
+          when: "cart",
+        },
+        {
+          type: "p",
+          text: "Ainsi que votre **Compte**.",
+          when: "accounts",
         },
         { type: "h", text: "L'application IGS-Pharma pour Android" },
         {
@@ -468,6 +478,18 @@ export const fr: HelpCopy = {
             "**Vos coordonnées** : nom, adresse e-mail et numéro de téléphone.",
             "Appuyez sur **Passer la commande**. Vous payez à l'étape suivante.",
           ],
+          when: "homeDelivery",
+        },
+        {
+          type: "steps",
+          items: [
+            "Dans votre panier, appuyez sur **Commander**. Nous réservons alors les produits pour vous.",
+            "**Votre commande** : vérifiez les produits et le total.",
+            "**Retrait** : vous retirez gratuitement votre commande à la pharmacie.",
+            "**Vos coordonnées** : nom, adresse e-mail et numéro de téléphone.",
+            "Appuyez sur **Passer la commande**. Vous payez à l'étape suivante.",
+          ],
+          when: "!homeDelivery",
         },
         {
           type: "p",
@@ -485,6 +507,12 @@ export const fr: HelpCopy = {
               q: "« Le prix de livraison a changé pendant votre commande » ?",
               a: "La pharmacie a entre-temps modifié ses prix de livraison. Vérifiez le nouveau montant et confirmez à nouveau.",
             },
+          ],
+          when: "homeDelivery",
+        },
+        {
+          type: "faq",
+          items: [
             {
               q: "« Cette commande a été remplacée par une plus récente » ?",
               a: "Vous avez recommencé, par exemple dans un autre onglet. Seule la plus récente compte : retournez à votre panier.",
@@ -637,7 +665,7 @@ export const fr: HelpCopy = {
         {
           type: "steps",
           items: [
-            "Lors de la commande, choisissez **Retrait à la pharmacie**. C'est toujours gratuit.",
+            "Lors de la commande, choisissez **Retrait à la pharmacie** si un choix vous est proposé. C'est toujours gratuit.",
             "Attendez notre e-mail : « Prête à être retirée ».",
             "Venez à la pharmacie pendant les heures d'ouverture et donnez votre numéro de commande.",
           ],

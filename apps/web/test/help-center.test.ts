@@ -182,4 +182,32 @@ describe("the Help Center's search", () => {
       ),
     ).toEqual(["sécurisé"]);
   });
+
+  it("puts an article with every word typed before one with only some", () => {
+    const hits = searchHelp(index("en"), "igs pharma often");
+    expect(hits[0]?.slug).toBe("mobile-app");
+  });
+
+  it("highlights just the typed letters of a word with ß", () => {
+    expect(highlightRanges("Straße", "strass").map(([s, e]) => "Straße".slice(s, e))).toEqual([
+      "Straß",
+    ]);
+  });
+});
+
+describe("the Help Center follows the shop's switches in its steps", () => {
+  it("names only the phone tabs that exist", () => {
+    const text = articleText(HELP_COPY.en.articles["mobile-app"], ALL_OFF);
+    expect(text).not.toContain("Cart");
+    expect(text).not.toContain("Account");
+    expect(articleText(HELP_COPY.en.articles["mobile-app"], ALL_ON)).toContain("Cart");
+  });
+
+  it("offers no delivery choice at checkout while home delivery is off", () => {
+    const pickupOnly = { ...ALL_ON, homeDelivery: false };
+    expect(articleText(HELP_COPY.en.articles["place-order"], pickupOnly)).not.toContain("delivery");
+    expect(articleText(HELP_COPY.en.articles["place-order"], ALL_ON)).toContain(
+      "Pickup or delivery",
+    );
+  });
 });

@@ -208,7 +208,17 @@ export const de: HelpCopy = {
       blocks: [
         {
           type: "p",
-          text: "Die Website passt sich Ihrem Bildschirm an. Auf dem Handy finden Sie unten ein Menü mit **Shop**, **Suche**, **Warenkorb** und **Konto**, mit einem Tipp erreichbar.",
+          text: "Die Website passt sich Ihrem Bildschirm an. Auf dem Handy finden Sie unten ein Menü mit **Shop** und **Suche**, mit einem Tipp erreichbar.",
+        },
+        {
+          type: "p",
+          text: "Auch Ihr **Warenkorb** ist dort.",
+          when: "cart",
+        },
+        {
+          type: "p",
+          text: "Ebenso Ihr **Konto**.",
+          when: "accounts",
         },
         { type: "h", text: "Die IGS-Pharma-App für Android" },
         {
@@ -470,6 +480,18 @@ export const de: HelpCopy = {
             "**Ihre Angaben**: Name, E-Mail-Adresse und Telefonnummer.",
             "Drücken Sie **Bestellung aufgeben**. Bezahlt wird im nächsten Schritt.",
           ],
+          when: "homeDelivery",
+        },
+        {
+          type: "steps",
+          items: [
+            "Drücken Sie im Warenkorb **Zur Kasse**. Wir halten die Produkte jetzt für Sie zurück.",
+            "**Ihre Bestellung**: Prüfen Sie die Produkte und die Summe.",
+            "**Abholung**: Sie holen Ihre Bestellung kostenlos in der Apotheke ab.",
+            "**Ihre Angaben**: Name, E-Mail-Adresse und Telefonnummer.",
+            "Drücken Sie **Bestellung aufgeben**. Bezahlt wird im nächsten Schritt.",
+          ],
+          when: "!homeDelivery",
         },
         {
           type: "p",
@@ -487,6 +509,12 @@ export const de: HelpCopy = {
               q: "„Der Lieferpreis hat sich während Ihrer Bestellung geändert“?",
               a: "Die Apotheke hat inzwischen ihre Lieferpreise angepasst. Prüfen Sie den neuen Betrag und bestätigen Sie erneut.",
             },
+          ],
+          when: "homeDelivery",
+        },
+        {
+          type: "faq",
+          items: [
             {
               q: "„Diese Bestellung wurde durch eine neuere ersetzt“?",
               a: "Sie haben die Kasse erneut geöffnet, etwa in einem anderen Tab. Nur der neueste zählt: Gehen Sie zurück zum Warenkorb.",
@@ -639,7 +667,7 @@ export const de: HelpCopy = {
         {
           type: "steps",
           items: [
-            "Wählen Sie an der Kasse **Abholung in der Apotheke**. Das ist immer kostenlos.",
+            "Wählen Sie an der Kasse **Abholung in der Apotheke**, wenn Sie die Wahl haben. Das ist immer kostenlos.",
             "Warten Sie auf unsere E-Mail: „Abholbereit“.",
             "Kommen Sie während der Öffnungszeiten in die Apotheke und nennen Sie Ihre Bestellnummer.",
           ],

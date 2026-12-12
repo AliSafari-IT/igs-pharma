@@ -189,7 +189,17 @@ export const en: HelpCopy = {
       blocks: [
         {
           type: "p",
-          text: "The website adapts to your screen. On a phone, a menu at the bottom gives you **Shop**, **Search**, **Cart** and **Account** with one tap.",
+          text: "The website adapts to your screen. On a phone, a menu at the bottom gives you **Shop** and **Search** with one tap.",
+        },
+        {
+          type: "p",
+          text: "Your **Cart** is there too.",
+          when: "cart",
+        },
+        {
+          type: "p",
+          text: "So is your **Account**.",
+          when: "accounts",
         },
         { type: "h", text: "The IGS-Pharma app for Android" },
         {
@@ -439,6 +449,18 @@ export const en: HelpCopy = {
             "**Your details**: your name, e-mail address and phone number.",
             "Press **Place order**. You pay in the next step.",
           ],
+          when: "homeDelivery",
+        },
+        {
+          type: "steps",
+          items: [
+            "In your cart, press **Checkout**. We now hold the products for you.",
+            "**Your order**: check the products and the total.",
+            "**Pickup**: you collect your order at the pharmacy, free of charge.",
+            "**Your details**: your name, e-mail address and phone number.",
+            "Press **Place order**. You pay in the next step.",
+          ],
+          when: "!homeDelivery",
         },
         {
           type: "p",
@@ -456,6 +478,12 @@ export const en: HelpCopy = {
               q: "“The delivery price changed while you were ordering”?",
               a: "The pharmacy updated its delivery prices meanwhile. Check the new amount and confirm again.",
             },
+          ],
+          when: "homeDelivery",
+        },
+        {
+          type: "faq",
+          items: [
             {
               q: "“This checkout was replaced by a newer one”?",
               a: "You started checkout again, for example in another tab. Only the newest one counts: go back to your cart.",
@@ -597,7 +625,7 @@ export const en: HelpCopy = {
         {
           type: "steps",
           items: [
-            "At checkout, choose **Pickup at the pharmacy**. It is always free.",
+            "At checkout, choose **Pickup at the pharmacy** when you are offered a choice. It is always free.",
             "Wait for our e-mail: “Ready for pickup”.",
             "Come to the pharmacy during opening hours and give your order number.",
           ],

@@ -70,6 +70,7 @@ export function HelpSearch({ locale, docs, labels, initialQuery = "", size = "he
   const inputRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const keepClosed = useRef(false);
   const id = useId();
 
   const index = useMemo(() => buildIndex(docs), [docs]);
@@ -109,7 +110,8 @@ export function HelpSearch({ locale, docs, labels, initialQuery = "", size = "he
       if (first) {
         event.preventDefault();
         setOpen(true);
-        first.focus();
+        // a closed panel is `hidden` until React shows it again: focus once it is visible
+        requestAnimationFrame(() => first.focus());
       }
     } else if (event.key === "Escape") {
       if (open) {
@@ -134,8 +136,11 @@ export function HelpSearch({ locale, docs, labels, initialQuery = "", size = "he
       else all[at - 1]?.focus();
     } else if (event.key === "Escape") {
       event.preventDefault();
-      setOpen(false);
+      // back to the field without its focus opening the panel again
+      keepClosed.current = true;
       inputRef.current?.focus();
+      keepClosed.current = false;
+      setOpen(false);
     }
   }
 
@@ -200,7 +205,9 @@ export function HelpSearch({ locale, docs, labels, initialQuery = "", size = "he
             setQuery(event.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            if (!keepClosed.current) setOpen(true);
+          }}
           onKeyDown={onFieldKey}
           className={`w-full rounded-full border-2 border-[var(--color-border-strong)] bg-[var(--color-bg)] text-[var(--color-text)] shadow-[var(--shadow-card)] placeholder:text-[var(--color-text-muted)] focus-visible:border-[var(--color-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus)] [&::-webkit-search-cancel-button]:hidden ${
             hero
