@@ -12,6 +12,7 @@ import {
   productIdOf,
   quantityOf,
   resultOfCode,
+  shortProductIds,
 } from "../../../lib/cart-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { requestOrigin } from "../../../server/customer";
@@ -29,12 +30,14 @@ const text = (form: FormData, name: string) => {
 };
 
 /**
- * `redirect` throws, so it is always called OUTSIDE a try block. A `stockShort` names its line with
- * `&product=` (a product id, nothing personal), so the page can say which product it is.
+ * `redirect` throws, so it is always called OUTSIDE a try block. A `stockShort` names its product
+ * with `&product=`, a `short` checkout refusal its products with `&products=` (product ids only,
+ * never a stock count, nothing personal), so the page can say which products they are.
  */
-function back(locale: string, result: CartResult, productId?: string | null): never {
-  const product = result === "stockShort" && productId ? `&product=${productId}` : "";
-  redirect(`/${locale}/cart?result=${result}${product}`);
+function back(locale: string, result: CartResult, productIds: readonly string[] = []): never {
+  const key = result === "stockShort" ? "product" : result === "short" ? "products" : null;
+  const ids = key ? productIds.slice(0, key === "product" ? 1 : undefined).join(",") : "";
+  redirect(`/${locale}/cart?result=${result}${key && ids ? `&${key}=${ids}` : ""}`);
 }
 
 /** "Add to cart" on a product page: one more of it, up to the per-order limit. */
@@ -62,7 +65,7 @@ export async function addToCart(form: FormData): Promise<void> {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
   }
-  back(locale, result, productId);
+  back(locale, result, productId ? [productId] : []);
 }
 
 /**
@@ -88,7 +91,7 @@ export async function updateCartLine(form: FormData): Promise<void> {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
   }
-  back(locale, result, productId);
+  back(locale, result, productId ? [productId] : []);
 }
 
 /**
@@ -102,6 +105,7 @@ export async function startCheckoutAction(form: FormData): Promise<void> {
   if (actor.type === "anonymous" && !token) back(locale, "empty");
   let checkoutId: string | null = null;
   let result: CartResult = "failed";
+  let refused: string[] = [];
   try {
     ({ checkoutId } = await startCheckout({ cartToken: token, locale }, actor, {
       origin: await requestOrigin(),
@@ -109,8 +113,11 @@ export async function startCheckoutAction(form: FormData): Promise<void> {
   } catch (error) {
     if (!isDomainError(error)) throw error;
     result = resultOfCode(error.code);
+    const products = error.details?.["products"];
+    // the ids the refusal named, so the cart lists exactly those; the counts are dropped
+    if (result === "short") refused = shortProductIds(typeof products === "string" ? products : "");
   }
-  if (!checkoutId) back(locale, result);
+  if (!checkoutId) back(locale, result, refused);
   redirect(`/${locale}/checkout/${checkoutId}`);
 }
 

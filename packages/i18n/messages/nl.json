@@ -341,6 +341,7 @@
     "resultShort": "Er is niet genoeg voorraad voor deze producten. Verlaag het aantal of verwijder ze.",
     "resultStockShort": "Er is niet genoeg voorraad voor dat aantal. Je winkelmandje is niet gewijzigd.",
     "resultStockShortNamed": "Er is niet genoeg voorraad van {name} voor dat aantal. Je winkelmandje bevat er nog {quantity}.",
+    "resultStockShortNew": "Er is niet genoeg voorraad van {name} om het aan je winkelmandje toe te voegen.",
     "lineShort": "Niet genoeg voorraad voor dit aantal. Kies er minder.",
     "lineOut": "Momenteel niet op voorraad. Verwijder het om de rest te bestellen.",
     "checkoutBlocked": "Verlaag of verwijder de gemarkeerde producten om af te rekenen.",

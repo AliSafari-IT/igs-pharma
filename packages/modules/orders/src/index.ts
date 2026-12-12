@@ -39,6 +39,7 @@ export {
   type CartLineView,
   type CartView,
   attachCart,
+  cartProductNames,
   getCart,
   newCartToken,
   setCartLine,

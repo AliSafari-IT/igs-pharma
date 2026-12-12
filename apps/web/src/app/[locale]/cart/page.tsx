@@ -1,11 +1,23 @@
 import { getFeatureFlags } from "@igs/config/feature-flags";
-import { type CartView, type DeliveryQuote, getCart, getDeliveryQuote } from "@igs/module-orders";
+import {
+  type CartView,
+  type DeliveryQuote,
+  cartProductNames,
+  getCart,
+  getDeliveryQuote,
+} from "@igs/module-orders";
 import { logger } from "@igs/observability/logger";
 import { Alert, Button, EmptyState, Label, Link, Price, Select, formatPrice } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 
 import { StorefrontFrame } from "../../../components/storefront-frame";
-import { isSuccessResult, productOf, resultMessageKey, resultOf } from "../../../lib/cart-area";
+import {
+  isSuccessResult,
+  productOf,
+  productsOf,
+  resultMessageKey,
+  resultOf,
+} from "../../../lib/cart-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { INTL_LOCALE, localeOf } from "../../../server/storefront";
 import { startCheckoutAction, updateCartLine } from "./actions";
@@ -38,15 +50,31 @@ export default async function CartPage({ params, searchParams }: Props) {
   const query = await searchParams;
   const result = resultOf(query);
   const resultProductId = productOf(query);
+  // the products the message is about: the refused raise or add, or what checkout found short
+  const refusedIds =
+    result === "stockShort" && resultProductId
+      ? [resultProductId]
+      : result === "short"
+        ? productsOf(query)
+        : [];
   const t = await getTranslations({ locale, namespace: "cart" });
   const intl = INTL_LOCALE[locale];
 
   let cart: CartView | null = null;
   // what home delivery would cost this basket (igs-pharma#202); `null` while it is off
   let quote: DeliveryQuote | null = null;
+  // names of the refused products, from the cart's lines or, for one not in the cart, the catalogue
+  const names = new Map<string, string>();
   try {
     const { actor, token } = await cartActor();
     cart = await getCart({ cartToken: token, locale }, actor);
+    for (const line of cart.lines) if (line.name) names.set(line.productId, line.name);
+    const missing = refusedIds.filter((id) => !names.has(id));
+    if (missing.length > 0) {
+      for (const [id, name] of await cartProductNames({ productIds: missing, locale }, actor)) {
+        names.set(id, name);
+      }
+    }
     if (getFeatureFlags().homeDelivery) {
       quote = await getDeliveryQuote({ itemsTotalCents: cart.totalCents }, actor);
     }
@@ -58,12 +86,23 @@ export default async function CartPage({ params, searchParams }: Props) {
   const shortLines = (cart?.lines ?? []).filter(
     (line) => line.sellable && line.stock !== null && line.stock !== "enough",
   );
+  // a checkout refusal lists the products it named; an older link without them, today's short lines
+  const shortNames: [string, string][] =
+    refusedIds.length > 0
+      ? refusedIds.flatMap((id): [string, string][] => {
+          const name = names.get(id);
+          return name ? [[id, name]] : [];
+        })
+      : shortLines.flatMap((line): [string, string][] =>
+          line.name ? [[line.productId, line.name]] : [],
+        );
   const resultTitle = (): string => {
     if (result !== "stockShort") return t(resultMessageKey(result ?? "failed"));
     const line = cart?.lines.find((l) => l.productId === resultProductId);
-    return line?.name
-      ? t("resultStockShortNamed", { name: line.name, quantity: line.quantity })
-      : t("resultStockShort");
+    const name = resultProductId ? names.get(resultProductId) : undefined;
+    if (line && name) return t("resultStockShortNamed", { name, quantity: line.quantity });
+    // an "Add to cart" refused: the product is not in the cart, so no quantity to tell
+    return name ? t("resultStockShortNew", { name }) : t("resultStockShort");
   };
 
   return (
@@ -79,10 +118,10 @@ export default async function CartPage({ params, searchParams }: Props) {
             title={resultTitle()}
             data-testid={`cart-result-${result}`}
           >
-            {result === "short" && shortLines.length > 0 ? (
+            {result === "short" && shortNames.length > 0 ? (
               <ul className="list-disc pl-5" data-testid="cart-short-names">
-                {shortLines.map((line) => (
-                  <li key={line.productId}>{line.name}</li>
+                {shortNames.map(([id, name]) => (
+                  <li key={id}>{name}</li>
                 ))}
               </ul>
             ) : null}

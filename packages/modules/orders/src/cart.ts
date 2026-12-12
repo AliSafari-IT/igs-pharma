@@ -231,6 +231,25 @@ export const getCart = query({
   },
 });
 
+/**
+ * The names of these products in the asked locale, for a cart message about a product that is not
+ * (or no longer) a line of the cart, e.g. an "Add to cart" refused for stock. Only storefront-sellable
+ * products are answered; anything else is simply absent. Names are public, so this is `public`.
+ */
+export const cartProductNames = query({
+  name: "orders.cart.product_names",
+  input: z.object({
+    productIds: z.array(z.uuid()).max(CART_MAX_LINES),
+    locale: z.enum(ORDER_LOCALES).default("nl"),
+  }),
+  permission: "public",
+  async handler({ input, ctx }): Promise<ReadonlyMap<string, string>> {
+    if (input.productIds.length === 0) return new Map();
+    const facts = await sellableFacts(ctx.tx, [...new Set(input.productIds)], input.locale);
+    return new Map(facts.map((fact) => [fact.id, fact.name]));
+  },
+});
+
 // ── change ───────────────────────────────────────────────────────────────────────────────────────
 
 /**

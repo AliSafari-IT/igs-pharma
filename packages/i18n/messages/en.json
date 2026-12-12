@@ -341,6 +341,7 @@
     "resultShort": "There is not enough stock for these products. Lower the quantity or remove them.",
     "resultStockShort": "There is not enough stock for that quantity. Your cart was not changed.",
     "resultStockShortNamed": "There is not enough stock of {name} for that quantity. Your cart still has {quantity}.",
+    "resultStockShortNew": "There is not enough stock of {name} to add it to your cart.",
     "lineShort": "Not enough in stock for this quantity. Choose fewer.",
     "lineOut": "Out of stock at the moment. Remove it to order the rest.",
     "checkoutBlocked": "Lower or remove the products marked above to check out.",

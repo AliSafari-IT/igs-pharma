@@ -24,6 +24,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   CHECKOUT_HOLD_MINUTES,
+  cartProductNames,
   getCart,
   getCheckout,
   getOrder,
@@ -187,6 +188,18 @@ describe("stock in the cart (igs-pharma#116)", () => {
         )
       ).code,
     ).toBe("orders.cart_stock_short");
+  });
+
+  it("names products that are not in the cart, sellable ones only", async () => {
+    const productId = await product({ stock: 0 });
+    const archived = await product();
+    await setProductStatusRegulated({ productId: archived, status: "archived" }, pharmacist);
+    const names = await cartProductNames(
+      { productIds: [productId, archived], locale: "fr" },
+      guest(),
+    );
+    expect([...names.keys()]).toEqual([productId]);
+    expect(names.get(productId)).toMatch(/^Produit /);
   });
 
   it("counts the shopper's own open checkout as theirs, not as someone else's hold", async () => {

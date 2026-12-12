@@ -341,6 +341,7 @@
     "resultShort": "Le stock est insuffisant pour ces produits. Réduisez la quantité ou retirez-les.",
     "resultStockShort": "Le stock est insuffisant pour cette quantité. Votre panier n’a pas été modifié.",
     "resultStockShortNamed": "Le stock de {name} est insuffisant pour cette quantité. Votre panier en contient toujours {quantity}.",
+    "resultStockShortNew": "Le stock de {name} est insuffisant pour l’ajouter à votre panier.",
     "lineShort": "Stock insuffisant pour cette quantité. Choisissez-en moins.",
     "lineOut": "En rupture de stock pour le moment. Retirez-le pour commander le reste.",
     "checkoutBlocked": "Réduisez ou retirez les produits signalés ci-dessus pour commander.",

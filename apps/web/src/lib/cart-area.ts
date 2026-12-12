@@ -92,6 +92,27 @@ export function productOf(params: Readonly<Record<string, string | string[] | un
   return typeof value === "string" ? productIdOf(value) : null;
 }
 
+/**
+ * The product ids of a refused checkout (`orders.checkout_short` details: `id:available,…`), the
+ * availability counts stripped so no stock level reaches the URL. At most `CART_MAX_IDS`.
+ */
+export function shortProductIds(details: string | undefined): string[] {
+  return (details ?? "")
+    .split(",")
+    .map((entry) => productIdOf(entry.split(":")[0] ?? ""))
+    .filter((id): id is string => id !== null)
+    .slice(0, CART_MAX_IDS);
+}
+
+/** `?products=` from the URL (the products a `short` checkout refusal named), or `[]`. */
+export function productsOf(params: Readonly<Record<string, string | string[] | undefined>>) {
+  const value = params["products"];
+  return typeof value === "string" ? shortProductIds(value) : [];
+}
+
+/** As many product ids as a cart can hold lines (CART_MAX_LINES of @igs/module-orders). */
+const CART_MAX_IDS = 30;
+
 /** A quantity from a form: a whole number from 0 to 100, else `null`. */
 export function quantityOf(value: FormDataEntryValue | null): number | null {
   if (typeof value !== "string" || !/^[0-9]{1,3}$/.test(value)) return null;

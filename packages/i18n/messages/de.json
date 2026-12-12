@@ -341,6 +341,7 @@
     "resultShort": "Für diese Produkte ist nicht genug Vorrat da. Verringern Sie die Menge oder entfernen Sie sie.",
     "resultStockShort": "Für diese Menge ist nicht genug Vorrat da. Ihr Warenkorb wurde nicht geändert.",
     "resultStockShortNamed": "Von {name} ist für diese Menge nicht genug Vorrat da. Ihr Warenkorb enthält weiterhin {quantity}.",
+    "resultStockShortNew": "Von {name} ist nicht genug Vorrat da, um es in Ihren Warenkorb zu legen.",
     "lineShort": "Für diese Menge ist nicht genug Vorrat da. Wählen Sie weniger.",
     "lineOut": "Derzeit nicht vorrätig. Entfernen Sie es, um den Rest zu bestellen.",
     "checkoutBlocked": "Verringern oder entfernen Sie die oben markierten Produkte, um zur Kasse zu gehen.",
