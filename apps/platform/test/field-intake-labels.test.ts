@@ -90,11 +90,11 @@ describe("labels", () => {
   });
 
   it("the audit trail names the intake actions and links back to the page", () => {
-    expect(actionLabel("identity.field_intake.registered")).toBe("Customer invited (field intake)");
+    expect(actionLabel("identity.field_intake.registered")).toBe("Customer invited");
     expect(actionLabel("identity.field_intake.activated")).toBe("Invited customer signed up");
-    expect(entityLabel("field_intake")).toBe("Field intake");
+    expect(entityLabel("field_intake")).toBe("Customer invitations");
     expect(entityHref("field_intake", "0190a3b2-0000-7000-8000-000000000001")).toBe(
-      "/field-intake",
+      "/customer-invitations",
     );
   });
 });
@@ -105,12 +105,12 @@ describe("navigation", () => {
     (_roles: readonly string[], permission: Permission) =>
       granted.includes(permission);
 
-  it("Field intake shows under Shop to whoever may invite customers, and to nobody else", () => {
+  it("Customer invitations shows under Shop to whoever may invite customers, and to nobody else", () => {
     const shop = (can: ReturnType<typeof holding>) =>
       visibleNav([], can)
         .find((group) => group.label === "Shop")
         ?.items.map((i) => i.label);
-    expect(shop(holding(PERMISSIONS.customers.invite))).toEqual(["Field intake"]);
+    expect(shop(holding(PERMISSIONS.customers.invite))).toEqual(["Customer invitations"]);
     expect(shop(holding(PERMISSIONS.orders.read))).toEqual(["Orders"]);
   });
 
@@ -126,7 +126,7 @@ describe("navigation", () => {
       "content_editor",
     ]) {
       const items = visibleNav([role]).flatMap((group) => group.items.map((i) => i.href));
-      expect(items, role).toContain("/field-intake");
+      expect(items, role).toContain("/customer-invitations");
     }
   });
 });

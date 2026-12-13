@@ -29,8 +29,12 @@ export const NAV: readonly NavGroup[] = [
       { label: "Orders", href: "/orders", permission: PERMISSIONS.orders.read },
       { label: "Stock", href: "/stock", permission: PERMISSIONS.inventory.stockRead },
       { label: "Recalls", href: "/recalls", permission: PERMISSIONS.inventory.stockRead },
-      // field intake: invite someone at the counter or on the phone to create their account
-      { label: "Field intake", href: "/field-intake", permission: PERMISSIONS.customers.invite },
+      // customer invitations (field intake): invite someone at the counter or on the phone to create their account
+      {
+        label: "Customer invitations",
+        href: "/customer-invitations",
+        permission: PERMISSIONS.customers.invite,
+      },
     ],
   },
   {

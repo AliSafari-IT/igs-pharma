@@ -102,7 +102,7 @@ export default async function CustomersPage({
               <>
                 Everyone with a webshop account. This is personal data: open a customer only when
                 you need to, every visit is recorded. To invite someone at the counter or on the
-                phone, use <Link href="/field-intake">Field intake</Link>.
+                phone, use <Link href="/customer-invitations">Customer invitations</Link>.
               </>
             }
           />

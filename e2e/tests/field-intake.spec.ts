@@ -88,22 +88,22 @@ test.afterAll(async () => {
 
 test.describe.configure({ mode: "serial" });
 
-test("signed out: the Field intake page sends you to sign in", async ({ page }) => {
-  await page.goto(`${PLATFORM}/field-intake`);
+test("signed out: the Customer invitations page sends you to sign in", async ({ page }) => {
+  await page.goto(`${PLATFORM}/customer-invitations`);
   await expect(page).toHaveURL(/\/sign-in$/);
 });
 
 test("an assistant sees the page in the nav; axe clean", async ({ page, context }) => {
   await signIn(context);
-  await page.goto(`${PLATFORM}/field-intake`, { waitUntil: "networkidle" });
-  await expect(page.getByRole("heading", { name: "Field intake", level: 1 })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Field intake" })).toBeVisible();
+  await page.goto(`${PLATFORM}/customer-invitations`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Customer invitations", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Customer invitations" })).toBeVisible();
   await expectAxeClean(page);
 });
 
 test("the form checks itself first: nothing is sent", async ({ page, context }) => {
   await signIn(context);
-  await page.goto(`${PLATFORM}/field-intake`, { waitUntil: "networkidle" });
+  await page.goto(`${PLATFORM}/customer-invitations`, { waitUntil: "networkidle" });
   const form = page.getByTestId("field-intake-form");
   await form.getByLabel("E-mail address").fill("not-an-address");
   await form.getByTestId("field-intake-submit").click();
@@ -116,7 +116,7 @@ test("invite in French: listed as Invited, the mail queued, audited; then cancel
   context,
 }) => {
   await signIn(context);
-  await page.goto(`${PLATFORM}/field-intake`, { waitUntil: "networkidle" });
+  await page.goto(`${PLATFORM}/customer-invitations`, { waitUntil: "networkidle" });
   const form = page.getByTestId("field-intake-form");
   await form.getByLabel("E-mail address").fill(invited);
   await form.getByLabel("Language of the mail").selectOption("fr");
@@ -155,7 +155,7 @@ test("an address that already has an account: no mail, listed as Already a custo
   context,
 }) => {
   await signIn(context);
-  await page.goto(`${PLATFORM}/field-intake`, { waitUntil: "networkidle" });
+  await page.goto(`${PLATFORM}/customer-invitations`, { waitUntil: "networkidle" });
   const form = page.getByTestId("field-intake-form");
   await form.getByLabel("E-mail address").fill(existing);
   await form.getByTestId("field-intake-submit").click();

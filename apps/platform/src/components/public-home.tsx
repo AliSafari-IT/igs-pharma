@@ -92,7 +92,7 @@ export function PublicHome({ webshopUrl }: Props) {
               <WorkCard title="Stock and lots" icon={<StockIcon />}>
                 Count the shelves, adjust stock with a reason, and follow lots and expiry dates.
               </WorkCard>
-              <WorkCard title="Customers and field intake" icon={<PlaneIcon />}>
+              <WorkCard title="Customers and invitations" icon={<PlaneIcon />}>
                 Help customers with their accounts, and invite someone at the counter or on the
                 phone to create theirs.
               </WorkCard>

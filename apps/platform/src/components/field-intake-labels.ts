@@ -1,7 +1,7 @@
 import type { BadgeVariant } from "@igs/ui";
 
 /**
- * What the Field intake page says (the back-office is English-only, D-006): the states of an intake,
+ * What the Customer invitations page says (the back-office is English-only, D-006): the states of an intake,
  * the languages of the invitation mail, the form's own checks and the answers after a submit. Pure,
  * so the page, the form and the tests share one wording.
  */
