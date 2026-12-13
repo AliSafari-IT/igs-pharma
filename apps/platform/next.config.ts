@@ -18,6 +18,11 @@ const config: NextConfig = {
     ];
   },
 
+  // "Field intake" was renamed "Customer invitations": old bookmarks and links keep working
+  async redirects() {
+    return [{ source: "/field-intake", destination: "/customer-invitations", permanent: true }];
+  },
+
   images: {
     remotePatterns: [],
   },

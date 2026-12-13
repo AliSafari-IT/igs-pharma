@@ -179,9 +179,9 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "identity.mfa.removed": "Two-step sign-in removed",
   "identity.owner.bootstrapped": "First owner created",
   "identity.customer.linked": "Customer account linked",
-  "identity.field_intake.registered": "Customer invited (field intake)",
-  "identity.field_intake.resent": "Field intake invitation sent again",
-  "identity.field_intake.cancelled": "Field intake invitation cancelled",
+  "identity.field_intake.registered": "Customer invited",
+  "identity.field_intake.resent": "Customer invitation sent again",
+  "identity.field_intake.cancelled": "Customer invitation cancelled",
   "identity.field_intake.activated": "Invited customer signed up",
   "identity.customer.viewed": "Customer record opened",
   "identity.address.saved": "Customer saved an address",
@@ -276,7 +276,7 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   dsr_request: "Data request",
   // early access was removed; its old entries stay in the trail
   early_access_request: "Early-access request",
-  field_intake: "Field intake",
+  field_intake: "Customer invitations",
   stock_reconciliation: "Stock count",
   consent_event: "Consent",
   sam_import: "SAM import",
@@ -311,7 +311,7 @@ export function entityHref(entityType: string | null, entityId: string | null): 
     case "product_import":
       return `/products/import/${id}`;
     case "field_intake":
-      return "/field-intake";
+      return "/customer-invitations";
     case "pharmacy_details":
       return "/settings/pharmacy";
     case "delivery_settings":

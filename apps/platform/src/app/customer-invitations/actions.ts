@@ -19,7 +19,7 @@ import { requestOrigin, requireStaffActor } from "../../server/actor";
 import { ensureKernelConfigured } from "../../server/kernel";
 import { storefrontUrl } from "../../server/storefront-url";
 
-/** The answer of every Field intake action. */
+/** The answer of every Customer invitations action. */
 export interface FieldIntakeActionState {
   readonly error?: string;
   readonly outcome?: "invited" | "renewed" | "existing";
@@ -55,7 +55,7 @@ const withinBudget = (actor: ResolvedActor) =>
 const INTAKE_LIMIT = { windowSeconds: 60 * 60, max: 30 } as const;
 
 const ok = (revalidate = true) => {
-  if (revalidate) revalidatePath("/field-intake");
+  if (revalidate) revalidatePath("/customer-invitations");
 };
 
 /** Invites someone to create their webshop account (field intake). */

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useId, useState, useTransition } from "react";
 
-import { type FieldIntakeActionState, changeIntake } from "../app/field-intake/actions";
+import { type FieldIntakeActionState, changeIntake } from "../app/customer-invitations/actions";
 import {
   INTAKE_LOCALE_LABELS,
   INTAKE_PAGE_LIMIT,
@@ -71,7 +71,7 @@ export function FieldIntakeList({ items, counts, total, filter, limit }: Props) 
     if (state !== "all") params.set("state", state);
     if (n > INTAKE_PAGE_LIMIT) params.set("limit", String(n));
     const query = params.toString();
-    return query ? `/field-intake?${query}` : "/field-intake";
+    return query ? `/customer-invitations?${query}` : "/customer-invitations";
   };
 
   return (

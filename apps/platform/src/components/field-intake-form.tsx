@@ -3,7 +3,7 @@
 import { Alert, Button, Label, Select, Stack, TextField, Textarea } from "@igs/ui";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 
-import { type FieldIntakeActionState, registerIntake } from "../app/field-intake/actions";
+import { type FieldIntakeActionState, registerIntake } from "../app/customer-invitations/actions";
 import {
   INTAKE_LOCALES,
   INTAKE_LOCALE_LABELS,
@@ -15,7 +15,7 @@ import {
 import { identityErrorMessage } from "./identity-labels";
 
 /**
- * The Field intake form: who to invite (their e-mail address), the language of the mail and an
+ * The Customer invitations form: who to invite (their e-mail address), the language of the mail and an
  * optional note for colleagues. The form checks itself first (`checkIntakeForm`); the server checks
  * again.
  */

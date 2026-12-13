@@ -10,10 +10,10 @@ import { PageHeader } from "../../components/page-header";
 import { requestOrigin, requireStaffActor } from "../../server/actor";
 import { ensureKernelConfigured } from "../../server/kernel";
 
-export const metadata = { title: "Field intake · IGS-Pharma Platform" };
+export const metadata = { title: "Customer invitations · IGS-Pharma Platform" };
 
 /**
- * Field intake: staff invite someone at the counter or on the phone to create their webshop account.
+ * Customer invitations (internally: field intake): staff invite someone at the counter or on the phone to create their webshop account.
  * The mail goes in the person's language with a link to sign up; the list shows who signed up, who is
  * still invited and whose invitation expired. Every staff role may use it (`customers.invite`); the
  * owner can also open the shop before launch.
@@ -43,11 +43,11 @@ export default async function FieldIntakePage({
       <main className="py-10">
         <Stack gap={8}>
           <PageHeader
-            title="Field intake"
+            title="Customer invitations"
             description="Invite someone at the counter or on the phone to create their webshop account. We keep their e-mail address, the language of the mail and your optional note. The address is cleared when they sign up or you cancel; an unanswered invitation is deleted 12 months after its 30 days ran out, and an ended one 12 months after it ended."
           />
           {error || !list ? (
-            <Alert variant="error" title="You can't use field intake">
+            <Alert variant="error" title="You can't invite customers">
               {identityErrorMessage(error ?? undefined)}
             </Alert>
           ) : (
