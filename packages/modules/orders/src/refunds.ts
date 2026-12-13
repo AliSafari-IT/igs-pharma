@@ -201,6 +201,8 @@ export interface RefundForExecution {
   readonly amountCents: number;
   readonly currency: string;
   readonly providerPaymentId: string | null;
+  /** Who took the payment: a `simulated` one is refunded by the simulation, never Mollie. */
+  readonly paymentProvider: string;
   readonly providerRefundId: string | null;
 }
 
@@ -218,6 +220,7 @@ export const getRefundForExecution = query({
         amountCents: refunds.amountCents,
         currency: refunds.currency,
         providerPaymentId: payments.providerPaymentId,
+        paymentProvider: payments.provider,
         providerRefundId: refunds.providerRefundId,
       })
       .from(refunds)
@@ -235,6 +238,8 @@ export const listUnsettledRefunds = query({
   input: z.object({
     quietMinutes: z.number().int().min(1).max(1440),
     limit: z.number().int().min(1).max(200),
+    /** Only the refunds of test payments (no payment provider configured to run the others). */
+    simulatedOnly: z.boolean().default(false),
   }),
   permission: PERMISSIONS.orders.paymentManage,
   async handler({ input, ctx }): Promise<readonly string[]> {
@@ -242,7 +247,15 @@ export const listUnsettledRefunds = query({
     const rows = await ctx.tx
       .select({ id: refunds.id })
       .from(refunds)
-      .where(and(inArray(refunds.status, ["requested", "pending"]), lte(refunds.updatedAt, before)))
+      .innerJoin(payments, eq(payments.id, refunds.paymentId))
+      .where(
+        and(
+          inArray(refunds.status, ["requested", "pending"]),
+          lte(refunds.updatedAt, before),
+          // filtered before the limit: refunds waiting for a provider never crowd these out
+          input.simulatedOnly ? eq(payments.provider, "simulated") : undefined,
+        ),
+      )
       .orderBy(asc(refunds.updatedAt))
       .limit(input.limit);
     return rows.map((row) => row.id);
@@ -353,27 +366,54 @@ function refusalCode(error: unknown): string | null {
 }
 
 /**
+ * The refunds of the preview's test payments (no money was taken): refunded at once, under an id
+ * derived from ours, so asking again finds the same refund.
+ */
+const simulatedRefunds: RefundProvider = {
+  async createRefund(_paymentId, input) {
+    return {
+      id: `re_sim${input.idempotencyKey.replaceAll("-", "")}`,
+      status: "refunded",
+      amountCents: input.amountCents,
+      currency: "EUR",
+      metadata: input.metadata,
+    };
+  },
+  async getRefund(_paymentId, refundId) {
+    throw Object.assign(new Error(`simulated refund ${refundId} is never pending`), {
+      status: 404,
+    });
+  },
+  async listRefunds() {
+    return [];
+  },
+};
+
+/**
  * Asks the provider for a requested refund, or re-reads a pending one, and records the answer.
  * Idempotent: a refund the provider already made for our id is found (its metadata) and taken; the
- * create call also carries our id as its idempotency key. Safe to run any number of times.
+ * create call also carries our id as its idempotency key. Safe to run any number of times. A
+ * simulated payment (the preview) is refunded by the simulation; another waits while `provider` is
+ * `null` (none configured).
  */
-export async function executeRefund(refundId: string, provider: RefundProvider) {
+export async function executeRefund(refundId: string, provider: RefundProvider | null) {
   const refund = await getRefundForExecution({ refundId }, PAYMENTS_ACTOR);
   const providerPaymentId = refund.providerPaymentId;
-  if (RANK[refund.status] === 2 || !providerPaymentId) {
+  const refunder = refund.paymentProvider === "simulated" ? simulatedRefunds : provider;
+  if (RANK[refund.status] === 2 || !providerPaymentId || !refunder) {
     return { refundId, status: refund.status, changed: false };
   }
   let made: ProviderRefundView;
   try {
     if (refund.providerRefundId) {
-      made = await provider.getRefund(providerPaymentId, refund.providerRefundId);
+      made = await refunder.getRefund(providerPaymentId, refund.providerRefundId);
     } else {
-      const existing = (await provider.listRefunds(providerPaymentId)).find(
+      const existing = (await refunder.listRefunds(providerPaymentId)).find(
         (candidate) => candidate.metadata["refundId"] === refund.refundId,
       );
       made =
         existing ??
-        (await provider.createRefund(providerPaymentId, {
+        (await refunder.createRefund(providerPaymentId, {
           amountCents: refund.amountCents,
           // what the customer sees on their statement: the order reference only
           description: `IGS-Pharma ${refund.reference}`,

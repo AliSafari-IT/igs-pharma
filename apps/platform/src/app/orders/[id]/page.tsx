@@ -137,7 +137,9 @@ export default async function OrderPage({ params, searchParams }: Props) {
     (to) => to !== "shipped" || labelReady,
   );
   // delivered/returned concern a parcel already gone: the sellability recheck no longer applies
-  const canStep = (!blocked || order.status === "shipped") && steps.length > 0 && canManage;
+  // a test order of the shop preview is never prepared or handed over (the command refuses it too)
+  const canStep =
+    !order.testOrder && (!blocked || order.status === "shipped") && steps.length > 0 && canManage;
   const shipping = order.deliveryMethod === "delivery" ? shippingStatus() : null;
   const who = (actorType: string, actorId: string) =>
     actorType === "user"
@@ -161,6 +163,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
                   {ORDER_STATUS_LABELS[order.status]}
                 </Badge>
                 {order.needsReview ? <Badge variant="neutral">Medicine</Badge> : null}
+                {order.testOrder ? <Badge variant="amber">Test order</Badge> : null}
                 Placed {formatMoment(order.createdAt)}
               </span>
             }

@@ -117,7 +117,7 @@ export const fr: HelpCopy = {
     "shop-preview": {
       title: "La boutique est un aperçu",
       summary:
-        "Vous pouvez déjà visiter la boutique avant son ouverture en 2027 ; la commande arrive au lancement.",
+        "Vous pouvez déjà visiter la boutique et passer une commande test avant son ouverture en 2027 ; les vraies commandes arrivent au lancement.",
       keywords: ["aperçu", "ouverture", "lancement", "2027", "bientôt", "pas ouvert", "test"],
       blocks: [
         {
@@ -130,7 +130,7 @@ export const fr: HelpCopy = {
           items: [
             "Parcourir toutes les catégories et rechercher des produits.",
             "Consulter les informations, les prix et le stock.",
-            "Remplir votre panier et essayer la commande jusqu'à l'étape du paiement.",
+            "Remplir votre panier, passer une commande test et payer avec un paiement test : vous choisissez ce que répond la banque.",
           ],
           when: "cart",
         },
@@ -144,7 +144,7 @@ export const fr: HelpCopy = {
         },
         {
           type: "warn",
-          text: "Dans l'aperçu, vous ne pouvez pas payer et aucune commande n'est préparée. Rien n'est débité.",
+          text: "Dans l'aperçu, aucun argent n'est débité et aucune commande n'est préparée ni livrée.",
         },
         {
           type: "tip",
@@ -606,7 +606,7 @@ export const fr: HelpCopy = {
         },
         {
           type: "warn",
-          text: "Pendant l'aperçu, le paiement n'est pas encore actif : vous voyez « Le paiement en ligne sera bientôt possible » et rien n'est débité.",
+          text: "Pendant l'aperçu, **Payer maintenant** ouvre un **paiement test** au lieu de Mollie : vous choisissez ce que répond la banque (payé, échoué, annulé, expiré, encore en attente, …) et voyez comment votre commande suit. Rien n'est débité.",
         },
       ],
     },

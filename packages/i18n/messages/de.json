@@ -20,7 +20,7 @@
   "comingSoon": {
     "title": "Bald geöffnet",
     "body": "IGS-Pharma, Ihre Online-Apotheke in Belgien, öffnet bald.",
-    "previewNote": "Der Webshop ist noch nicht in Betrieb: Er startet 2027. Sie können sich schon umsehen; bestellen ist noch nicht möglich.",
+    "previewNote": "Der Webshop ist noch nicht in Betrieb: Er startet 2027. Sie können sich schon umsehen und eine Bestellung mit einer Testzahlung ausprobieren.",
     "previewLink": "Im Webshop umsehen"
   },
   "storefront": {
@@ -130,7 +130,7 @@
     "headerPharmacyLink": "Unsere Apotheke",
     "askPharmacistHeading": "Fragen Sie Ihren Apotheker",
     "headerCart": "Warenkorb",
-    "previewBanner": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich umsehen und Ihren Warenkorb füllen, aber noch nicht bezahlen oder bestellen.",
+    "previewBanner": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich umsehen und eine Testbestellung aufgeben: Sie bezahlen mit einer Testzahlung, es wird kein Geld abgebucht und nichts geliefert.",
     "previewBannerNoCart": "Vorschau: Dieser Webshop ist noch nicht in Betrieb und startet 2027. Sie können sich schon umsehen, aber noch nicht bestellen.",
     "deliveryNote": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}, kostenlos ab {amount}. Preise inklusive MwSt.",
     "deliveryNoteNever": "Die Abholung in der Apotheke ist kostenlos. Lieferung nach Hause {price}. Preise inklusive MwSt."
@@ -401,7 +401,6 @@
     "failureNotFound": "Wir finden diese Bestellung nicht mehr. Gehen Sie zurück zum Warenkorb.",
     "failureInvalid": "Bitte prüfen Sie Ihre Angaben.",
     "failureFeeChanged": "Der Lieferpreis hat sich während Ihrer Bestellung geändert. Prüfen Sie den neuen Betrag und bestätigen Sie erneut.",
-    "failureNotOpenYet": "Die Bestellung konnte nicht aufgegeben werden: Der Webshop ist bis zu seiner Eröffnung 2027 eine Vorschau, und Zahlungen sind noch nicht aktiv. Danke fürs Ausprobieren!",
     "failureFailed": "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
     "pickupWhere": "Wenn Sie die Abholung wählen, holen Sie Ihre Bestellung hier ab:",
     "stepDelivery": "Wie möchten Sie Ihre Bestellung erhalten?",
@@ -470,7 +469,37 @@
     "deliveryCost": "Lieferung",
     "deliveryFree": "Kostenlos",
     "deliveryTitle": "Lieferung",
-    "deliveryHome": "Lieferung nach Hause"
+    "deliveryHome": "Lieferung nach Hause",
+    "payDetailTest": "Ihre Bestellung ist erfasst, aber noch nicht bezahlt. In der Vorschau bezahlen Sie mit einer Testzahlung: Es wird kein Geld abgebucht.",
+    "paymentAmountMismatch": "Die Zahlung wurde abgelehnt",
+    "paymentAmountMismatchDetail": "Der von der Bank gemeldete Betrag passt nicht zu Ihrer Bestellung. Es wurde nichts abgebucht; Ihre Bestellung wartet noch auf die Zahlung.",
+    "testPaymentNote": "Testzahlung: Der Webshop ist bis zur Eröffnung 2027 eine Vorschau. Es wird kein Geld abgebucht und nichts geliefert.",
+    "testPaymentFinish": "Testzahlung abschließen"
+  },
+  "testPayment": {
+    "title": "Testzahlung",
+    "noMoneyTitle": "Es wird kein Geld abgebucht",
+    "noMoneyBody": "Der Webshop öffnet 2027, dies ist also eine Testzahlung. Wählen Sie, was Ihre Bank antwortet, und sehen Sie, wie der Shop reagiert.",
+    "reference": "Bestellnummer",
+    "amount": "Betrag",
+    "pendingNow": "Ihre Bank bearbeitet diese Testzahlung noch. Wählen Sie, wie sie endet.",
+    "authorizedNow": "Der Betrag ist auf Ihrer Karte reserviert, aber noch nicht abgebucht. Wählen Sie, wie es endet.",
+    "choose": "Was antwortet Ihre Bank?",
+    "paid": "Zahlung gelingt",
+    "paidDetail": "Die Bestellung ist bezahlt und geht an die Apotheke.",
+    "failed": "Zahlung schlägt fehl",
+    "failedDetail": "Die Bank lehnt die Zahlung ab, zum Beispiel eine abgelehnte Karte. Die Bestellung wird storniert.",
+    "canceled": "Zahlung abbrechen",
+    "canceledDetail": "Als ob Sie auf der Zahlungsseite abbrechen. Die Bestellung wird storniert.",
+    "expired": "Zahlung läuft ab",
+    "expiredDetail": "Als ob Sie die Zahlungsseite zu lange offen ließen. Die Bestellung wird storniert.",
+    "pending": "Bank braucht mehr Zeit",
+    "pendingDetail": "Die Zahlung bleibt in Bearbeitung; Sie wählen später, wie sie endet.",
+    "authorized": "Karte nur autorisiert",
+    "authorizedDetail": "Der Betrag ist auf der Karte reserviert, aber noch nicht abgebucht; Sie wählen später, wie es endet.",
+    "wrongAmount": "Falscher Betrag kommt an",
+    "wrongAmountDetail": "Die Bank meldet einen Betrag, der nicht zur Bestellung passt. Der Shop lehnt ihn ab und die Bestellung wartet noch auf die Zahlung.",
+    "back": "Zurück zu Ihrer Bestellung, ohne zu bezahlen"
   },
   "promo": {
     "close": "Schließen",

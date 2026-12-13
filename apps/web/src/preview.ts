@@ -6,9 +6,10 @@ import { STAFF_SESSION_PATH } from "./staff-session";
 /**
  * The preview of the shop before it opens. While the storefront is closed (`SITE_GATE`, the launch
  * check), EVERY visitor, guest or signed in, uses the shop as it will be: the browsing pages,
- * signing in and the account pages, the cart and the checkout, with a banner saying the shop is not
- * operational yet. Only placing the order is refused (the checkout action: payments are not active
- * yet), so the order pages and the pay route stay closed, and so does the Android app's API.
+ * signing in and the account pages, the cart, the checkout and placing the order, with a banner saying
+ * the shop is not operational yet. The order is paid with a TEST payment (no money moves; the shopper
+ * picks what the "bank" answers: `startSimulatedPayment` of `@igs/module-orders`), never Mollie. The
+ * Android app's API stays closed.
  *
  * The "Opening soon" page is shown once a week: a page load in a browser that has not seen it for
  * `OPENING_SOON_TTL_S` gets it in place of the page asked for, with a link back to that page, and the
@@ -56,16 +57,12 @@ export function guestPreviewEnabled(
 }
 
 const LOCALES = ["nl", "fr", "de", "en"] as const;
-const LOCALE_PREFIX = `(?:/(?:${LOCALES.join("|")}))?`;
 /** The promo videos (igs-pharma#268), read by the "What's new" modal. */
 const PROMO_MEDIA_PREFIX = "/api/promo/media/";
 
-/** No order exists before the shop opens: its pages and the pay route stay closed. */
-const CLOSED_FOR_PREVIEW = new RegExp(`^${LOCALE_PREFIX}/orders(?:/|$)`);
-
 /**
- * Whether the preview opens `pathname`: every page but the orders (any method: signing in, the
- * account pages, the cart and the checkout post forms), and of the API the promo videos (the "What's
+ * Whether the preview opens `pathname`: every page (any method: signing in, the account pages, the
+ * cart, the checkout and the order pages post forms), and of the API the promo videos (the "What's
  * new" modal shows in the preview too; the route answers only the videos of a live promo), plus signing
  * in and the staff-session route while customer accounts are switched on. Every other API route stays
  * closed, also one added later (fail closed).
@@ -76,8 +73,7 @@ export function previewAllows(pathname: string): boolean {
     if (!getFeatureFlags().customerAccounts) return false;
     return pathname.startsWith("/api/auth/") || pathname === STAFF_SESSION_PATH;
   }
-  if (pathname.startsWith("/.well-known/")) return false;
-  return !CLOSED_FOR_PREVIEW.test(pathname);
+  return !pathname.startsWith("/.well-known/");
 }
 
 /**
@@ -103,7 +99,7 @@ export function isPageLoad(method: string, pathname: string, headers: Headers): 
 /**
  * Where the Opening-soon page's "Look around the shop" link of `locale` goes: the page the visitor
  * asked for (`returnPath`, as the proxy passed it), in that language. The home page in that language
- * when it was nothing safe, or a page the preview does not open (an order).
+ * when it was nothing safe, or a page the preview does not open (the API).
  */
 export function lookAroundHref(returnPath: string | null | undefined, locale: string): string {
   const home = `/${locale}`;

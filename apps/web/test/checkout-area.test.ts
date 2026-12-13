@@ -6,6 +6,7 @@ import { resultOfCode } from "../src/lib/cart-area";
 import {
   EMPTY_PLACE_STATE,
   STREET_MAX,
+  TEST_PAYMENT_OUTCOMES,
   addressErrors,
   brusselsDate,
   brusselsTime,
@@ -13,11 +14,13 @@ import {
   deliveryChoiceOf,
   initialPlaceState,
   normalisePhone,
+  orderHref,
   payReturnOf,
   paymentNoticeOf,
   placeFailureOf,
   statusMessageKey,
   statusTokenOf,
+  testPaymentOutcomeOf,
   uuidOf,
 } from "../src/lib/checkout-area";
 
@@ -108,6 +111,23 @@ describe("messages", () => {
         "paymentUnavailable",
         "statusLinkTitle",
         "statusLinkBody",
+        "payDetailTest",
+        "paymentAmountMismatch",
+        "paymentAmountMismatchDetail",
+        "testPaymentNote",
+        "testPaymentFinish",
+      ],
+      testPayment: [
+        "title",
+        "noMoneyTitle",
+        "noMoneyBody",
+        "reference",
+        "amount",
+        "pendingNow",
+        "authorizedNow",
+        "choose",
+        "back",
+        ...TEST_PAYMENT_OUTCOMES.flatMap((outcome) => [outcome, `${outcome}Detail`]),
       ],
       account: [
         "navOrders",
@@ -164,9 +184,28 @@ describe("paymentNoticeOf (igs-pharma#116)", () => {
 
   it("reads only the known return reason", () => {
     expect(payReturnOf("unavailable")).toBe("unavailable");
+    expect(payReturnOf("amountMismatch")).toBe("amountMismatch");
     expect(payReturnOf(["unavailable"])).toBeNull();
     expect(payReturnOf("<script>")).toBeNull();
     expect(payReturnOf(undefined)).toBeNull();
+  });
+});
+
+describe("the test payment of the preview", () => {
+  it("reads only a known outcome from a form", () => {
+    for (const outcome of TEST_PAYMENT_OUTCOMES)
+      expect(testPaymentOutcomeOf(outcome)).toBe(outcome);
+    expect(testPaymentOutcomeOf("refunded")).toBeNull();
+    expect(testPaymentOutcomeOf(["paid"])).toBeNull();
+    expect(testPaymentOutcomeOf(null)).toBeNull();
+  });
+
+  it("links back to the order with the reason and the status link token", () => {
+    const id = "01a26c6e-ee53-73d9-8228-d998f1542135";
+    expect(orderHref("en", id, null)).toBe(`/en/orders/${id}`);
+    expect(orderHref("nl", id, "n4tmZ53R5qsKPVfCoBDzAQ", "amountMismatch")).toBe(
+      `/nl/orders/${id}?payment=amountMismatch&t=n4tmZ53R5qsKPVfCoBDzAQ`,
+    );
   });
 });
 

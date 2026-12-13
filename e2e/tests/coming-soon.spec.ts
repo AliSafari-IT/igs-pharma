@@ -85,7 +85,7 @@ test("SITE_GATE=off: the storefront is served, indexable", async ({ page, reques
   expect(await (await request.get(`${OPEN}/robots.txt`)).text()).toMatch(/Allow: \//);
 });
 
-test("preview: once a week the Opening-soon page, then anyone looks around, up to payment", async ({
+test("preview: once a week the Opening-soon page, then anyone looks around and orders", async ({
   page,
 }) => {
   await page.context().clearCookies();
@@ -103,9 +103,9 @@ test("preview: once a week the Opening-soon page, then anyone looks around, up t
   expect(home?.headers()["x-robots-tag"]).toBe("noindex, nofollow");
   await expect(page.getByTestId("preview-banner")).toBeVisible();
   await expect(page.getByTestId("preview-link-nl")).toHaveCount(0);
-  // the cart and checkout work up to payment (unit-tested; the smoke build has no cart); an order
-  // page stays the Opening-soon page: no order exists before launch
-  await page.goto(`${GATED}/nl/orders/00000000-0000-0000-0000-000000000000`);
-  await expect(page.getByTestId("preview-banner")).toHaveCount(0);
-  await expect(page.getByTestId("preview-link-nl")).toHaveAttribute("href", "/nl");
+  // the cart, checkout and test payment work (unit-tested; the smoke build has no cart); order pages
+  // are open in the preview too, so an unknown order is the shop's 404, not the Opening-soon page
+  const order = await page.goto(`${GATED}/nl/orders/00000000-0000-0000-0000-000000000000`);
+  expect(order?.status()).toBe(404);
+  await expect(page.getByTestId("preview-link-nl")).toHaveCount(0);
 });

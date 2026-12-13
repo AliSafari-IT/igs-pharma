@@ -40,6 +40,12 @@ const latestPaymentStatus = sql<string | null>`(
   LIMIT 1
 )`;
 
+/** Whether the order's payment is a test one of the preview before launch (`simulated`). */
+const isTestOrder = sql<boolean>`EXISTS (
+  SELECT 1 FROM ${payments} p
+  WHERE p.order_id = ${sql.raw('"orders"."orders"."id"')} AND p.provider = 'simulated'
+)`;
+
 /** When the order last became stock-short (its status history). */
 const stockShortSince = sql<Date | null>`(
   SELECT max(e.at) FROM ${orderEvents} e
@@ -123,6 +129,8 @@ export interface StaffOrderListItem {
   readonly contactName: string | null;
   readonly paymentStatus: PaymentStatus | null;
   readonly refundDue: boolean;
+  /** Placed in the preview and paid with a test payment: never prepared or handed over. */
+  readonly testOrder: boolean;
 }
 
 export interface StaffOrderPage {
@@ -155,6 +163,7 @@ export const listOrdersForStaff = query({
         createdAt: ordersTable.createdAt,
         contactName: orderContacts.name,
         paymentStatus: latestPaymentStatus,
+        testOrder: isTestOrder,
         refunding: activeRefund,
       })
       .from(ordersTable)
@@ -313,6 +322,8 @@ export interface StaffOrderView {
    */
   readonly notSellable: readonly string[];
   readonly paymentStatus: PaymentStatus | null;
+  /** Placed in the preview and paid with a test payment: never prepared or handed over. */
+  readonly testOrder: boolean;
   readonly refundDue: boolean;
   /**
    * Staff may refund it now: paid, closed or its parcel returned (`REFUNDABLE_ORDER_STATUSES`), and no
@@ -360,6 +371,7 @@ export const getOrderForStaff = query({
         deliveryFeeCents: ordersTable.deliveryFeeCents,
         createdAt: ordersTable.createdAt,
         paymentStatus: latestPaymentStatus,
+        testOrder: isTestOrder,
         refunding: activeRefund,
         stockShortSince,
       })
@@ -440,6 +452,7 @@ export const getOrderForStaff = query({
         ? []
         : await notSellableLinesOf(ctx.tx, order.id),
       paymentStatus: order.paymentStatus as PaymentStatus | null,
+      testOrder: order.testOrder,
       refundDue: isRefundDue(order.status, order.paymentStatus, order.refunding),
       refundable:
         (REFUNDABLE_ORDER_STATUSES as readonly string[]).includes(order.status) &&

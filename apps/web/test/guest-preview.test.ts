@@ -50,7 +50,7 @@ const setsSeen = (res: Response) =>
   (res.headers.get("set-cookie") ?? "").includes(`${OPENING_SOON_COOKIE}=1`);
 
 describe("what the preview opens", () => {
-  it("every page but the orders, with any method", () => {
+  it("every page, the orders included, with any method", () => {
     vi.stubEnv("NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS", "true");
     for (const path of [
       "/",
@@ -66,6 +66,9 @@ describe("what the preview opens", () => {
       "/cart",
       "/nl/cart/from-list",
       "/fr/checkout/x",
+      "/en/orders/1",
+      "/nl/orders/1/pay",
+      "/nl/orders/1/test-payment",
       "/api/auth/sign-in/email",
       "/api/account/staff-session",
       "/api/promo/media/0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b",
@@ -73,9 +76,8 @@ describe("what the preview opens", () => {
       expect(previewAllows(path), path).toBe(true);
     }
     for (const path of [
-      "/en/orders/1",
-      "/nl/orders/1/pay",
       "/api/mobile/v1/products",
+      "/api/webhooks/mollie",
       "/api/anything",
       "/api",
       "/.well-known/x",
@@ -106,14 +108,14 @@ describe("what the preview opens", () => {
     expect(isPageLoad("GET", "/nl", h({ "sec-fetch-dest": "image" }))).toBe(false);
   });
 
-  it("links back to the page asked for, in each language, and never off the site or to an order", () => {
+  it("links back to the page asked for, in each language, and never off the site or to the API", () => {
     expect(lookAroundHref("/fr/p/1234567", "nl")).toBe("/nl/p/1234567");
     expect(lookAroundHref("/nl/search?q=aspirine", "de")).toBe("/de/search?q=aspirine");
     expect(lookAroundHref("/", "fr")).toBe("/fr");
     expect(lookAroundHref("/en", "nl")).toBe("/nl");
     expect(lookAroundHref("/apixaban", "en")).toBe("/en/apixaban");
     expect(lookAroundHref("/nl/cart", "fr")).toBe("/fr/cart");
-    expect(lookAroundHref("/nl/orders/1", "fr")).toBe("/fr");
+    expect(lookAroundHref("/nl/orders/1", "fr")).toBe("/fr/orders/1");
     expect(lookAroundHref("/api/orders", "fr")).toBe("/fr");
     // the Opening-soon page itself has no localized route
     expect(lookAroundHref("/coming-soon", "nl")).toBe("/nl");
@@ -184,9 +186,14 @@ describe("the proxy before the shop opens", () => {
     }
   });
 
-  it("keeps the order pages, the pay route, other API routes and the app's API closed", async () => {
+  it("opens the order pages and the pay route, keeps other API routes and the app's API closed", async () => {
     configure();
-    for (const path of ["/nl/orders/1", "/nl/orders/1/pay", "/api/orders"]) {
+    for (const path of ["/nl/orders/1", "/nl/orders/1/pay", "/nl/orders/1/test-payment"]) {
+      const res = await call(path, { cookie: SEEN });
+      expect(openingSoon(res), path).toBe(false);
+      expect(previewed(res), path).toBe(true);
+    }
+    for (const path of ["/api/orders"]) {
       const res = await call(path, { cookie: SEEN });
       expect(openingSoon(res), path).toBe(true);
       // a closed page in mid-week never starts the week again

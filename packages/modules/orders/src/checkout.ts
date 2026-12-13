@@ -30,6 +30,7 @@ import {
   CHECKOUT_HOLD_MINUTES,
   MINUTE_MS,
   ORDER_LOCALES,
+  PAYMENT_PROVIDERS,
   formatOrderReference,
   holderOf,
   maxPerOrder,
@@ -319,6 +320,8 @@ async function placedFrom(ctx: Ctx, checkout: Checkout) {
  * - `orders.checkout_unavailable` (`products`): a product stopped being sellable since the checkout
  *   started (the eligibility recheck); start the checkout again without it.
  * Placing an already placed checkout again returns the same order (a double click, a retry).
+ * `paymentProvider` says who takes the payment: Mollie, or `simulated` for a test order of the preview
+ * before launch (the storefront decides; a test payment never reaches Mollie).
  */
 export const placeOrder = command({
   name: "orders.order.place",
@@ -328,6 +331,7 @@ export const placeOrder = command({
     contact,
     /** Omitted: pickup, as before home delivery existed. */
     delivery: delivery.default({ method: "pickup" }),
+    paymentProvider: z.enum(PAYMENT_PROVIDERS).default("mollie"),
   }),
   output: placedOutput,
   permission: "public",
@@ -441,7 +445,7 @@ export const placeOrder = command({
     await ctx.tx.insert(payments).values({
       id: paymentId,
       orderId,
-      provider: "mollie",
+      provider: input.paymentProvider,
       amountCents: totalCents,
       status: "created",
       createdAt: ctx.now,

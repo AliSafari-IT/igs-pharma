@@ -1,12 +1,12 @@
 import { getFeatureFlags } from "@igs/config/feature-flags";
 import { isDomainError } from "@igs/kernel";
-import { getOrder, startPayment } from "@igs/module-orders";
+import { getOrder, startPayment, startSimulatedPayment } from "@igs/module-orders";
 import { logger } from "@igs/observability/logger";
 import { type NextRequest, NextResponse } from "next/server";
 
 import { statusTokenOf, uuidOf } from "../../../../../lib/checkout-area";
 import { cartActor } from "../../../../../server/cart";
-import { paymentsSetup } from "../../../../../server/payments";
+import { paymentsSetup, simulatedPaymentsActive } from "../../../../../server/payments";
 import { localeOf } from "../../../../../server/storefront";
 
 interface Context {
@@ -18,6 +18,8 @@ interface Context {
  * form posting on to Mollie). Only the order's owner gets past `getOrder`; the payment is created on
  * the first visit (an idempotency key makes a double click harmless) and the shopper is sent to
  * Mollie's page with a 303. Anything else lands back on the order page, which says where it stands.
+ * A test order of the preview before launch goes to the TEST payment page instead, never to Mollie,
+ * and only while the preview lasts (`simulatedPaymentsActive`).
  */
 export async function GET(request: NextRequest, { params }: Context): Promise<NextResponse> {
   const { locale: rawLocale, id } = await params;
@@ -34,8 +36,9 @@ export async function GET(request: NextRequest, { params }: Context): Promise<Ne
     }).toString();
     return redirect(`/${locale}/orders/${orderId}${query ? `?${query}` : ""}`);
   };
+  const simulated = await simulatedPaymentsActive();
   const payments = paymentsSetup();
-  if (!payments) return back();
+  if (!payments && !simulated) return back();
 
   try {
     const { actor, token } = await cartActor();
@@ -49,6 +52,12 @@ export async function GET(request: NextRequest, { params }: Context): Promise<Ne
   }
 
   try {
+    if (simulated && (await startSimulatedPayment(orderId))) {
+      const query = statusToken ? `?t=${statusToken}` : "";
+      return redirect(`/${locale}/orders/${orderId}/test-payment${query}`);
+    }
+    // a test order is never sent to Mollie (`startPayment` answers null for it)
+    if (!payments) return back();
     const checkoutUrl = await startPayment(orderId, payments.provider, payments.urls);
     return checkoutUrl ? redirectTo(checkoutUrl) : back();
   } catch (error) {

@@ -20,7 +20,7 @@
   "comingSoon": {
     "title": "Bientôt ouvert",
     "body": "IGS-Pharma, votre pharmacie en ligne en Belgique, ouvre bientôt.",
-    "previewNote": "La boutique en ligne n’est pas encore opérationnelle : elle sera lancée en 2027. Vous pouvez déjà la découvrir ; il n’est pas encore possible de commander.",
+    "previewNote": "La boutique en ligne n’est pas encore opérationnelle : elle sera lancée en 2027. Vous pouvez déjà la découvrir et essayer de commander avec un paiement test.",
     "previewLink": "Découvrir la boutique"
   },
   "storefront": {
@@ -130,7 +130,7 @@
     "headerPharmacyLink": "Notre pharmacie",
     "askPharmacistHeading": "Demandez à votre pharmacien",
     "headerCart": "Panier",
-    "previewBanner": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez la découvrir et remplir votre panier, mais pas encore payer ni commander.",
+    "previewBanner": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez la découvrir et passer une commande test : vous payez avec un paiement test, aucun argent n’est débité et rien n’est livré.",
     "previewBannerNoCart": "Aperçu : cette boutique en ligne n’est pas encore opérationnelle et sera lancée en 2027. Vous pouvez déjà la découvrir, mais pas encore commander.",
     "deliveryNote": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}, gratuite dès {amount}. Prix TVA comprise.",
     "deliveryNoteNever": "Le retrait à la pharmacie est gratuit. Livraison à domicile {price}. Prix TVA comprise."
@@ -401,7 +401,6 @@
     "failureNotFound": "Nous ne trouvons plus cette commande. Retournez au panier.",
     "failureInvalid": "Vérifiez vos coordonnées.",
     "failureFeeChanged": "Le prix de livraison a changé pendant votre commande. Vérifiez le nouveau montant et confirmez à nouveau.",
-    "failureNotOpenYet": "La commande n’a pas pu être passée : la boutique en ligne est un aperçu jusqu’à son ouverture en 2027, et le paiement n’est pas encore actif. Merci de l’avoir essayée !",
     "failureFailed": "Cela n'a pas fonctionné. Veuillez réessayer.",
     "pickupWhere": "Si vous choisissez le retrait, vous retirez votre commande ici :",
     "stepDelivery": "Comment voulez-vous recevoir votre commande ?",
@@ -470,7 +469,37 @@
     "deliveryCost": "Livraison",
     "deliveryFree": "Gratuit",
     "deliveryTitle": "Livraison",
-    "deliveryHome": "Livraison à domicile"
+    "deliveryHome": "Livraison à domicile",
+    "payDetailTest": "Votre commande est enregistrée mais pas encore payée. Dans l’aperçu, vous payez avec un paiement test : aucun argent n’est débité.",
+    "paymentAmountMismatch": "Le paiement a été refusé",
+    "paymentAmountMismatchDetail": "Le montant indiqué par la banque ne correspond pas à votre commande. Rien n’a été débité ; votre commande attend toujours le paiement.",
+    "testPaymentNote": "Paiement test : la boutique en ligne est un aperçu jusqu’à son ouverture en 2027. Aucun argent n’est débité et rien n’est livré.",
+    "testPaymentFinish": "Terminer le paiement test"
+  },
+  "testPayment": {
+    "title": "Paiement test",
+    "noMoneyTitle": "Aucun argent n’est débité",
+    "noMoneyBody": "La boutique en ligne ouvre en 2027 : ceci est donc un paiement test. Choisissez ce que répond votre banque et voyez comment la boutique réagit.",
+    "reference": "Numéro de commande",
+    "amount": "Montant",
+    "pendingNow": "Votre banque traite encore ce paiement test. Choisissez comment il se termine.",
+    "authorizedNow": "Le montant est réservé sur votre carte mais pas encore débité. Choisissez comment cela se termine.",
+    "choose": "Que répond votre banque ?",
+    "paid": "Le paiement réussit",
+    "paidDetail": "La commande est payée et part à la pharmacie.",
+    "failed": "Le paiement échoue",
+    "failedDetail": "La banque refuse le paiement, par exemple une carte refusée. La commande est annulée.",
+    "canceled": "Annuler le paiement",
+    "canceledDetail": "Comme si vous arrêtiez sur la page de paiement. La commande est annulée.",
+    "expired": "Le paiement expire",
+    "expiredDetail": "Comme si vous laissiez la page de paiement ouverte trop longtemps. La commande est annulée.",
+    "pending": "La banque a besoin de temps",
+    "pendingDetail": "Le paiement reste en attente ; vous choisissez plus tard comment il se termine.",
+    "authorized": "Carte seulement autorisée",
+    "authorizedDetail": "Le montant est réservé sur la carte mais pas encore débité ; vous choisissez plus tard comment cela se termine.",
+    "wrongAmount": "Un mauvais montant arrive",
+    "wrongAmountDetail": "La banque indique un montant qui ne correspond pas à la commande. La boutique le refuse et la commande attend toujours le paiement.",
+    "back": "Retour à votre commande sans payer"
   },
   "promo": {
     "close": "Fermer",

@@ -182,6 +182,8 @@ const ERRORS: Record<string, string> = {
   "orders.order_not_in_review": "This order is no longer waiting for a pharmacist.",
   "orders.invalid_transition": "This order can't take that step from where it is now.",
   "orders.order_not_found": "This order doesn't exist.",
+  "orders.test_order":
+    "This is a test order from the shop preview: it was paid with a test payment, so it is never prepared or handed over.",
   "inventory.negative_stock":
     "The shelf holds less than this order: correct the stock count before marking it collected.",
   "inventory.reservation_not_active":

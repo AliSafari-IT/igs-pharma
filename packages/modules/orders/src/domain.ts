@@ -161,8 +161,13 @@ export type CheckoutStatus = (typeof CHECKOUT_STATUSES)[number];
 export const CHECKOUT_HOLD_MINUTES = 15;
 export const MINUTE_MS = 60_000;
 
-/** Payment providers. Phase 1: Mollie, instant methods only. */
-export const PAYMENT_PROVIDERS = ["mollie"] as const;
+/**
+ * Payment providers. Phase 1: Mollie, instant methods only. `simulated`: the test payment of the
+ * preview before launch (no money moves; the shopper picks the outcome), never reached by Mollie,
+ * the reconciliation or a real refund.
+ */
+export const PAYMENT_PROVIDERS = ["mollie", "simulated"] as const;
+export type PaymentProviderName = (typeof PAYMENT_PROVIDERS)[number];
 
 /**
  * A payment's state, kept apart from the order's: `created` before the provider knows it, then the

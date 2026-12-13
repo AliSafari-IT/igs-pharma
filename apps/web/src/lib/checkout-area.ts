@@ -1,3 +1,5 @@
+import type { SimulatedOutcome } from "@igs/module-orders";
+
 /**
  * The storefront checkout (igs-pharma#116, Sprint 3 E2), kept free of React and Next so it is
  * unit-tested. The contact rules mirror `orders.order.place` (the server decides; this only gives
@@ -85,7 +87,6 @@ export type PlaceFailure =
   | "notFound"
   | "invalid"
   | "feeChanged"
-  | "notOpenYet"
   | "failed";
 
 export function placeFailureOf(code: string): PlaceFailure {
@@ -226,6 +227,51 @@ export function paymentNoticeOf(
   return null;
 }
 
-/** The `?payment=` reason the pay route sends back with, else `null`. */
-export const payReturnOf = (value: unknown): "unavailable" | null =>
-  value === "unavailable" ? "unavailable" : null;
+/**
+ * Why the shopper is back on the order page (`?payment=`), else `null`: payment could not start
+ * (`unavailable`), or the test payment reported the wrong amount and was refused (`amountMismatch`).
+ */
+export type PayReturn = "unavailable" | "amountMismatch";
+
+export const payReturnOf = (value: unknown): PayReturn | null =>
+  value === "unavailable" || value === "amountMismatch" ? value : null;
+
+/**
+ * What the test payment page may answer: `SIMULATED_OUTCOMES` of `@igs/module-orders`, repeated here
+ * so this file stays free of server code; the type below fails to compile if the two drift apart.
+ */
+export const TEST_PAYMENT_OUTCOMES = [
+  "paid",
+  "failed",
+  "canceled",
+  "expired",
+  "pending",
+  "authorized",
+  "wrongAmount",
+] as const satisfies readonly SimulatedOutcome[];
+export type TestPaymentOutcome = (typeof TEST_PAYMENT_OUTCOMES)[number];
+/** Every module outcome is offered (`true`), else this does not compile. */
+export const ALL_TEST_PAYMENT_OUTCOMES: [Exclude<SimulatedOutcome, TestPaymentOutcome>] extends [
+  never,
+]
+  ? true
+  : never = true;
+
+export const testPaymentOutcomeOf = (value: unknown): TestPaymentOutcome | null =>
+  (TEST_PAYMENT_OUTCOMES as readonly unknown[]).includes(value)
+    ? (value as TestPaymentOutcome)
+    : null;
+
+/** The order page with an optional `?payment=` reason and the status link token. */
+export function orderHref(
+  locale: string,
+  orderId: string,
+  statusToken: string | null,
+  reason?: PayReturn,
+): string {
+  const query = new URLSearchParams({
+    ...(reason ? { payment: reason } : {}),
+    ...(statusToken ? { t: statusToken } : {}),
+  }).toString();
+  return `/${locale}/orders/${orderId}${query ? `?${query}` : ""}`;
+}

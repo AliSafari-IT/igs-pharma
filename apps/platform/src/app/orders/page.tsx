@@ -169,6 +169,7 @@ async function OrdersTable({
                     </Badge>
                     {item.needsReview ? <Badge variant="neutral">Medicine</Badge> : null}
                     {item.refundDue ? <Badge variant="error">Refund due</Badge> : null}
+                    {item.testOrder ? <Badge variant="amber">Test order</Badge> : null}
                   </span>
                 </TableCell>
                 <TableCell label="Total" className="py-2 text-right tabular-nums">

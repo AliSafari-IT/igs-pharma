@@ -191,8 +191,9 @@ export async function handleRefundJobs(
 
 /**
  * One reconciliation run: re-reads the unsettled provider payments (when a provider is configured)
- * and expires the unpaid orders; with a refund provider, re-runs the refunds still requested or
- * pending (a lost job, a refund the provider is still processing). A payment or refund the provider
+ * and expires the unpaid orders; re-runs the refunds still requested or pending (a lost job, a
+ * refund the provider is still processing): with a refund provider all of them, without one only
+ * those of the preview's simulated payments (`executeRefund` leaves the others waiting). A payment or refund the provider
  * refuses is logged and skipped; the counts go to the log.
  */
 export async function runPaymentReconciliation(
@@ -218,19 +219,21 @@ export async function runPaymentReconciliation(
       }
     }
   }
-  if (refundProvider) {
-    const ids = await listUnsettledRefunds(
-      { quietMinutes: UNSETTLED_QUIET_MINUTES, limit: UNSETTLED_BATCH },
-      PAYMENTS_ACTOR,
-    );
-    for (const id of ids) {
-      try {
-        const { changed } = await executeRefund(id, refundProvider);
-        if (changed) refundsChanged++;
-      } catch (error) {
-        failed++;
-        warnFailed(runtime, "orders.refunds.execute_failed", error);
-      }
+  const refundIds = await listUnsettledRefunds(
+    {
+      quietMinutes: UNSETTLED_QUIET_MINUTES,
+      limit: UNSETTLED_BATCH,
+      simulatedOnly: refundProvider === null,
+    },
+    PAYMENTS_ACTOR,
+  );
+  for (const id of refundIds) {
+    try {
+      const { changed } = await executeRefund(id, refundProvider);
+      if (changed) refundsChanged++;
+    } catch (error) {
+      failed++;
+      warnFailed(runtime, "orders.refunds.execute_failed", error);
     }
   }
   const { expired } = await expireUnpaidOrders({}, PAYMENTS_ACTOR);

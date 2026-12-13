@@ -841,6 +841,13 @@
       "when": 1797100397383,
       "tag": "0119_orders_delivery_street_max",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797116031543,
+      "tag": "0120_orders_simulated_payments",
+      "breakpoints": true
     }
   ]
 }
