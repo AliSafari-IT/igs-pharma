@@ -397,6 +397,46 @@ a.lang:hover {
   box-shadow: var(--shadow);
 }
 
+/* The app section: the webshop and the back-office, already online */
+.live {
+  margin-top: 48px;
+}
+.live h3 {
+  margin: 0 0 4px;
+}
+.live-cards {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+.live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.live-card p {
+  margin: 0;
+}
+.live-card .kicker {
+  font-size: 0.8rem;
+}
+.live-host {
+  font-weight: 700;
+  font-size: 1.15rem;
+}
+.live-card .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+@media (max-width: 860px) {
+  .live-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* What's coming: three offers */
 .offers {
   list-style: none;

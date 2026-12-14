@@ -34,7 +34,7 @@ const nl = {
     kicker: "Online apotheek voor België · in opbouw",
     title: "Uw apotheek, ook online.",
     lead: "IGS-Pharma brengt een Belgische apotheek online. Een webshop voor producten zonder voorschrift, waar een apotheker meekijkt. En een gratis Android-app om producten op te zoeken en uw apotheek te bereiken.",
-    note: "We zijn nog niet open. U kan nog niets bestellen.",
+    note: "We zijn nog niet open. Bestellingen in de webshop zijn voorlopig testbestellingen.",
     cta: "Bekijk de app",
     ctaSite: "Bekijk de website",
     chips: [
@@ -137,6 +137,20 @@ const nl = {
       checkout: "Afrekenen",
       checked: ["Een apotheker kijkt", "uw bestelling na."],
       back: "Terug naar de app",
+    },
+  },
+  live: {
+    title: "Nu al online: de webshop en de back-office",
+    lead: "Beide draaien vandaag al, vóór de opening.",
+    shop: {
+      kicker: "Webshop · voorproef",
+      text: "Kijk rond in het aanbod en probeer een bestelling met een testbetaling. Echte bestellingen kunnen pas als de webshop in 2027 opent.",
+      cta: "Naar de webshop",
+    },
+    office: {
+      kicker: "Back-office · alleen voor personeel",
+      text: "Hier bereidt het apotheekteam bestellingen voor, houdt het het aanbod juist en helpt het klanten. Aanmelden met een passkey.",
+      cta: "Naar de back-office",
     },
   },
   care: {
@@ -358,7 +372,7 @@ const fr = {
     kicker: "Pharmacie en ligne pour la Belgique · en construction",
     title: "Votre pharmacie, aussi en ligne.",
     lead: "IGS-Pharma met une pharmacie belge en ligne. Une boutique pour les produits sans ordonnance, avec un pharmacien qui veille. Et une app Android gratuite pour chercher un produit et joindre votre pharmacie.",
-    note: "Nous ne sommes pas encore ouverts. Vous ne pouvez encore rien commander.",
+    note: "Nous ne sommes pas encore ouverts. Les commandes dans la boutique sont pour l’instant des commandes test.",
     cta: "Découvrir l'app",
     ctaSite: "Voir le site",
     chips: [
@@ -461,6 +475,20 @@ const fr = {
       checkout: "Paiement",
       checked: ["Un pharmacien vérifie", "votre commande."],
       back: "Retour à l'app",
+    },
+  },
+  live: {
+    title: "Déjà en ligne : la boutique et le back-office",
+    lead: "Les deux fonctionnent déjà, avant l’ouverture.",
+    shop: {
+      kicker: "Boutique · aperçu",
+      text: "Parcourez le catalogue et essayez une commande avec un paiement test. Les vraies commandes commencent à l’ouverture de la boutique, en 2027.",
+      cta: "Découvrir la boutique",
+    },
+    office: {
+      kicker: "Back-office · réservé à l’équipe",
+      text: "C’est là que l’équipe de la pharmacie prépare les commandes, tient le catalogue à jour et aide les clients. Connexion par passkey.",
+      cta: "Ouvrir le back-office",
     },
   },
   care: {
@@ -682,7 +710,7 @@ const de = {
     kicker: "Online-Apotheke für Belgien · im Aufbau",
     title: "Ihre Apotheke, auch online.",
     lead: "IGS-Pharma bringt eine belgische Apotheke online. Einen Webshop für rezeptfreie Produkte, bei dem ein Apotheker mitschaut. Und eine kostenlose Android-App, um Produkte zu suchen und Ihre Apotheke zu erreichen.",
-    note: "Wir sind noch nicht geöffnet. Sie können noch nichts bestellen.",
+    note: "Wir sind noch nicht geöffnet. Bestellungen im Webshop sind vorerst Testbestellungen.",
     cta: "Die App ansehen",
     ctaSite: "Website ansehen",
     chips: [
@@ -789,6 +817,20 @@ const de = {
       checkout: "Zur Kasse",
       checked: ["Ein Apotheker prüft", "Ihre Bestellung."],
       back: "Zurück zur App",
+    },
+  },
+  live: {
+    title: "Schon online: Webshop und Back-Office",
+    lead: "Beide laufen schon heute, vor der Eröffnung.",
+    shop: {
+      kicker: "Webshop · Vorschau",
+      text: "Sehen Sie sich das Sortiment an und probieren Sie eine Bestellung mit einer Testzahlung. Echte Bestellungen sind ab der Eröffnung 2027 möglich.",
+      cta: "Zum Webshop",
+    },
+    office: {
+      kicker: "Back-Office · nur für das Team",
+      text: "Hier bereitet das Apothekenteam Bestellungen vor, pflegt das Sortiment und kümmert sich um die Kundschaft. Anmeldung mit Passkey.",
+      cta: "Zum Back-Office",
     },
   },
   care: {
@@ -1010,7 +1052,7 @@ const en = {
     kicker: "Online pharmacy for Belgium · being built",
     title: "Your pharmacy, online too.",
     lead: "IGS-Pharma brings a Belgian pharmacy online. A webshop for non-prescription products, with a pharmacist looking over it. And a free Android app to look up products and reach your pharmacy.",
-    note: "We are not open yet. You can't order anything yet.",
+    note: "We are not open yet. Orders in the webshop are test orders for now.",
     cta: "See the app",
     ctaSite: "See the website",
     chips: ["NL · FR · DE · EN", "Price incl. VAT", "In stock", "Ask your pharmacist", "Free app"],
@@ -1107,6 +1149,20 @@ const en = {
       checkout: "Checkout",
       checked: ["A pharmacist checks", "your order."],
       back: "Back to the app",
+    },
+  },
+  live: {
+    title: "Already online: the webshop and the back-office",
+    lead: "Both run today, ahead of the opening.",
+    shop: {
+      kicker: "Webshop · preview",
+      text: "Look around the catalogue and try an order with a test payment. Real orders start when the shop opens in 2027.",
+      cta: "Visit the webshop",
+    },
+    office: {
+      kicker: "Back-office · staff only",
+      text: "Where the pharmacy team prepares orders, keeps the catalogue right and looks after customers. Sign in with a passkey.",
+      cta: "Open the back-office",
     },
   },
   care: {

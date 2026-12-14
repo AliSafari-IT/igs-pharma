@@ -7,6 +7,9 @@ import { phone } from "./phone.mjs";
 export const SITE_URL = "https://igs.asafarim.site";
 /** The maker's portfolio, which the home pages link to and describe in their structured data. */
 export const MAKER_URL = "https://asafarim.com/";
+/** The webshop (in preview until it opens) and the staff back-office, linked from the app section. */
+export const SHOP_URL = "https://igs-pharma.be/";
+export const BACKOFFICE_URL = "https://platform.igs-pharma.be/";
 const PERSON_ID = `${MAKER_URL}#ali`;
 
 /** Every page, per language, so the language switch links to the same page in the other languages. */
@@ -344,6 +347,24 @@ function home(t, lang) {
           <span class="btn btn--ghost btn--static" aria-disabled="true">${esc(t.playSoon)}</span>
         </div>
       </div>
+    </div>
+    <div class="live" data-live>
+      <h3>${esc(t.live.title)}</h3>
+      <p class="muted">${esc(t.live.lead)}</p>
+      <ul class="live-cards">
+        <li class="card live-card">
+          <p class="kicker">${esc(t.live.shop.kicker)}</p>
+          <p class="live-host">igs-pharma.be</p>
+          <p class="muted">${esc(t.live.shop.text)}</p>
+          <a class="btn" href="${SHOP_URL}" rel="noopener">${esc(t.live.shop.cta)}</a>
+        </li>
+        <li class="card live-card">
+          <p class="kicker">${esc(t.live.office.kicker)}</p>
+          <p class="live-host">platform.igs-pharma.be</p>
+          <p class="muted">${esc(t.live.office.text)}</p>
+          <a class="btn btn--ghost" href="${BACKOFFICE_URL}" rel="noopener">${esc(t.live.office.cta)}</a>
+        </li>
+      </ul>
     </div>
   </div>
 </section>
