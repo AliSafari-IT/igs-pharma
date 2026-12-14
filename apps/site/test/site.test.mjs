@@ -126,7 +126,7 @@ test("the phone has one scene per step, the first one shown", () => {
   }
 });
 
-test("the page says plainly that nothing can be ordered yet, and never names a price as an offer outside the drawing", () => {
+test("the page says plainly that it is not open and orders are test orders, and never names a price as an offer outside the drawing", () => {
   for (const lang of LANGS) {
     const html = read(fileFor(routes.home[lang]));
     assert.ok(html.includes(esc(languages[lang].hero.note)), `${lang}: the "not open yet" note`);
@@ -239,5 +239,30 @@ test("the website and its maker are on every home page, honestly: not open yet, 
     assert.doesNotMatch(site, /\bAI\b|\bKI\b|\bIA\b/, `${lang}: no AI claim about the pharmacy`);
     // no price offered outside the phone drawing, in the new sections either
     assert.doesNotMatch(site + maker, /€\s?\d|\d,\d\d\s?€/, `${lang}: a price`);
+  }
+});
+
+test("the app section links the webshop (a preview, test orders) and the staff back-office, in every language", () => {
+  for (const lang of LANGS) {
+    const t = languages[lang];
+    const html = read(fileFor(routes.home[lang]));
+    const app = html.slice(html.indexOf('<section id="app"'), html.indexOf('<section id="care"'));
+    assert.match(app, /<div class="live" data-live>/, `${lang}: the live block is in #app`);
+    assert.ok(
+      app.includes(
+        `<a class="btn" href="https://igs-pharma.be/" rel="noopener">${esc(t.live.shop.cta)}</a>`,
+      ),
+      `${lang}: webshop link`,
+    );
+    assert.ok(
+      app.includes(
+        `<a class="btn btn--ghost" href="https://platform.igs-pharma.be/" rel="noopener">${esc(t.live.office.cta)}</a>`,
+      ),
+      `${lang}: back-office link`,
+    );
+    assert.ok(
+      app.includes(esc(t.live.shop.text)) && /2027/.test(t.live.shop.text),
+      `${lang}: says it opens in 2027`,
+    );
   }
 });
