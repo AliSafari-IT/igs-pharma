@@ -493,6 +493,8 @@ export const samImportEnv = z.object({
 
 /** What the worker needs: no `AUTH_*`, no feature flags. */
 export const workerEnv = z.object({
+  // igs-pharma#298: the shop links of the mails the worker sends on its own (the welcome mail)
+  STOREFRONT_URL: authEnv.shape.STOREFRONT_URL,
   ...customerAuthModeEnv.shape,
   ...staffAuthModeEnv.shape,
   ...mailEnv.shape,

@@ -848,6 +848,34 @@
       "when": 1797116031543,
       "tag": "0120_orders_simulated_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797546063235,
+      "tag": "0121_messaging_email_centre",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797546064742,
+      "tag": "0122_messaging_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797546066183,
+      "tag": "0123_rbac_seed_messaging",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797546067717,
+      "tag": "0124_messaging_welcome_template",
+      "breakpoints": true
     }
   ]
 }

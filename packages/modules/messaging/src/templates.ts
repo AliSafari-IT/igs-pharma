@@ -1,0 +1,302 @@
+import {
+  EMAIL_CATEGORIES,
+  EMAIL_LOCALES,
+  type EmailCategory,
+  type EmailLocaleText,
+  type EmailTexts,
+  emptyEmailText,
+  validateEmailTemplate,
+} from "@igs/config";
+import { type Tx, command, conflict, notFound, query, validationFailed } from "@igs/kernel";
+import { PERMISSIONS } from "@igs/rbac";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { z } from "zod";
+
+import { MESSAGING_AUDIT } from "./audit";
+import { campaigns, templateTexts, templates } from "./schema";
+
+type Reader = Pick<Tx, "select">;
+
+/** A template in the list. */
+export interface TemplateSummary {
+  readonly id: string;
+  readonly systemKey: string | null;
+  readonly category: EmailCategory;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly archived: boolean;
+  /** The Dutch subject, for the list. */
+  readonly subject: string;
+  readonly updatedAt: Date;
+}
+
+/** A template as the editor opens it. */
+export interface TemplateView extends Omit<TemplateSummary, "subject"> {
+  readonly texts: EmailTexts;
+  readonly rev: number;
+}
+
+/** The texts of a template, every language present (an absent row is empty). */
+export async function loadTemplateTexts(db: Reader, templateId: string): Promise<EmailTexts> {
+  const rows = await db
+    .select()
+    .from(templateTexts)
+    .where(eq(templateTexts.templateId, templateId));
+  const texts = Object.fromEntries(EMAIL_LOCALES.map((l) => [l, emptyEmailText()])) as Record<
+    string,
+    EmailLocaleText
+  >;
+  for (const r of rows) {
+    texts[r.locale] = {
+      subject: r.subject,
+      preheader: r.preheader,
+      heading: r.heading,
+      body: r.body,
+      buttonText: r.buttonText,
+      buttonUrl: r.buttonUrl,
+    };
+  }
+  return texts as EmailTexts;
+}
+
+/** Every template, system ones first, then by category and name; archived ones only when asked. */
+export const listTemplates = query({
+  name: "messaging.template.list",
+  input: z.object({ includeArchived: z.boolean().default(false) }),
+  permission: PERMISSIONS.messaging.read,
+  async handler({ input, ctx }): Promise<TemplateSummary[]> {
+    const rows = await ctx.tx
+      .select({
+        id: templates.id,
+        systemKey: templates.systemKey,
+        category: templates.category,
+        name: templates.name,
+        enabled: templates.enabled,
+        archived: templates.archived,
+        updatedAt: templates.updatedAt,
+        subject: sql<string>`coalesce(${templateTexts.subject}, '')`,
+      })
+      .from(templates)
+      .leftJoin(
+        templateTexts,
+        and(eq(templateTexts.templateId, templates.id), eq(templateTexts.locale, "nl")),
+      )
+      .where(input.includeArchived ? undefined : eq(templates.archived, false))
+      .orderBy(
+        sql`${templates.systemKey} IS NULL`,
+        asc(templates.category),
+        asc(templates.name),
+        desc(templates.updatedAt),
+      );
+    return rows.map((r) => ({ ...r, category: r.category as EmailCategory }));
+  },
+});
+
+/** One template with its four languages (`messaging.template_not_found`). */
+export const getTemplate = query({
+  name: "messaging.template.get",
+  input: z.object({ id: z.uuid() }),
+  permission: PERMISSIONS.messaging.read,
+  async handler({ input, ctx }): Promise<TemplateView> {
+    const [row] = await ctx.tx.select().from(templates).where(eq(templates.id, input.id));
+    if (!row) throw notFound("messaging.template_not_found");
+    return {
+      id: row.id,
+      systemKey: row.systemKey,
+      category: row.category as EmailCategory,
+      name: row.name,
+      enabled: row.enabled,
+      archived: row.archived,
+      updatedAt: row.updatedAt,
+      rev: row.rev,
+      texts: await loadTemplateTexts(ctx.tx, row.id),
+    };
+  },
+});
+
+const localeText = z.object({
+  subject: z.string().max(1000),
+  preheader: z.string().max(1000),
+  heading: z.string().max(1000),
+  body: z.string().max(20000),
+  buttonText: z.string().max(1000),
+  buttonUrl: z.string().max(1000),
+});
+
+/**
+ * Creates (no `id`) or saves a template. A system template keeps its category; no other template
+ * can become one. Every field is checked again here, whatever the form did
+ * (`messaging.template_invalid`, one issue per field); a save on an older version than the stored one
+ * is refused (`messaging.template_stale`, 409). Audited with field names only, never the texts.
+ */
+export const saveTemplate = command({
+  name: "messaging.template.save",
+  input: z.object({
+    id: z.uuid().nullable(),
+    category: z.enum(EMAIL_CATEGORIES),
+    name: z.string().max(1000),
+    enabled: z.boolean(),
+    texts: z.object({ nl: localeText, fr: localeText, de: localeText, en: localeText }),
+    expectedRev: z.number().int().min(0),
+  }),
+  output: z.object({ id: z.uuid(), rev: z.number().int() }),
+  permission: PERMISSIONS.messaging.templatesManage,
+  async handler({ input, ctx }) {
+    const texts = Object.fromEntries(
+      EMAIL_LOCALES.map((l) => {
+        const t = input.texts[l];
+        return [
+          l,
+          {
+            subject: t.subject.trim(),
+            preheader: t.preheader.trim(),
+            heading: t.heading.trim(),
+            body: t.body.replace(/\r\n?/g, "\n").trim(),
+            buttonText: t.buttonText.trim(),
+            buttonUrl: t.buttonUrl.trim(),
+          },
+        ];
+      }),
+    ) as EmailTexts;
+    const name = input.name.trim();
+    const issues = validateEmailTemplate({ name, texts });
+    if (issues.length > 0) throw validationFailed("messaging.template_invalid", issues);
+
+    let id = input.id;
+    let before: { enabled: boolean; name: string; texts: EmailTexts } | null = null;
+    let rev: number;
+    if (id) {
+      const [row] = await ctx.tx.select().from(templates).where(eq(templates.id, id)).for("update");
+      if (!row) throw notFound("messaging.template_not_found");
+      if (row.archived) throw conflict("messaging.template_archived");
+      if (row.rev !== input.expectedRev) {
+        throw conflict("messaging.template_stale", { currentVersion: row.rev });
+      }
+      // a system template stays one; nothing else becomes one
+      if ((row.category === "system") !== (input.category === "system")) {
+        throw validationFailed("messaging.template_invalid", [
+          { path: "category", code: "not_allowed" },
+        ]);
+      }
+      before = { enabled: row.enabled, name: row.name, texts: await loadTemplateTexts(ctx.tx, id) };
+      const [saved] = await ctx.tx
+        .update(templates)
+        .set({
+          category: input.category,
+          name,
+          enabled: input.enabled,
+          rev: sql`${templates.rev} + 1`,
+          updatedByType: ctx.actor.type,
+          updatedById: ctx.actor.id,
+          updatedAt: ctx.now,
+        })
+        .where(eq(templates.id, id))
+        .returning({ rev: templates.rev });
+      if (!saved) throw new Error("messaging.template.save: the update returned no row");
+      rev = saved.rev;
+    } else {
+      if (input.category === "system") {
+        throw validationFailed("messaging.template_invalid", [
+          { path: "category", code: "not_allowed" },
+        ]);
+      }
+      if (input.expectedRev !== 0)
+        throw conflict("messaging.template_stale", { currentVersion: 0 });
+      const [created] = await ctx.tx
+        .insert(templates)
+        .values({
+          category: input.category,
+          name,
+          enabled: input.enabled,
+          updatedByType: ctx.actor.type,
+          updatedById: ctx.actor.id,
+          createdAt: ctx.now,
+          updatedAt: ctx.now,
+        })
+        .returning({ id: templates.id, rev: templates.rev });
+      if (!created) throw new Error("messaging.template.save: the insert returned no row");
+      id = created.id;
+      rev = created.rev;
+    }
+    for (const locale of EMAIL_LOCALES) {
+      const row = texts[locale];
+      await ctx.tx
+        .insert(templateTexts)
+        .values({ templateId: id, locale, ...row })
+        .onConflictDoUpdate({ target: [templateTexts.templateId, templateTexts.locale], set: row });
+    }
+
+    const changed: string[] = [];
+    if (before) {
+      if (before.name !== name) changed.push("name");
+      if (before.enabled !== input.enabled) changed.push("enabled");
+      for (const locale of EMAIL_LOCALES) {
+        if (JSON.stringify(before.texts[locale]) !== JSON.stringify(texts[locale])) {
+          changed.push(`texts.${locale}`);
+        }
+      }
+    }
+    await ctx.audit.record({
+      action: MESSAGING_AUDIT.templateSave,
+      entityType: "mail_template",
+      entityId: id,
+      data: {
+        category: input.category,
+        enabled: input.enabled,
+        created: before === null,
+        changed: changed.join(","),
+        rev,
+      },
+    });
+    return { id, rev };
+  },
+});
+
+/**
+ * Archives a template: it leaves the list and can no longer be sent. A system template is switched
+ * off instead (`messaging.template_system`); one that a scheduled or running send still uses is
+ * refused (`messaging.template_in_use`). Past sends keep pointing at it.
+ */
+export const archiveTemplate = command({
+  name: "messaging.template.archive",
+  input: z.object({ id: z.uuid() }),
+  permission: PERMISSIONS.messaging.templatesManage,
+  async handler({ input, ctx }) {
+    const [row] = await ctx.tx
+      .select({ category: templates.category, archived: templates.archived })
+      .from(templates)
+      .where(eq(templates.id, input.id))
+      .for("update");
+    if (!row) throw notFound("messaging.template_not_found");
+    if (row.category === "system") throw conflict("messaging.template_system");
+    if (row.archived) return { archived: true };
+    const [busy] = await ctx.tx
+      .select({ id: campaigns.id })
+      .from(campaigns)
+      .where(
+        and(
+          eq(campaigns.templateId, input.id),
+          inArray(campaigns.status, ["scheduled", "sending"]),
+        ),
+      )
+      .limit(1);
+    if (busy) throw conflict("messaging.template_in_use");
+    await ctx.tx
+      .update(templates)
+      .set({
+        archived: true,
+        rev: sql`${templates.rev} + 1`,
+        updatedByType: ctx.actor.type,
+        updatedById: ctx.actor.id,
+        updatedAt: ctx.now,
+      })
+      .where(eq(templates.id, input.id));
+    await ctx.audit.record({
+      action: MESSAGING_AUDIT.templateArchive,
+      entityType: "mail_template",
+      entityId: input.id,
+      data: { category: row.category },
+    });
+    return { archived: true };
+  },
+});

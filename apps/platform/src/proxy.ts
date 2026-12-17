@@ -38,5 +38,6 @@ export const config = {
   // Match all paths except Next.js internals and static files
   // the promo upload is a large multipart body: the proxy would buffer (and cap) it for nothing, and the
   // route answers JSON, which needs no CSP; it authenticates in the handler like every route (D-005)
-  matcher: ["/((?!_next|api/promo/media$|.*\\..*).*)"],
+  // igs-pharma#298: the e-mail preview answers its own CSP (a mail's inline styles, framed by this origin)
+  matcher: ["/((?!_next|api/promo/media$|api/emails/preview$|.*\\..*).*)"],
 };

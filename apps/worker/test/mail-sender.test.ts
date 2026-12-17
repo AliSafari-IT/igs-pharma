@@ -15,7 +15,11 @@ const mail = {
 describe("createMailSender", () => {
   it("hands the mail to the mailer in the shape @igs/mail expects", async () => {
     const send = vi.fn(async () => {});
-    const sender = createMailSender({}, { send, sendOrder: vi.fn() } as Mailer);
+    const sender = createMailSender({}, {
+      send,
+      sendOrder: vi.fn(),
+      sendRendered: vi.fn(),
+    } as Mailer);
     await sender(mail);
     expect(send).toHaveBeenCalledWith({
       to: "an@example.test",
@@ -27,7 +31,11 @@ describe("createMailSender", () => {
 
   it("passes the code of a sign-in code mail", async () => {
     const send = vi.fn(async () => {});
-    const sender = createMailSender({}, { send, sendOrder: vi.fn() } as Mailer);
+    const sender = createMailSender({}, {
+      send,
+      sendOrder: vi.fn(),
+      sendRendered: vi.fn(),
+    } as Mailer);
     await sender({ ...mail, name: "", template: "sign_in_code", url: undefined, code: "042917" });
     expect(send).toHaveBeenCalledWith({
       to: "an@example.test",
@@ -52,7 +60,11 @@ describe("createMailSender", () => {
 describe("createOrderMailSender (#157)", () => {
   it("maps each kind to its template and passes the reference and amount", async () => {
     const sendOrder = vi.fn(async () => {});
-    const sender = createOrderMailSender({}, { send: vi.fn(), sendOrder } as Mailer);
+    const sender = createOrderMailSender({}, {
+      send: vi.fn(),
+      sendOrder,
+      sendRendered: vi.fn(),
+    } as Mailer);
     await sender({
       to: "an@example.be",
       name: "An",

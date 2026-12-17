@@ -37,7 +37,12 @@ export {
   suspendUser,
 } from "./commands";
 export { MailRequested, requestMail, requestSignInCode } from "./mail";
-export { customerLinkState, linkAppAuthCustomer, staffHoldsEmail } from "./customer-link";
+export {
+  CustomerRegistered,
+  customerLinkState,
+  linkAppAuthCustomer,
+  staffHoldsEmail,
+} from "./customer-link";
 export { type RateLimit, consumeRateLimit } from "./rate-limit";
 export {
   FIELD_INTAKE_RESEND_GAP_MS,

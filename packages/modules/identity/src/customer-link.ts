@@ -1,11 +1,21 @@
 import type { Db } from "@igs/db";
-import { command, conflict } from "@igs/kernel";
+import { command, conflict, defineEvent } from "@igs/kernel";
 import { PERMISSIONS } from "@igs/rbac";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { IDENTITY_AUDIT } from "./audit";
 import { USER_LOCALES, userRoles, users } from "./schema";
+
+/**
+ * A new customer account was created (igs-pharma#298): the e-mail centre's worker sends the welcome
+ * mail. Published in the transaction that created the row (the outbox); the id only (D-020).
+ */
+export const CustomerRegistered = defineEvent(
+  "identity.customer.registered",
+  1,
+  z.object({ userId: z.uuid() }),
+);
 
 /**
  * The link between a customer signed in with `@asafarim/app-auth` (`CUSTOMER_AUTH_MODE=app-auth`) and
@@ -89,6 +99,7 @@ export const linkAppAuthCustomer = command({
       entityId: input.userId,
       data: { userId: input.userId, created: true },
     });
+    await ctx.outbox.publish(CustomerRegistered, { userId: input.userId });
     return { outcome: "created" as const };
   },
 });

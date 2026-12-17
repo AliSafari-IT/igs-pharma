@@ -106,6 +106,7 @@ test("owner: the frame, every nav group and every tile", async ({ page, context 
     "Data requests",
     "Consents",
     "Staff",
+    "E-mails",
     "Your account",
   ]) {
     await expect(nav.getByRole("link", { name: link, exact: true })).toBeVisible();
