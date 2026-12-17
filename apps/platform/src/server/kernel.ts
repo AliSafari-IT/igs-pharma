@@ -21,6 +21,10 @@ import {
   registerAuditActions as registerInventoryAuditActions,
 } from "@igs/module-inventory";
 import {
+  CampaignQueued,
+  registerAuditActions as registerMessagingAuditActions,
+} from "@igs/module-messaging";
+import {
   OrderMailRequested,
   RefundRequested,
   recallEndGuard,
@@ -77,6 +81,7 @@ export function ensureAuthConfigured(): void {
   registerPromoAuditActions(registerAuditAction);
   registerPricingAuditActions(registerAuditAction);
   registerPrivacyAuditActions(registerAuditAction);
+  registerMessagingAuditActions(registerAuditAction);
   configureKernel({ audit: createAuditPort({ hmacKey: env.AUDIT_HMAC_KEY }) });
   // a refund request (igs-pharma#156) leaves through the outbox; the worker asks Mollie (D-019)
   registerEvents(RefundRequested);
@@ -85,6 +90,8 @@ export function ensureAuthConfigured(): void {
   // a field-intake invitation is a mail: it is queued through the outbox, and fails with
   // `kernel.event_not_registered` if this app does not know the event
   registerEvents(MailRequested);
+  // the e-mail centre (igs-pharma#298): a send made now is started by the worker
+  registerEvents(CampaignQueued);
   // a recall ends only once its affected orders are closed and told (igs-pharma#189)
   configureRecallEndGuard(recallEndGuard);
   configureAuth({

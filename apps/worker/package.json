@@ -1,6 +1,6 @@
 {
   "name": "@igs/worker",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -25,6 +25,7 @@
     "@igs/module-identity": "workspace:*",
     "@igs/module-inventory": "workspace:*",
     "@igs/module-orders": "workspace:*",
+    "@igs/module-messaging": "workspace:*",
     "@igs/module-pharmacy": "workspace:*",
     "@igs/module-promo": "workspace:*",
     "@igs/module-pricing": "workspace:*",

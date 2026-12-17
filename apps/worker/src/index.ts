@@ -30,6 +30,11 @@ import {
   registerInventoryJobs,
 } from "@igs/module-inventory";
 import {
+  type MessagingJobScheduler,
+  registerAuditActions as registerMessagingAuditActions,
+  registerMessagingJobs,
+} from "@igs/module-messaging";
+import {
   type OrderMailJobScheduler,
   type OrdersJobScheduler,
   registerOrderMailJobs,
@@ -48,7 +53,7 @@ import { createSendcloudClient } from "@igs/shipping";
 import PgBoss from "pg-boss";
 
 import { registerWorkerEvents } from "./events";
-import { createMailSender, createOrderMailSender } from "./mail-sender";
+import { createEmailSender, createMailSender, createOrderMailSender } from "./mail-sender";
 import { samExportOpener } from "./sam-export";
 
 /** Hard stop if graceful shutdown hangs (e.g. a stuck connection). */
@@ -79,6 +84,7 @@ async function main() {
   registerPharmacyAuditActions(registerAuditAction); // the audit chain verifies every action
   registerPromoAuditActions(registerAuditAction);
   registerCatalogAuditActions(registerAuditAction); // the weekly SAM import audits its counts (#237)
+  registerMessagingAuditActions(registerAuditAction); // the audit chain verifies every action
   configureKernel({ audit: createAuditPort(), logger });
   registerWorkerEvents(); // the topics the relay publishes; migrate creates their queues (./events)
 
@@ -153,6 +159,12 @@ async function main() {
   await registerIdentityJobs(boss as unknown as IdentityJobScheduler, createMailSender(env));
   // Order mails (igs-pharma#157): `orders.mail.requested` events, each tied to the order's state.
   await registerOrderMailJobs(boss as unknown as OrderMailJobScheduler, createOrderMailSender(env));
+  // igs-pharma#298: the back-office e-mail centre. Sends made now arrive as `messaging.campaign.queued`,
+  // a new customer's welcome mail as `identity.customer.registered`; a minute job starts scheduled
+  // sends and resumes unfinished ones. STOREFRONT_URL gives the welcome mail its shop links.
+  await registerMessagingJobs(boss as unknown as MessagingJobScheduler, createEmailSender(env), {
+    shopUrl: env.STOREFRONT_URL,
+  });
   // igs-pharma#237: the weekly SAM import of OTC medicines (Mondays 05:41 Europe/Brussels). The
   // download and unzip happen here in the worker, outside any command (D-019); the catalog module
   // parses, maps and writes drafts. Without SAM_EXPORT_URL the job is not scheduled (a warning).

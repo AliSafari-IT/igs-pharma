@@ -8,6 +8,7 @@ import {
 } from "@igs/kernel";
 import { createAuditPort, registerAuditAction } from "@igs/module-audit";
 import {
+  CustomerRegistered,
   MailRequested,
   activateConfirmedFieldIntakes,
   applySecurityEvent,
@@ -90,6 +91,8 @@ export function ensureAuthConfigured(): void {
   registerEvents(MailRequested);
   // a recorded payment asks for the customer's order mail (igs-pharma#157); the worker sends it
   registerEvents(OrderMailRequested);
+  // a new customer account asks for the welcome mail (igs-pharma#298); the worker sends it
+  registerEvents(CustomerRegistered);
   configureCustomerAuth({
     requestMail: async (input) => {
       await ensureRbacCatalogue();

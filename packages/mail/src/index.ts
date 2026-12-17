@@ -54,9 +54,15 @@ export interface SendOrderMailInput {
   readonly data: OrderMailData;
 }
 
+/** A mail already rendered (the e-mail centre's layout, igs-pharma#298). */
+export interface SendRenderedMailInput extends RenderedMail {
+  readonly to: string;
+}
+
 export interface Mailer {
   send(input: SendMailInput): Promise<void>;
   sendOrder(input: SendOrderMailInput): Promise<void>;
+  sendRendered(input: SendRenderedMailInput): Promise<void>;
 }
 
 export interface MailerOptions {
@@ -81,6 +87,12 @@ export function createMailer(options: MailerOptions): Mailer {
     send: ({ to, locale, template, data }) => deliver(to, renderMail(template, locale, data)),
     sendOrder: ({ to, locale, template, data }) =>
       deliver(to, renderOrderMail(template, locale, data)),
+    sendRendered: ({ to, subject, text, html }) => {
+      // a subject is a header: one line, whatever the template held
+      const oneLine = subject.replace(/[\r\n]+/g, " ").trim();
+      if (oneLine === "") throw new Error("mail.subject_missing");
+      return deliver(to, { subject: oneLine, text, html });
+    },
   };
 }
 

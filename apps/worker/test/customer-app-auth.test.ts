@@ -12,6 +12,7 @@ import { type Actor, getKernelRuntime, isDomainError, registerEvents } from "@ig
 import { configureKernelForTests } from "@igs/kernel/testing";
 import { createAuditPort, registerAuditAction } from "@igs/module-audit";
 import {
+  CustomerRegistered,
   MailRequested,
   type MailToSend,
   customerLinkState,
@@ -27,7 +28,7 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 registerIdentityAudit(registerAuditAction);
-registerEvents(MailRequested);
+registerEvents(MailRequested, CustomerRegistered);
 
 /** The kernel as the storefront's composition root sets it up, on igs_app, on today's clock. */
 async function kernel() {
@@ -207,6 +208,11 @@ describe("the storefront's installation, as igs_app", () => {
     const actor = await loadActor(app.db, userId);
     expect(actor).toMatchObject({ id: userId, kind: "customer", roles: ["customer"] });
     expect(actor?.profile.email).toBe(email);
+    // igs-pharma#298: the new account asks for the welcome mail, the id only
+    const outbox = await admin<{ payload: string }[]>`
+      SELECT payload::text FROM system.outbox WHERE topic = 'identity.customer.registered'`;
+    expect(outbox.some((row) => row.payload.includes(userId))).toBe(true);
+    expect(outbox.some((row) => row.payload.includes(email))).toBe(false);
   });
 
   it("an address that belongs to staff is never linked to a customer account", async () => {

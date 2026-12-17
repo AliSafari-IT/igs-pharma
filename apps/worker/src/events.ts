@@ -1,5 +1,6 @@
 import { registerEvents } from "@igs/kernel";
-import { MailRequested } from "@igs/module-identity";
+import { CustomerRegistered, MailRequested } from "@igs/module-identity";
+import { CampaignQueued } from "@igs/module-messaging";
 import { OrderMailRequested, RefundRequested, ShipmentRequested } from "@igs/module-orders";
 
 /**
@@ -16,4 +17,6 @@ export function registerWorkerEvents(): void {
   registerEvents(RefundRequested); // orders: refunds the worker executes (igs-pharma#156)
   registerEvents(OrderMailRequested); // orders: customer mails about an order (igs-pharma#157)
   registerEvents(ShipmentRequested); // orders: parcel labels and cancellations at Sendcloud (igs-pharma#202)
+  registerEvents(CampaignQueued); // messaging: a send from the back-office e-mail centre (igs-pharma#298)
+  registerEvents(CustomerRegistered); // identity → messaging: the welcome mail (igs-pharma#298)
 }

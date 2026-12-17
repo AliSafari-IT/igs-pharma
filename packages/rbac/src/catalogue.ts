@@ -134,6 +134,15 @@ export const PERMISSIONS = {
     /** igs-pharma#268: the webshop's "What's new" promo video (content, schedule, version); owner and titular pharmacist. */
     promoManage: "storefront.promo.manage",
   },
+  /** igs-pharma#298: the back-office e-mail centre (templates, the welcome mail, sends to customers). */
+  messaging: {
+    /** See the templates, the campaigns and their counts. */
+    read: "messaging.read",
+    /** Create, edit, switch off and archive templates, the welcome mail included. */
+    templatesManage: "messaging.templates.manage",
+    /** Send a template to customers (one, a list, all), now or scheduled; cancel a send. The owner only. */
+    campaignsSend: "messaging.campaigns.send",
+  },
   staff: {
     invite: "staff.invite",
     /** Grant/revoke non-pharmacist roles; suspend, reactivate and delete users. */
@@ -324,6 +333,9 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.staff.manage,
     PERMISSIONS.storefront.pharmacyDetailsManage,
     PERMISSIONS.storefront.promoManage,
+    PERMISSIONS.messaging.read,
+    PERMISSIONS.messaging.templatesManage,
+    PERMISSIONS.messaging.campaignsSend,
     PERMISSIONS.audit.eventsRead,
     PERMISSIONS.customers.invite,
     PERMISSIONS.customers.read,
@@ -348,6 +360,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.customers.invite,
     PERMISSIONS.customers.read,
     PERMISSIONS.storefront.promoManage,
+    PERMISSIONS.messaging.read,
+    PERMISSIONS.messaging.templatesManage,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
   pharmacist: [

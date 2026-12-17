@@ -56,6 +56,8 @@ export const NAV: readonly NavGroup[] = [
       { label: "Staff", href: "/staff", permission: PERMISSIONS.staff.manage },
       // igs-pharma#279: the webshop accounts (personal data: the owner and the pharmacists)
       { label: "Customers", href: "/customers", permission: PERMISSIONS.customers.read },
+      // igs-pharma#298: the e-mail centre: templates, the welcome mail, sends to customers
+      { label: "E-mails", href: "/emails", permission: PERMISSIONS.messaging.read },
       // igs-pharma#220: who did what, refused actions included (the owner only)
       { label: "Audit trail", href: "/audit", permission: PERMISSIONS.audit.eventsRead },
       // no permission: every signed-in staff member has an account page

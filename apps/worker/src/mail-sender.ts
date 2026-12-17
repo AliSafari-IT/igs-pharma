@@ -5,6 +5,7 @@ import {
   mailerFromEnv,
 } from "@igs/mail";
 import type { MailSender } from "@igs/module-identity";
+import type { EmailSender } from "@igs/module-messaging";
 import type { OrderMailKind, OrderMailSender } from "@igs/module-orders";
 
 /**
@@ -53,5 +54,14 @@ export function createOrderMailSender(settings: MailSettings, mailer?: Mailer): 
         trackingUrl: mail.trackingUrl,
       },
     });
+  };
+}
+
+/** The e-mail centre's sender (igs-pharma#298): the mail is rendered by the module; built lazily. */
+export function createEmailSender(settings: MailSettings, mailer?: Mailer): EmailSender {
+  let current = mailer;
+  return async (mail) => {
+    current ??= mailerFromEnv(settings);
+    await current.sendRendered(mail);
   };
 }
