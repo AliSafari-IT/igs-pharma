@@ -217,24 +217,36 @@ ${jsonLd}<meta name="theme-color" content="#222222">
 ${body}
 </main>
 <footer class="footer">
-  <div class="wrap footer-inner">
-    <div>
+  <div class="wrap footer-cols">
+    <div class="footer-brand">
       ${logo(t, home)}
       <p class="muted">${esc(t.footer.tagline)}</p>
       <p class="small">${esc(t.footer.emergency)}</p>
     </div>
-    <div class="footer-side">
-      <nav class="footer-links" aria-label="Footer">
-        <a href="${routes.privacy[lang]}">${esc(t.footer.privacy)}</a>
-        <a href="${routes.cookies[lang]}">${esc(t.footer.cookies)}</a>
-        <a href="${routes.deletion[lang]}">${esc(t.footer.delete)}</a>
-        <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>
-        <a href="${home}#maker">${esc(t.footer.maker)}</a>
-        <a href="${MAKER_URL}" rel="noopener">asafarim.com</a>
-        <a href="https://asafarim.site/">${esc(t.footer.os)}</a>
-      </nav>
+    <nav class="footer-col" aria-label="${esc(t.footer.cols.explore)}">
+      <h2 class="footer-head">${esc(t.footer.cols.explore)}</h2>
+      <a href="${home}#what">${esc(t.nav.what)}</a>
+      <a href="${home}#site">${esc(t.nav.site)}</a>
+      <a href="${home}#app">${esc(t.nav.app)}</a>
+      <a href="${home}#plan">${esc(t.nav.plan)}</a>
+      <a href="${home}#faq">${esc(t.nav.faq)}</a>
+    </nav>
+    <nav class="footer-col" aria-label="${esc(t.footer.cols.legal)}">
+      <h2 class="footer-head">${esc(t.footer.cols.legal)}</h2>
+      <a href="${routes.privacy[lang]}">${esc(t.footer.privacy)}</a>
+      <a href="${routes.cookies[lang]}">${esc(t.footer.cookies)}</a>
+      <a href="${routes.deletion[lang]}">${esc(t.footer.delete)}</a>
+    </nav>
+    <div class="footer-col">
+      <h2 class="footer-head">${esc(t.footer.cols.contact)}</h2>
+      <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>
+      <a href="${home}#maker">${esc(t.footer.maker)}</a>
+      <a href="${MAKER_URL}" rel="noopener">asafarim.com</a>
+      <a href="https://asafarim.site/">${esc(t.footer.os)}</a>
       ${langSwitch(t, lang, page, "langs langs--footer")}
     </div>
+  </div>
+  <div class="wrap footer-bottom">
     <p class="muted small">© 2026 ${esc(t.footer.rights)}</p>
   </div>
 </footer>
@@ -251,7 +263,7 @@ function home(t, lang) {
   const what = t.what.items
     .map(
       (it, i) =>
-        `<li class="offer offer--${i + 1}">${icon(it.icon)}<span class="tag">${esc(it.tag)}</span><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></li>`,
+        `<li class="offer offer--card offer--${i + 1}"><span class="offer-art" aria-hidden="true">${icon(it.icon)}</span><div class="offer-body"><span class="tag">${esc(it.tag)}</span><h3>${esc(it.title)}</h3><p>${esc(it.text)}</p></div></li>`,
     )
     .join("");
   const steps = a.steps
@@ -297,7 +309,7 @@ function home(t, lang) {
     .join("");
 
   const body = `
-<section class="hero">
+<section class="hero band band--hero">
   <div class="wrap hero-inner">
     <div class="hero-copy">
       <p class="kicker">${esc(t.hero.kicker)}</p>
@@ -319,25 +331,32 @@ function home(t, lang) {
 
 <section id="what" class="section">
   <div class="wrap">
-    <h2>${esc(t.what.title)}</h2>
-    <p class="lead">${esc(t.what.lead)}</p>
+    <header class="section-head">
+      <h2>${esc(t.what.title)}</h2>
+      <p class="lead">${esc(t.what.lead)}</p>
+    </header>
     <ul class="offers">${what}</ul>
   </div>
 </section>
 
-<section id="site" class="section section--alt">
-  <div class="wrap">
-    <h2>${esc(t.site.title)}</h2>
-    <p class="lead">${esc(t.site.lead)}</p>
-    <ul class="features">${site}</ul>
-    <p class="notice">${esc(t.hero.note)}</p>
+<section id="site" class="section band band--deep">
+  <div class="wrap split split--wide-right">
+    <div class="split-copy">
+      <h2>${esc(t.site.title)}</h2>
+      <p class="lead">${esc(t.site.lead)}</p>
+      <p class="notice">${esc(t.hero.note)}</p>
+      <p class="split-actions"><a class="btn" href="${SHOP_URL}" rel="noopener">${esc(t.live.shop.cta)}</a></p>
+    </div>
+    <ul class="features features--list">${site}</ul>
   </div>
 </section>
 
-<section id="app" class="section">
+<section id="app" class="section section--alt">
   <div class="wrap">
-    <h2>${esc(a.title)}</h2>
-    <p class="lead">${esc(a.lead)}</p>
+    <header class="section-head">
+      <h2>${esc(a.title)}</h2>
+      <p class="lead">${esc(a.lead)}</p>
+    </header>
     <div class="flow" data-flow>
       <div class="flow-phone">${phone(t)}<p class="flow-caption" data-flow-caption aria-hidden="true"><strong>1. </strong> ${esc(a.steps[0].title)}</p><p class="muted small flow-note">${esc(a.caption)}</p></div>
       <div class="flow-side">
@@ -348,9 +367,13 @@ function home(t, lang) {
         </div>
       </div>
     </div>
-    <div class="live" data-live>
-      <h3>${esc(t.live.title)}</h3>
-      <p class="muted">${esc(t.live.lead)}</p>
+  </div>
+  <div class="live" data-live>
+    <div class="band band--hero live-band"><div class="wrap">
+      <header class="section-head">
+        <h3>${esc(t.live.title)}</h3>
+        <p class="lead">${esc(t.live.lead)}</p>
+      </header>
       <ul class="live-cards">
         <li class="card live-card">
           <p class="kicker">${esc(t.live.shop.kicker)}</p>
@@ -365,15 +388,17 @@ function home(t, lang) {
           <a class="btn btn--ghost" href="${BACKOFFICE_URL}" rel="noopener">${esc(t.live.office.cta)}</a>
         </li>
       </ul>
-    </div>
+    </div></div>
   </div>
 </section>
 
-<section id="care" class="section section--alt">
+<section id="care" class="section">
   <div class="wrap">
-    <h2>${esc(t.care.title)}</h2>
-    <p class="lead">${esc(t.care.lead)}</p>
-    <ul class="features">${care}</ul>
+    <header class="section-head">
+      <h2>${esc(t.care.title)}</h2>
+      <p class="lead">${esc(t.care.lead)}</p>
+    </header>
+    <ul class="features features--grid">${care}</ul>
     <div class="card privacy-card">
       <div>
         <h3>${esc(t.privacyCard.title)}</h3>
@@ -384,29 +409,35 @@ function home(t, lang) {
   </div>
 </section>
 
-<section id="plan" class="section">
+<section id="plan" class="section band band--teal">
   <div class="wrap">
-    <h2>${esc(t.plan.title)}</h2>
-    <p class="lead">${esc(t.plan.lead)}</p>
+    <header class="section-head">
+      <h2>${esc(t.plan.title)}</h2>
+      <p class="lead">${esc(t.plan.lead)}</p>
+    </header>
     <ol class="plan">${plan}</ol>
   </div>
 </section>
 
 <section id="maker" class="section section--alt">
-  <div class="wrap">
-    <p class="kicker">${esc(t.maker.kicker)}</p>
-    <h2>${esc(t.maker.title)}</h2>
-    <p class="lead">${esc(t.maker.lead)}</p>
-    <ul class="offers">${maker}</ul>
-    <p class="stack-label"><strong>${esc(t.maker.stackLabel)}</strong></p>
-    <ul class="stack">${stack}</ul>
-    <p class="maker-actions"><a class="btn" href="${MAKER_URL}" rel="noopener">${esc(t.maker.cta)}</a> <a class="btn btn--ghost" href="https://asafarim.site/" rel="noopener">${esc(t.footer.os)}</a></p>
+  <div class="wrap split">
+    <div class="split-copy">
+      <p class="kicker">${esc(t.maker.kicker)}</p>
+      <h2>${esc(t.maker.title)}</h2>
+      <p class="lead">${esc(t.maker.lead)}</p>
+      <p class="stack-label"><strong>${esc(t.maker.stackLabel)}</strong></p>
+      <ul class="stack">${stack}</ul>
+      <p class="maker-actions"><a class="btn" href="${MAKER_URL}" rel="noopener">${esc(t.maker.cta)}</a> <a class="btn btn--ghost" href="https://asafarim.site/" rel="noopener">${esc(t.footer.os)}</a></p>
+    </div>
+    <ul class="offers offers--stack">${maker}</ul>
   </div>
 </section>
 
 <section id="faq" class="section">
   <div class="wrap narrow">
-    <h2>${esc(t.faq.title)}</h2>
+    <header class="section-head">
+      <h2>${esc(t.faq.title)}</h2>
+    </header>
     ${faq}
     <p class="faq-next"><a class="btn" href="#what">${esc(t.nav.what)}</a> <a class="btn btn--ghost" href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
   </div>

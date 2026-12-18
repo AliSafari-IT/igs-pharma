@@ -329,6 +329,7 @@ const nl = {
     ],
   },
   footer: {
+    cols: { explore: "Ontdek", legal: "Juridisch", contact: "Contact" },
     tagline: "Online apotheek voor België, in opbouw.",
     privacy: "Privacy",
     cookies: "Cookies",
@@ -667,6 +668,7 @@ const fr = {
     ],
   },
   footer: {
+    cols: { explore: "Découvrir", legal: "Mentions légales", contact: "Contact" },
     tagline: "Pharmacie en ligne pour la Belgique, en construction.",
     privacy: "Confidentialité",
     cookies: "Cookies",
@@ -1009,6 +1011,7 @@ const de = {
     ],
   },
   footer: {
+    cols: { explore: "Entdecken", legal: "Rechtliches", contact: "Kontakt" },
     tagline: "Online-Apotheke für Belgien, im Aufbau.",
     privacy: "Datenschutz",
     cookies: "Cookies",
@@ -1341,6 +1344,7 @@ const en = {
     ],
   },
   footer: {
+    cols: { explore: "Explore", legal: "Legal", contact: "Contact" },
     tagline: "Online pharmacy for Belgium, being built.",
     privacy: "Privacy",
     cookies: "Cookies",
