@@ -218,9 +218,10 @@ describe("which mail a state change asks for", () => {
     expect(await kinds(orderId)).toEqual(["stock_short"]);
   });
 
-  it("a failed payment: no mail", async () => {
+  it("a failed payment: the 'payment failed' mail only (the order is cancelled, nothing charged)", async () => {
     const { orderId } = await order(false, { pay: "failed" });
-    expect(await kinds(orderId)).toEqual([]);
+    expect((await getOrderForStaff({ orderId }, owner)).status).toBe("cancelled");
+    expect(await kinds(orderId)).toEqual(["payment_failed"]);
   });
 
   it("a rejected order: refund initiated with its refund; refund completed once Mollie says so", async () => {
@@ -254,6 +255,8 @@ describe("the database refuses a mail that does not match the state", () => {
     // ready_to_prepare: not ready for pickup, not short
     await expect(insert(orderId, "ready_for_pickup")).rejects.toThrow(/not in the state/);
     await expect(insert(orderId, "stock_short")).rejects.toThrow(/not in the state/);
+    // a paid order that is not cancelled never gets "payment failed"
+    await expect(insert(orderId, "payment_failed")).rejects.toThrow(/not in the state/);
     const unpaid = await order(false, { pay: "failed" });
     await expect(insert(unpaid.orderId, "order_received")).rejects.toThrow(/not in the state/);
     // and no second mail of a kind

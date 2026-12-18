@@ -35,6 +35,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MAIL_TTL_MS: Record<MailTemplate, number> = {
   verify_email: DAY_MS,
   reset_password: 60 * 60 * 1000,
+  password_changed: DAY_MS,
   account_exists: DAY_MS,
   // the code itself works 10 minutes: a code mail that waited longer is useless
   sign_in_code: 10 * 60 * 1000,

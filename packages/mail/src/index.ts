@@ -1,38 +1,34 @@
 import { createTransport } from "nodemailer";
 
-import { type OrderMailData, type OrderMailTemplateName, renderOrderMail } from "./order-templates";
-import { type MailData, type MailTemplateName, type RenderedMail, renderMail } from "./templates";
-
-export {
-  MAIL_LOCALES,
-  MAIL_TEMPLATES,
-  type MailData,
-  type MailLocale,
-  type MailTemplateName,
-  type RenderedMail,
-  isMailLocale,
-  renderMail,
-} from "./templates";
-export {
-  ORDER_MAIL_TEMPLATES,
-  type OrderMailData,
-  type OrderMailTemplateName,
-  formatAmount,
-  isOrderMailTemplate,
-  renderOrderMail,
-} from "./order-templates";
-
 /**
- * Account mail over SMTP (igs-pharma#114, D-044). THE only place that talks to a mail server, and
- * only the worker imports it (the boundaries rule enforces it): a request never sends mail (D-019).
+ * Mail over SMTP (igs-pharma#114, D-044). THE only place that talks to a mail server, and only the
+ * worker imports it (the boundaries rule enforces it): a request never sends mail (D-019).
+ *
+ * Every mail arrives here rendered already: the account, order and e-mail centre mails all come out
+ * of the e-mail centre's one branded layout (`renderEmail` in `@igs/config`, igs-pharma#298), with the
+ * words the owner set in the back-office. This package only checks the address and the subject and
+ * hands the mail to the server, with the inline images its HTML points at (the logo).
  *
  * Nothing here logs an address, a name or a link, and the result carries none of them.
  */
-export interface SendMailInput {
+export interface RenderedMail {
+  readonly subject: string;
+  readonly text: string;
+  readonly html: string;
+}
+
+/** A mail already rendered, to one address. */
+export interface SendRenderedMailInput extends RenderedMail {
   readonly to: string;
-  readonly locale: string;
-  readonly template: MailTemplateName;
-  readonly data: MailData;
+}
+
+/** An image the HTML shows by content id (`<img src="cid:…">`), sent inside the mail. */
+export interface InlineImage {
+  readonly cid: string;
+  readonly filename: string;
+  readonly contentType: string;
+  /** The image's bytes, base64. */
+  readonly base64: string;
 }
 
 /** The slice of a nodemailer transport the mailer uses (a fake in tests). */
@@ -43,25 +39,18 @@ export interface MailTransport {
     subject: string;
     text: string;
     html: string;
+    attachments?: {
+      filename: string;
+      content: string;
+      encoding: "base64";
+      contentType: string;
+      cid: string;
+      contentDisposition: "inline";
+    }[];
   }): Promise<unknown>;
 }
 
-/** An order mail (igs-pharma#157). */
-export interface SendOrderMailInput {
-  readonly to: string;
-  readonly locale: string;
-  readonly template: OrderMailTemplateName;
-  readonly data: OrderMailData;
-}
-
-/** A mail already rendered (the e-mail centre's layout, igs-pharma#298). */
-export interface SendRenderedMailInput extends RenderedMail {
-  readonly to: string;
-}
-
 export interface Mailer {
-  send(input: SendMailInput): Promise<void>;
-  sendOrder(input: SendOrderMailInput): Promise<void>;
   sendRendered(input: SendRenderedMailInput): Promise<void>;
 }
 
@@ -70,6 +59,8 @@ export interface MailerOptions {
   readonly smtpUrl: string;
   /** The From header, e.g. `IGS-Pharma <no-reply@example.be>`. */
   readonly from: string;
+  /** Images sent inside each mail whose HTML points at them (`cid:`); the others are left out. */
+  readonly inlineImages?: readonly InlineImage[];
   /** A replacement transport, for tests. */
   readonly transport?: MailTransport;
 }
@@ -79,19 +70,30 @@ const ADDRESS = /^[^\s<>,;"\\]+@[^\s<>,;"\\]+$/;
 
 export function createMailer(options: MailerOptions): Mailer {
   const transport: MailTransport = options.transport ?? createTransport(options.smtpUrl);
-  const deliver = async (to: string, { subject, text, html }: RenderedMail) => {
-    if (!ADDRESS.test(to)) throw new Error("mail.address_invalid");
-    await transport.sendMail({ from: options.from, to, subject, text, html });
-  };
   return {
-    send: ({ to, locale, template, data }) => deliver(to, renderMail(template, locale, data)),
-    sendOrder: ({ to, locale, template, data }) =>
-      deliver(to, renderOrderMail(template, locale, data)),
-    sendRendered: ({ to, subject, text, html }) => {
+    sendRendered: async ({ to, subject, text, html }) => {
+      if (!ADDRESS.test(to)) throw new Error("mail.address_invalid");
       // a subject is a header: one line, whatever the template held
       const oneLine = subject.replace(/[\r\n]+/g, " ").trim();
       if (oneLine === "") throw new Error("mail.subject_missing");
-      return deliver(to, { subject: oneLine, text, html });
+      const attachments = (options.inlineImages ?? [])
+        .filter((image) => html.includes(`cid:${image.cid}`))
+        .map((image) => ({
+          filename: image.filename,
+          content: image.base64,
+          encoding: "base64" as const,
+          contentType: image.contentType,
+          cid: image.cid,
+          contentDisposition: "inline" as const,
+        }));
+      await transport.sendMail({
+        from: options.from,
+        to,
+        subject: oneLine,
+        text,
+        html,
+        ...(attachments.length > 0 ? { attachments } : {}),
+      });
     },
   };
 }
@@ -106,14 +108,12 @@ export interface MailSettings {
  * `MAIL_FROM` is missing: the job that tried fails and is retried, so a mail is delayed, never lost
  * and never "sent" to nowhere.
  */
-export function mailerFromEnv(settings: MailSettings): Mailer {
+export function mailerFromEnv(
+  settings: MailSettings,
+  extra: Pick<MailerOptions, "inlineImages"> = {},
+): Mailer {
   if (!settings.SMTP_URL || !settings.MAIL_FROM) {
     throw new Error("mail.not_configured: set SMTP_URL and MAIL_FROM");
   }
-  return createMailer({ smtpUrl: settings.SMTP_URL, from: settings.MAIL_FROM });
-}
-
-/** Renders and sends one mail through `mailer`. */
-export function sendMail(mailer: Mailer, input: SendMailInput): Promise<void> {
-  return mailer.send(input);
+  return createMailer({ smtpUrl: settings.SMTP_URL, from: settings.MAIL_FROM, ...extra });
 }

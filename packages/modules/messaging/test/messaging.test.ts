@@ -3,7 +3,13 @@
 // cancelling, and the worker's delivery of each mail.
 import { randomUUID } from "node:crypto";
 
-import { type EmailTexts, WELCOME_TEXTS, emptyEmailTexts } from "@igs/config";
+import {
+  type EmailTexts,
+  SYSTEM_EMAIL_KEYS,
+  SYSTEM_EMAIL_TEXTS,
+  WELCOME_TEXTS,
+  emptyEmailTexts,
+} from "@igs/config";
 import { type IsolatedDatabase, createIsolatedDatabase } from "@igs/db/testing";
 import { type Actor, isDomainError, registerEvents } from "@igs/kernel";
 import { type KernelTestHandles, configureKernelForTests } from "@igs/kernel/testing";
@@ -24,6 +30,7 @@ import {
   listTemplates,
   previewAudience,
   registerAuditActions,
+  renderSystemEmail,
   runCampaign,
   runDispatch,
   saveTemplate,
@@ -51,6 +58,8 @@ beforeEach(async () => {
   await iso.sql`DELETE FROM messaging.campaigns`;
   await iso.sql`DELETE FROM messaging.template_texts WHERE template_id IN (SELECT id FROM messaging.templates WHERE system_key IS NULL)`;
   await iso.sql`DELETE FROM messaging.templates WHERE system_key IS NULL`;
+  // the automatic mails other than the welcome mail start with their starter words again
+  await iso.sql`DELETE FROM messaging.template_texts WHERE template_id IN (SELECT id FROM messaging.templates WHERE system_key IS NOT NULL AND system_key <> 'welcome')`;
   await iso.sql`UPDATE messaging.templates SET enabled = true`;
   await iso.sql`UPDATE identity.users SET status = 'suspended' WHERE kind = 'customer'`;
 });
@@ -381,5 +390,119 @@ describe("the welcome mail", () => {
     const { sent, send } = recorder();
     expect(await sendSystemMail("welcome", c.id, send, {})).toBe("off");
     expect(sent).toEqual([]);
+  });
+});
+
+describe("the automatic account and order mails", () => {
+  const idOf = async (key: string) => {
+    const [row] = await iso.db
+      .select({ id: templates.id })
+      .from(templates)
+      .where(eq(templates.systemKey, key));
+    if (!row) throw new Error(`no template ${key}`);
+    return row.id;
+  };
+  const order = { reference: "IGS-2026-000123" };
+
+  it("every one is listed, with its starter subject until the owner saves words", async () => {
+    const list = await listTemplates({}, owner());
+    const system = list.filter((t) => t.category === "system");
+    expect(system.map((t) => t.systemKey).sort()).toEqual([...SYSTEM_EMAIL_KEYS].sort());
+    expect(system.find((t) => t.systemKey === "order_shipped")?.subject).toBe(
+      SYSTEM_EMAIL_TEXTS.order_shipped.nl.subject,
+    );
+    const view = await getTemplate({ id: await idOf("order_shipped") }, owner());
+    expect(view.texts).toEqual(SYSTEM_EMAIL_TEXTS.order_shipped);
+  });
+
+  it("are sent with the starter words, then with the words the owner saved", async () => {
+    const before = await renderSystemEmail("order_ready_for_pickup", {
+      locale: "fr",
+      name: "Marie",
+      variables: order,
+    });
+    expect(before?.subject).toBe("Votre commande IGS-2026-000123 est prête");
+    expect(before?.html).toContain('src="cid:');
+
+    const id = await idOf("order_ready_for_pickup");
+    const view = await getTemplate({ id }, owner());
+    const texts: EmailTexts = {
+      ...view.texts,
+      fr: { ...view.texts.fr, subject: "C'est prêt : {{reference}}" },
+    };
+    await saveTemplate(
+      { id, category: "system", name: view.name, enabled: true, texts, expectedRev: view.rev },
+      owner(),
+    );
+    const after = await renderSystemEmail("order_ready_for_pickup", {
+      locale: "fr",
+      name: "Marie",
+      variables: order,
+    });
+    expect(after?.subject).toBe("C'est prêt : IGS-2026-000123");
+  });
+
+  it("refuse words without the code, and a security or order mail can't be switched off", async () => {
+    const id = await idOf("sign_in_code");
+    const view = await getTemplate({ id }, owner());
+    const save = (patch: { texts?: EmailTexts; enabled?: boolean }) =>
+      saveTemplate(
+        {
+          id,
+          category: "system",
+          name: view.name,
+          enabled: patch.enabled ?? true,
+          texts: patch.texts ?? view.texts,
+          expectedRev: view.rev,
+        },
+        owner(),
+      );
+    const noCode: EmailTexts = { ...view.texts, nl: { ...view.texts.nl, body: "Uw code." } };
+    const refused = await save({ texts: noCode }).catch((e: unknown) => e);
+    expect(isDomainError(refused) && refused.code).toBe("messaging.template_invalid");
+    expect(isDomainError(refused) && refused.fields).toContainEqual({
+      path: "body.nl",
+      code: "placeholder_missing",
+    });
+    const off = await save({ enabled: false }).catch((e: unknown) => e);
+    expect(isDomainError(off) && off.fields).toContainEqual({ path: "enabled", code: "required" });
+  });
+
+  it("a code mail never goes out without a well-formed code", async () => {
+    await expect(
+      renderSystemEmail("sign_in_code", { locale: "nl", name: "", variables: {} }),
+    ).rejects.toThrow(/messaging\.value_missing/);
+    await expect(
+      renderSystemEmail("sign_in_code", { locale: "nl", name: "", variables: { code: "12ab56" } }),
+    ).rejects.toThrow(/messaging\.value_missing/);
+    const ok = await renderSystemEmail("sign_in_code", {
+      locale: "nl",
+      name: "",
+      variables: { code: "042917" },
+    });
+    expect(ok?.text).toContain("042917");
+  });
+
+  it("the payment-failed mail is not sent while switched off", async () => {
+    await iso.sql`UPDATE messaging.templates SET enabled = false WHERE system_key = 'order_payment_failed'`;
+    expect(
+      await renderSystemEmail("order_payment_failed", {
+        locale: "nl",
+        name: "Marie",
+        variables: order,
+      }),
+    ).toBeNull();
+  });
+
+  it("a test of an automatic mail shows made-up values", async () => {
+    const me = await person({ kind: "staff" });
+    const { campaignId } = await sendTestEmail(
+      { templateId: await idOf("order_refund_completed"), shopUrl: "https://igs-pharma.be" },
+      staffActor(["owner"], me.id),
+    );
+    const { sent, send } = recorder();
+    await runCampaign(campaignId, send, {});
+    expect(sent[0]?.subject).toBe("Terugbetaling voor bestelling IGS-2026-000123 uitgevoerd");
+    expect(sent[0]?.text).toContain("€ 12,50");
   });
 });

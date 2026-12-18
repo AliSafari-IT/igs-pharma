@@ -315,6 +315,8 @@ export const rateLimits = identity.table("rate_limits", {
 export const MAIL_TEMPLATES = [
   "verify_email",
   "reset_password",
+  // a customer's password was changed or reset: a notice, so they notice if it was not them
+  "password_changed",
   "account_exists",
   // customer sign-in with an e-mail code (CUSTOMER_AUTH_MODE=app-auth): to an address (`to_email`,
   // `locale`), with the code in `code`; the address may have no account yet (registration)

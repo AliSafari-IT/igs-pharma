@@ -120,6 +120,25 @@ test("the owner sees the welcome mail with its live preview", async ({ page, con
   await expect(preview.getByRole("heading", { name: "Bienvenue chez IGS-Pharma" })).toBeVisible();
 });
 
+test("the owner edits an automatic order mail; it can't be switched off", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, ownerToken);
+  await page.goto(`${PLATFORM}/emails`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Orders", level: 3 })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Password changed" })).toBeVisible();
+  await page.getByRole("link", { name: "Order shipped" }).first().click();
+  await expect(page.getByRole("heading", { name: "Order shipped", level: 1 })).toBeVisible();
+  await expect(page.getByTestId("email-always-on")).toBeVisible();
+  await expect(page.getByTestId("email-enabled")).toHaveCount(0);
+  await expect(page.getByTestId("email-values")).toContainText("{{tracking_link}}");
+  // the preview shows made-up values and the logo
+  const preview = page.frameLocator('[data-testid="email-preview"]');
+  await expect(preview.getByText("IGS-2026-000123").first()).toBeVisible();
+  await expect(preview.locator('img[src^="data:image/png"]')).toHaveCount(1);
+});
+
 test("the owner writes a service notice and sends it to one customer", async ({
   page,
   context,

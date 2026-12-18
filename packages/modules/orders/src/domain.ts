@@ -246,13 +246,15 @@ export const REFUNDABLE_ORDER_STATUSES = [
 
 /**
  * The order mails (igs-pharma#157), each tied to one state: `order_received` (paid, now checked by
- * the pharmacy: in review or ready to prepare), `stock_short` (paid, stock short),
+ * the pharmacy: in review or ready to prepare), `payment_failed` (never paid: the payment failed or
+ * was cancelled at the provider, so the order was cancelled), `stock_short` (paid, stock short),
  * `ready_for_pickup`, `refund_initiated` (a refund recorded), `refund_completed` (refunded),
  * `recall_notice` (a paid order a recall affects, igs-pharma#189; it names the order, never the product)
  * and `shipped` (handed to the carrier, with the tracking link, igs-pharma#202).
  */
 export const ORDER_MAIL_KINDS = [
   "order_received",
+  "payment_failed",
   "stock_short",
   "ready_for_pickup",
   "shipped",

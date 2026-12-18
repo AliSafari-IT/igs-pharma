@@ -66,6 +66,18 @@ export function createCustomerAuth({
    * recognisable from here.
    */
   const isCustomer = async (userId: string) => (await userKind(db, userId)) === "customer";
+  /**
+   * The "your password was changed" notice. The password is changed already, so a notice that cannot
+   * be requested must not turn the change into an error: it is left out, and the new password stays.
+   */
+  const notifyPasswordChanged = async (userId: string) => {
+    try {
+      if (!(await isCustomer(userId))) return;
+      await requestMail({ userId, template: "password_changed" });
+    } catch {
+      // nothing to do: see above
+    }
+  };
   return betterAuth({
     appName: "IGS-Pharma",
     database: drizzleAdapter(db, { provider: "pg", schema: identitySchema, usePlural: true }),
@@ -100,6 +112,10 @@ export function createCustomerAuth({
       sendResetPassword: async ({ user, url }) => {
         if (!(await isCustomer(user.id))) return;
         await requestMail({ userId: user.id, template: "reset_password", url });
+      },
+      // a password chosen with a reset link: tell the customer (the change itself is done)
+      onPasswordReset: async ({ user }) => {
+        await notifyPasswordChanged(user.id);
       },
     },
     emailVerification: {
@@ -153,6 +169,14 @@ export function createCustomerAuth({
         if (found && !(await isCustomer(found.value))) {
           throw new APIError("BAD_REQUEST", { code: "INVALID_TOKEN", message: "Invalid token" });
         }
+      }),
+      // a signed-in customer changed their password (Security page): the same notice as a reset
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/change-password") return;
+        const returned: unknown = ctx.context.returned;
+        if (returned === undefined || returned instanceof APIError) return;
+        const userId = ctx.context.session?.user.id;
+        if (userId) await notifyPasswordChanged(userId);
       }),
     },
     databaseHooks: {

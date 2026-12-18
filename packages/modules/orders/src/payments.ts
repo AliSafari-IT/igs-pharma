@@ -449,6 +449,9 @@ async function applyPaymentStatus(
       await requestOrderMail(ctx, { orderId: order.id, kind: "order_received" });
     } else if (orderStatus === "paid_stock_short") {
       await requestOrderMail(ctx, { orderId: order.id, kind: "stock_short" });
+    } else if (orderStatus === "cancelled") {
+      // the payment failed or was cancelled: nothing was charged, the cart is kept for another try
+      await requestOrderMail(ctx, { orderId: order.id, kind: "payment_failed" });
     }
   }
   await ctx.audit.record({

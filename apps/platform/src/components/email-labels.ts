@@ -22,7 +22,7 @@ export const CATEGORY_BADGE: Record<EmailCategoryKey, BadgeVariant> = {
 
 export const CATEGORY_HINTS: Record<EmailCategoryKey, string> = {
   system:
-    "Sent by the shop itself when something happens (a new account gets the welcome mail). Edit the words or switch it off; you don't send it by hand.",
+    "Sent by the shop itself when something happens: a new account, a sign-in code, a password change, an order placed, paid, ready or shipped. Edit the words; you don't send them by hand.",
   service:
     "Information every customer should get, whatever their marketing choice: new opening hours, the shop opening, a change in how ordering works. No offers in it.",
   promotional:
@@ -37,6 +37,22 @@ export const NEW_TEMPLATE_CATEGORIES: readonly EmailCategoryKey[] = [
   "promotional",
   "newsletter",
 ];
+
+/** The two groups of automatic mails on the e-mail centre's page. */
+export const SYSTEM_GROUP_LABELS = {
+  account: "Account and sign-in",
+  orders: "Orders",
+} as const;
+
+/** What each value in an automatic mail stands for, for the editor. */
+export const VARIABLE_LABELS = {
+  name: "the customer's name",
+  code: "the 6-digit code (on a line of its own it is shown large)",
+  link: "the link the mail is about (use it as the button link)",
+  reference: "the order number, like IGS-2026-000123",
+  amount: "the refunded amount, like € 12,50",
+  tracking_link: "the carrier's tracking page (use it as the button link; no button without one)",
+} as const;
 
 export const LOCALE_NAMES = { nl: "Dutch", fr: "French", de: "German", en: "English" } as const;
 
@@ -100,6 +116,10 @@ const ISSUES: Record<string, string> = {
   too_long: "This is too long.",
   invalid_link: "Use a path on the shop (for example /nl/search) or a link starting with https://.",
   link_needed: "A button needs a link: fill in the button link, or clear the button text.",
+  placeholder_missing:
+    "This automatic e-mail can't go without one of its values: put back each value marked as required below.",
+  secret_in_subject:
+    "A code or a link can't be in the subject: a phone's lock screen shows subjects. Put it in the message.",
   not_allowed: "This category can't be chosen here.",
 };
 

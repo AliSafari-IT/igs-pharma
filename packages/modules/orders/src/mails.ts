@@ -81,6 +81,8 @@ function stillTrue(kind: OrderMailKind, orderStatus: string): boolean {
   switch (kind) {
     case "order_received":
       return orderStatus !== "cancelled" && orderStatus !== "expired";
+    case "payment_failed":
+      return orderStatus === "cancelled";
     case "stock_short":
       return orderStatus === "paid_stock_short";
     case "ready_for_pickup":

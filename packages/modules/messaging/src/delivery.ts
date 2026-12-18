@@ -1,7 +1,14 @@
 import {
+  EMAIL_LOGO_CID,
   type EmailCategory,
   type EmailFooter,
+  type EmailVariables,
+  type RenderedEmail,
+  SAMPLE_EMAIL_VARIABLES,
+  SYSTEM_EMAILS,
+  SYSTEM_EMAIL_TEXTS,
   type SystemEmailKey,
+  isSystemEmailKey,
   needsMarketingConsent,
   renderEmail,
 } from "@igs/config";
@@ -20,7 +27,7 @@ import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-or
 
 import { CampaignQueued } from "./campaigns";
 import { campaigns, deliveries, templates } from "./schema";
-import { loadTemplateTexts } from "./templates";
+import { loadTexts } from "./templates";
 
 /**
  * The worker side of the e-mail centre (igs-pharma#298, D-019): a delivery row is one mail to one
@@ -48,6 +55,12 @@ export const MESSAGING_JOBS = {
   /** Attempts before a mail is marked `failed`. */
   maxAttempts: 3,
 } as const;
+
+/**
+ * The logo's place in a sent mail: the worker attaches the image under this content id (a mail
+ * client shows it without loading anything from the web).
+ */
+export const EMAIL_LOGO_SRC = `cid:${EMAIL_LOGO_CID}`;
 
 /** One rendered mail, as the worker hands it to the sender: nothing here is logged. */
 export interface EmailToSend {
@@ -137,6 +150,7 @@ export async function deliverOne(
         status: deliveries.status,
         attempts: deliveries.attempts,
         templateId: deliveries.templateId,
+        systemKey: templates.systemKey,
         category: templates.category,
         enabled: templates.enabled,
         campaignStatus: campaigns.status,
@@ -212,13 +226,21 @@ export async function deliverOne(
     }
   }
 
+  const systemKey = row.systemKey && isSystemEmailKey(row.systemKey) ? row.systemKey : null;
+  const shopUrl = row.shopUrl ?? context.settings.shopUrl;
   const rendered = renderEmail({
     category,
     locale: row.locale ?? "nl",
-    texts: await runtime.db.transaction((tx) => loadTemplateTexts(tx, row.templateId)),
+    texts: await runtime.db.transaction((tx) =>
+      loadTexts(tx, { id: row.templateId, systemKey: row.systemKey }),
+    ),
     name: row.name ?? "",
     footer: context.footer,
-    shopUrl: row.shopUrl ?? context.settings.shopUrl,
+    shopUrl,
+    // a test of an automatic mail shows made-up values (an order reference, a code)
+    variables: isTest && systemKey ? sampleVariables(shopUrl) : undefined,
+    reason: systemKey ? SYSTEM_EMAILS[systemKey].reason : undefined,
+    logoSrc: EMAIL_LOGO_SRC,
   });
   try {
     await send({
@@ -248,6 +270,66 @@ export async function deliverOne(
   }
   await finish("sent");
   return "sent";
+}
+
+/** The made-up values of a test or a preview; the link goes to the shop when it is known. */
+export function sampleVariables(shopUrl: string | undefined): EmailVariables {
+  let link = SAMPLE_EMAIL_VARIABLES.link;
+  try {
+    if (shopUrl) link = new URL("/nl/account", new URL(shopUrl).origin).toString();
+  } catch {
+    // the sample link stays
+  }
+  return { ...SAMPLE_EMAIL_VARIABLES, link };
+}
+
+/**
+ * Renders an automatic mail the other modules ask for (an account mail, an order mail) with the
+ * words the owner saved in the e-mail centre, or its starter words, in the branded layout with the
+ * logo. `null` when the owner switched it off (only mails that may be switched off). Throws
+ * `messaging.value_missing` when a value the mail can never go without was not given (a code mail
+ * without its code): such a mail must never go out.
+ */
+export async function renderSystemEmail(
+  key: SystemEmailKey,
+  input: {
+    readonly locale: string;
+    readonly name: string;
+    readonly variables: EmailVariables;
+    readonly shopUrl?: string | undefined;
+  },
+  runtime: Runtime = getKernelRuntime(),
+): Promise<RenderedEmail | null> {
+  const spec = SYSTEM_EMAILS[key];
+  for (const variable of spec.required) {
+    if (!input.variables[variable]?.trim()) throw new Error(`messaging.value_missing: ${key}`);
+  }
+  // a sign-in code is six digits, nothing else
+  const code = input.variables.code;
+  if (spec.required.includes("code") && !(code && /^[0-9]{6}$/.test(code))) {
+    throw new Error(`messaging.value_missing: ${key}`);
+  }
+  const [template] = await runtime.db.transaction((tx) =>
+    tx
+      .select({ id: templates.id, systemKey: templates.systemKey, enabled: templates.enabled })
+      .from(templates)
+      .where(eq(templates.systemKey, key)),
+  );
+  if (template && !template.enabled && spec.canSwitchOff) return null;
+  const texts = template
+    ? await runtime.db.transaction((tx) => loadTexts(tx, template))
+    : SYSTEM_EMAIL_TEXTS[key];
+  return renderEmail({
+    category: "system",
+    locale: input.locale,
+    texts,
+    name: input.name,
+    footer: await footerOf(runtime),
+    shopUrl: input.shopUrl,
+    variables: input.variables,
+    reason: spec.reason,
+    logoSrc: EMAIL_LOGO_SRC,
+  });
 }
 
 /** Sends the pending mails of a campaign (or the system mails, `null`) until none can be claimed. */

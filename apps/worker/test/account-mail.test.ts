@@ -156,4 +156,55 @@ describe("account mail, end to end", () => {
     });
     expect(sentMessages.at(-1)?.text).not.toContain("http");
   });
+  it("a reset password and a changed password each send the 'your password was changed' notice", async () => {
+    const email = "chain@example.test";
+    await runWorker();
+    const before = sentMessages.length;
+    const asked = await call("/request-password-reset", { email, redirectTo: "/nl/account" });
+    expect(asked.status).toBe(200);
+    await runWorker();
+    const resetMail = sentMessages.at(-1);
+    expect(resetMail?.subject).toBe("Stel een nieuw wachtwoord in");
+    const link = /http\S+/.exec(resetMail?.text ?? "")?.[0] ?? "";
+    const token = /reset-password\/([^?/]+)/.exec(link)?.[1];
+    expect(token).toBeTruthy();
+    const NEW = "another long passphrase 42";
+    expect((await call("/reset-password", { token, newPassword: NEW })).status).toBe(200);
+    await runWorker();
+    expect(sentMessages.length - before).toBe(2);
+    expect(sentMessages.at(-1)).toMatchObject({ to: email, subject: "Uw wachtwoord is gewijzigd" });
+
+    // signed in, the customer changes it on the Security page: the same notice
+    const signIn = await call("/sign-in/email", { email, password: NEW });
+    const cookie = (signIn.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+    const changed = await customerAuth.handler(
+      new Request(`${STOREFRONT}/api/auth/change-password`, {
+        method: "POST",
+        headers: {
+          origin: STOREFRONT,
+          cookie,
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.50",
+        },
+        body: JSON.stringify({ currentPassword: NEW, newPassword: PASSWORD }),
+      }),
+    );
+    expect(changed.status).toBe(200);
+    // a refused change (wrong current password) sends nothing
+    await customerAuth.handler(
+      new Request(`${STOREFRONT}/api/auth/change-password`, {
+        method: "POST",
+        headers: {
+          origin: STOREFRONT,
+          cookie,
+          "content-type": "application/json",
+          "x-forwarded-for": "203.0.113.50",
+        },
+        body: JSON.stringify({ currentPassword: "wrong wrong wrong", newPassword: NEW }),
+      }),
+    );
+    await runWorker();
+    expect(sentMessages.length - before).toBe(3);
+    expect(sentMessages.at(-1)?.subject).toBe("Uw wachtwoord is gewijzigd");
+  });
 });

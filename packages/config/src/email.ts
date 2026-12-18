@@ -5,6 +5,15 @@
  * the owner sees is what the customer gets.
  */
 
+import {
+  EMAIL_VARIABLES,
+  type EmailVariable,
+  type EmailVariables,
+  LINK_VARIABLES,
+  SYSTEM_EMAILS,
+  type SystemEmailKey,
+} from "./email-system";
+
 export const EMAIL_LOCALES = ["nl", "fr", "de", "en"] as const;
 export type EmailLocale = (typeof EMAIL_LOCALES)[number];
 /** Every missing translation falls back to Dutch, field by field; its subject and body are required. */
@@ -24,9 +33,23 @@ export const MARKETING_CATEGORIES: readonly EmailCategory[] = ["promotional", "n
 export const needsMarketingConsent = (category: EmailCategory): boolean =>
   MARKETING_CATEGORIES.includes(category);
 
-/** The system mails, by key: each is sent by an event, at most once per customer. */
-export const SYSTEM_EMAIL_KEYS = ["welcome"] as const;
-export type SystemEmailKey = (typeof SYSTEM_EMAIL_KEYS)[number];
+export {
+  EMAIL_VARIABLES,
+  LINK_VARIABLES,
+  SAMPLE_EMAIL_VARIABLES,
+  SYSTEM_EMAILS,
+  SYSTEM_EMAIL_GROUPS,
+  SYSTEM_EMAIL_KEYS,
+  SYSTEM_EMAIL_TEXTS,
+  WELCOME_TEXTS,
+  formatEmailAmount,
+  isSystemEmailKey,
+  type EmailVariable,
+  type EmailVariables,
+  type SystemEmailGroup,
+  type SystemEmailKey,
+  type SystemEmailSpec,
+} from "./email-system";
 
 /**
  * Who a campaign goes to:
@@ -96,7 +119,18 @@ export function isValidEmailLink(value: string): boolean {
   }
 }
 
-export type EmailIssueCode = "required" | "too_long" | "invalid_link" | "link_needed";
+/**
+ * - `placeholder_missing`: an automatic mail lost a value it cannot go without (`{{code}}`, `{{link}}`,
+ *   `{{reference}}`…), in that language's message (or, for a link, its button);
+ * - `secret_in_subject`: a code or a link in the subject, where a lock screen shows it.
+ */
+export type EmailIssueCode =
+  | "required"
+  | "too_long"
+  | "invalid_link"
+  | "link_needed"
+  | "placeholder_missing"
+  | "secret_in_subject";
 
 export interface EmailIssue {
   /** `name`, or `<field>.<locale>` (`subject.nl`, `buttonUrl.fr`). */
@@ -104,11 +138,28 @@ export interface EmailIssue {
   readonly code: EmailIssueCode;
 }
 
-/** The problems of a template as the owner typed it; empty when it may be saved. */
+const placeholder = (variable: EmailVariable): string => `{{${variable}}}`;
+
+/** The link variable a button link stands for (`{{link}}`), when it is exactly one. */
+function linkVariableOf(buttonUrl: string): EmailVariable | null {
+  const value = buttonUrl.trim();
+  return LINK_VARIABLES.find((v) => value === placeholder(v)) ?? null;
+}
+
+/**
+ * The problems of a template as the owner typed it; empty when it may be saved. An automatic mail
+ * (`systemKey`) may use its link values as the button link, and must keep its required values.
+ */
 export function validateEmailTemplate(input: {
   readonly name: string;
   readonly texts: EmailTexts;
+  readonly systemKey?: SystemEmailKey | null | undefined;
 }): EmailIssue[] {
+  const spec = input.systemKey ? SYSTEM_EMAILS[input.systemKey] : null;
+  const linkAllowed = (value: string): boolean => {
+    const variable = linkVariableOf(value);
+    return variable !== null && spec !== null && spec.variables.includes(variable);
+  };
   const issues: EmailIssue[] = [];
   const name = input.name.trim();
   if (name.length === 0) issues.push({ path: "name", code: "required" });
@@ -120,8 +171,12 @@ export function validateEmailTemplate(input: {
         issues.push({ path: `${field}.${locale}`, code: "too_long" });
       }
     }
-    if (text.buttonUrl.trim() !== "" && !isValidEmailLink(text.buttonUrl.trim())) {
+    const url = text.buttonUrl.trim();
+    if (url !== "" && !isValidEmailLink(url) && !linkAllowed(url)) {
       issues.push({ path: `buttonUrl.${locale}`, code: "invalid_link" });
+    }
+    if (/\{\{(code|link|tracking_link)\}\}/.test(text.subject)) {
+      issues.push({ path: `subject.${locale}`, code: "secret_in_subject" });
     }
   }
   const nl = input.texts[EMAIL_FALLBACK_LOCALE];
@@ -132,6 +187,22 @@ export function validateEmailTemplate(input: {
     const resolved = resolveEmailText(input.texts, locale);
     if (resolved.buttonText.trim() !== "" && resolved.buttonUrl.trim() === "") {
       issues.push({ path: `buttonUrl.${locale}`, code: "link_needed" });
+    }
+  }
+  // what an automatic mail can never go without, in Dutch and in each language with its own message
+  for (const locale of EMAIL_LOCALES) {
+    if (!spec || (locale !== EMAIL_FALLBACK_LOCALE && input.texts[locale].body.trim() === "")) {
+      continue;
+    }
+    const resolved = resolveEmailText(input.texts, locale);
+    for (const variable of spec.required) {
+      const inBody = resolved.body.includes(placeholder(variable));
+      const asButton =
+        resolved.buttonText !== "" && linkVariableOf(resolved.buttonUrl) === variable;
+      if (!inBody && !asButton) {
+        issues.push({ path: `body.${locale}`, code: "placeholder_missing" });
+        break;
+      }
     }
   }
   return issues;
@@ -173,6 +244,15 @@ export interface RenderEmailInput {
   readonly footer: EmailFooter;
   /** The webshop's origin (`https://igs-pharma.be`); paths and the footer links resolve against it. */
   readonly shopUrl?: string | undefined;
+  /** The values of an automatic mail (`{{reference}}`, `{{code}}`…); `{{name}}` is `name`. */
+  readonly variables?: EmailVariables | undefined;
+  /**
+   * The logo in the top right corner: `cid:…` in a sent mail (the worker attaches the image), a
+   * `data:` URL in the preview. Without it the band shows the word "Pharmacy" there instead.
+   */
+  readonly logoSrc?: string | undefined;
+  /** Why the person gets it (footer): `account` (the default), or `address` (no account needed). */
+  readonly reason?: "account" | "address" | undefined;
 }
 
 export interface RenderedEmail {
@@ -194,12 +274,27 @@ export const escapeHtml = (value: string): string =>
 
 const oneLine = (value: string): string => value.replace(/[\r\n]+/g, " ").trim();
 
-/** Puts the name in, and tidies a greeting left without one (`Dag ,` → `Dag,`). */
-function personalise(value: string, name: string): string {
-  return value
-    .replaceAll("{{name}}", name)
-    .replace(/ +([,!.?])/g, "$1")
-    .replace(/ {2,}/g, " ");
+/** The value of each placeholder, on one line; `{{name}}` is the person's name. */
+type Values = Readonly<Record<EmailVariable, string>>;
+
+function valuesOf(name: string, variables: EmailVariables | undefined): Values {
+  const out = {} as Record<EmailVariable, string>;
+  for (const variable of EMAIL_VARIABLES) out[variable] = oneLine(variables?.[variable] ?? "");
+  out.name = name;
+  return out;
+}
+
+/** Puts the values in, and tidies a greeting left without a name (`Dag ,` → `Dag,`). */
+function personalise(value: string, values: Values): string {
+  let out = value;
+  for (const variable of EMAIL_VARIABLES)
+    out = out.replaceAll(placeholder(variable), values[variable]);
+  return out.replace(/ +([,!.?])/g, "$1").replace(/ {2,}/g, " ");
+}
+
+/** A link the shop made (a reset link, a tracking page): http(s), no spaces or markup. */
+function trustedLink(value: string): string | null {
+  return /^https?:\/\/[^\s<>"'`]+$/.test(value) && value.length <= 2000 ? value : null;
 }
 
 /** A link target for the mail: absolute https as is, a path against the shop; `null` when neither. */
@@ -221,7 +316,9 @@ function shopPath(shopUrl: string | undefined, locale: EmailLocale, path: string
 
 type Block =
   | { readonly kind: "p"; readonly lines: readonly string[] }
-  | { readonly kind: "ul"; readonly items: readonly string[] };
+  | { readonly kind: "ul"; readonly items: readonly string[] }
+  /** `{{code}}` on a paragraph of its own: the code, shown large. */
+  | { readonly kind: "code" };
 
 /** Splits the body into paragraphs and lists. */
 function blocks(body: string): Block[] {
@@ -232,6 +329,10 @@ function blocks(body: string): Block[] {
       .map((l) => l.trim())
       .filter((l) => l !== "");
     if (lines.length === 0) continue;
+    if (lines.length === 1 && lines[0] === placeholder("code")) {
+      out.push({ kind: "code" });
+      continue;
+    }
     let paragraph: string[] = [];
     let list: string[] = [];
     const flush = () => {
@@ -289,6 +390,7 @@ const FOOTER_COPY: Record<
   EmailLocale,
   {
     readonly account: (shop: string) => string;
+    readonly address: (shop: string) => string;
     readonly marketing: (shop: string) => string;
     readonly preferences: string;
     readonly visit: string;
@@ -297,6 +399,7 @@ const FOOTER_COPY: Record<
 > = {
   nl: {
     account: (shop) => `U ontvangt deze e-mail omdat u een account heeft bij ${shop}.`,
+    address: (shop) => `U ontvangt deze e-mail omdat dit e-mailadres werd opgegeven bij ${shop}.`,
     marketing: (shop) =>
       `U ontvangt deze e-mail omdat u heeft gekozen voor nieuws en aanbiedingen van ${shop}.`,
     preferences: "E-mailvoorkeuren wijzigen of uitschrijven",
@@ -305,6 +408,8 @@ const FOOTER_COPY: Record<
   },
   fr: {
     account: (shop) => `Vous recevez cet e-mail parce que vous avez un compte chez ${shop}.`,
+    address: (shop) =>
+      `Vous recevez cet e-mail parce que cette adresse a été indiquée chez ${shop}.`,
     marketing: (shop) =>
       `Vous recevez cet e-mail parce que vous avez choisi de recevoir les nouvelles et offres de ${shop}.`,
     preferences: "Modifier vos préférences ou vous désinscrire",
@@ -313,6 +418,7 @@ const FOOTER_COPY: Record<
   },
   de: {
     account: (shop) => `Sie erhalten diese E-Mail, weil Sie ein Konto bei ${shop} haben.`,
+    address: (shop) => `Sie erhalten diese E-Mail, weil diese Adresse bei ${shop} angegeben wurde.`,
     marketing: (shop) =>
       `Sie erhalten diese E-Mail, weil Sie Neuigkeiten und Angebote von ${shop} erhalten möchten.`,
     preferences: "E-Mail-Einstellungen ändern oder abmelden",
@@ -321,6 +427,7 @@ const FOOTER_COPY: Record<
   },
   en: {
     account: (shop) => `You receive this e-mail because you have an account with ${shop}.`,
+    address: (shop) => `You receive this e-mail because this address was given to ${shop}.`,
     marketing: (shop) =>
       `You receive this e-mail because you chose to receive news and offers from ${shop}.`,
     preferences: "Change your e-mail preferences or unsubscribe",
@@ -344,7 +451,7 @@ const SURFACE = "#f4f7fa";
 const LINE = "#dde5ec";
 
 /**
- * The subject, plain text and HTML of one mail in the IGS-Pharma layout: a navy band with the name,
+ * The subject, plain text and HTML of one mail in the IGS-Pharma layout: a navy band with the name and the logo,
  * the heading, the message, one button, and a footer with the pharmacy's details, why the customer
  * gets it and, for a commercial mail, the way to unsubscribe. Table-based with inline styles (the
  * only layout every mail client renders), 600 px wide, fluid below.
@@ -353,17 +460,34 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
   const locale: EmailLocale = isEmailLocale(input.locale) ? input.locale : EMAIL_FALLBACK_LOCALE;
   const text = resolveEmailText(input.texts, locale);
   const name = oneLine(input.name);
+  const values = valuesOf(name, input.variables);
   const shopName = real(input.footer.shopName) ?? "IGS-Pharma";
   const copy = FOOTER_COPY[locale];
   const marketing = needsMarketingConsent(input.category);
 
-  const subject = oneLine(personalise(text.subject, name)).slice(0, EMAIL_LIMITS.subject);
-  const preheader = oneLine(personalise(text.preheader, name));
-  const heading = oneLine(personalise(text.heading, name));
-  const body = blocks(personalise(text.body, name));
+  const subject = oneLine(personalise(text.subject, values)).slice(0, EMAIL_LIMITS.subject);
+  const preheader = oneLine(personalise(text.preheader, values));
+  const heading = oneLine(personalise(text.heading, values));
+  // the blocks are found first, so a value can never make a list or a code line of its own
+  const body = blocks(text.body).map((block): Block => {
+    if (block.kind === "p")
+      return { kind: "p", lines: block.lines.map((l) => personalise(l, values)) };
+    if (block.kind === "ul")
+      return { kind: "ul", items: block.items.map((i) => personalise(i, values)) };
+    return block;
+  });
+  const code = values.code;
+  // a button to a link the shop made (`{{link}}`) is left out when the mail has none
+  const linkVariable = linkVariableOf(text.buttonUrl);
   const buttonHref =
-    text.buttonText !== "" ? resolveLink(text.buttonUrl, input.shopUrl) : (null as string | null);
-  const button = buttonHref ? { label: oneLine(text.buttonText), href: buttonHref } : null;
+    text.buttonText === ""
+      ? null
+      : linkVariable
+        ? trustedLink(values[linkVariable])
+        : resolveLink(personalise(text.buttonUrl, values), input.shopUrl);
+  const button = buttonHref
+    ? { label: oneLine(personalise(text.buttonText, values)), href: buttonHref }
+    : null;
   const shopHome = input.shopUrl ? resolveLink(`/${locale}`, input.shopUrl) : null;
   const preferences = marketing ? shopPath(input.shopUrl, locale, "/account/privacy") : null;
 
@@ -375,7 +499,11 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     (v): v is string => !!v,
   );
   const vat = real(input.footer.vatNumber);
-  const reason = marketing ? copy.marketing(shopName) : copy.account(shopName);
+  const reason = marketing
+    ? copy.marketing(shopName)
+    : input.reason === "address"
+      ? copy.address(shopName)
+      : copy.account(shopName);
 
   // ---- plain text
   const textLines: string[] = [];
@@ -383,7 +511,9 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
   for (const block of body) {
     if (block.kind === "p")
       textLines.push(block.lines.map((l) => inlineText(l, input.shopUrl)).join("\n"), "");
-    else textLines.push(...block.items.map((i) => `• ${inlineText(i, input.shopUrl)}`), "");
+    else if (block.kind === "ul")
+      textLines.push(...block.items.map((i) => `• ${inlineText(i, input.shopUrl)}`), "");
+    else textLines.push(`    ${code}`, "");
   }
   if (button) textLines.push(`${button.label}: ${button.href}`, "");
   textLines.push("—", shopName);
@@ -400,16 +530,18 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     `<p style="margin:0 0 16px;font-size:16px;line-height:1.6;color:${INK};">${inner}</p>`;
   const bodyHtml = body
     .map((block) =>
-      block.kind === "p"
-        ? para(block.lines.map((l) => inlineHtml(l, input.shopUrl)).join("<br>"))
-        : [
-            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;">',
-            ...block.items.map(
-              (item) =>
-                `<tr><td valign="top" width="28" style="padding:4px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:10px;background:${NAVY};color:#ffffff;font-size:12px;font-weight:bold;text-align:center;">&#10003;</span></td><td style="padding:4px 0 4px 8px;font-size:16px;line-height:1.5;color:${INK};">${inlineHtml(item, input.shopUrl)}</td></tr>`,
-            ),
-            "</table>",
-          ].join(""),
+      block.kind === "code"
+        ? `<p style="margin:4px 0 20px;"><span style="display:inline-block;padding:12px 20px;border-radius:12px;background:${SURFACE};border:1px solid ${LINE};font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;letter-spacing:8px;color:${NAVY};">${escapeHtml(code)}</span></p>`
+        : block.kind === "p"
+          ? para(block.lines.map((l) => inlineHtml(l, input.shopUrl)).join("<br>"))
+          : [
+              '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;">',
+              ...block.items.map(
+                (item) =>
+                  `<tr><td valign="top" width="28" style="padding:4px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:10px;background:${NAVY};color:#ffffff;font-size:12px;font-weight:bold;text-align:center;">&#10003;</span></td><td style="padding:4px 0 4px 8px;font-size:16px;line-height:1.5;color:${INK};">${inlineHtml(item, input.shopUrl)}</td></tr>`,
+              ),
+              "</table>",
+            ].join(""),
     )
     .join("\n");
 
@@ -436,11 +568,15 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
     `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="600" style="width:100%;max-width:600px;font-family:Arial,Helvetica,sans-serif;">`,
     // header band
     `<tr><td style="background:${NAVY};border-radius:16px 16px 0 0;padding:28px 32px 24px;">`,
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td style="font-size:22px;font-weight:bold;letter-spacing:0.5px;color:#ffffff;">${
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr><td valign="middle" style="font-size:22px;font-weight:bold;letter-spacing:0.5px;color:#ffffff;">${
       shopHome
         ? `<a href="${escapeHtml(shopHome)}" style="color:#ffffff;text-decoration:none;">${escapeHtml(shopName)}</a>`
         : escapeHtml(shopName)
-    }</td><td align="right" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#cfe0ec;">${escapeHtml(locale === "fr" ? "Pharmacie" : locale === "de" ? "Apotheke" : locale === "en" ? "Pharmacy" : "Apotheek")}</td></tr></table>`,
+    }</td>${
+      input.logoSrc
+        ? `<td align="right" valign="middle" width="48" style="width:48px;"><img src="${escapeHtml(input.logoSrc)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0;outline:none;text-decoration:none;border-radius:12px;"></td>`
+        : `<td align="right" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#cfe0ec;">${escapeHtml(locale === "fr" ? "Pharmacie" : locale === "de" ? "Apotheke" : locale === "en" ? "Pharmacy" : "Apotheek")}</td>`
+    }</tr></table>`,
     `<div style="margin-top:18px;width:48px;height:4px;border-radius:2px;background:${AMBER};line-height:4px;font-size:0;">&nbsp;</div>`,
     "</td></tr>",
     // content card
@@ -473,91 +609,3 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
 
   return { subject, preheader, text: plain, html };
 }
-
-/**
- * The welcome mail's starter copy (formal address), seeded with the template: what a new customer
- * reads, until the owner changes it in the back-office.
- */
-export const WELCOME_TEXTS: EmailTexts = {
-  nl: {
-    subject: "Welkom bij IGS-Pharma, {{name}}",
-    preheader: "Uw account is klaar. Zo haalt u het meeste uit onze online apotheek.",
-    heading: "Welkom bij IGS-Pharma",
-    body: [
-      "Dag {{name}},",
-      "Fijn dat u er bent! Uw account bij onze online apotheek is klaar. Hier vindt u alles om meteen goed te starten.",
-      "**Wat u bij ons kunt doen:**",
-      "- Zoek en bestel uw vrij verkrijgbare geneesmiddelen en verzorgingsproducten, in vier talen",
-      "- Haal uw bestelling af in de apotheek of laat ze thuis leveren",
-      "- Volg uw bestellingen en bewaar uw adressen onder **Mijn account**",
-      "- Beheer zelf uw privacy- en e-mailvoorkeuren, wanneer u maar wilt",
-      "**Een vraag over een geneesmiddel?** Onze apothekers helpen u graag, in de apotheek of telefonisch. Lees altijd de bijsluiter en vraag advies bij twijfel.",
-      "Tot binnenkort!",
-    ]
-      .join("\n\n")
-      .replaceAll("\n\n- ", "\n- "),
-    buttonText: "Ontdek de webwinkel",
-    buttonUrl: "/nl",
-  },
-  fr: {
-    subject: "Bienvenue chez IGS-Pharma, {{name}}",
-    preheader:
-      "Votre compte est prêt. Voici comment profiter au mieux de notre pharmacie en ligne.",
-    heading: "Bienvenue chez IGS-Pharma",
-    body: [
-      "Bonjour {{name}},",
-      "Nous sommes ravis de vous accueillir ! Votre compte sur notre pharmacie en ligne est prêt. Voici l'essentiel pour bien commencer.",
-      "**Ce que vous pouvez faire chez nous :**",
-      "- Rechercher et commander vos médicaments sans ordonnance et produits de soin, en quatre langues",
-      "- Retirer votre commande à la pharmacie ou la faire livrer à domicile",
-      "- Suivre vos commandes et enregistrer vos adresses dans **Mon compte**",
-      "- Gérer vous-même vos préférences de confidentialité et d'e-mail, à tout moment",
-      "**Une question sur un médicament ?** Nos pharmaciens vous conseillent volontiers, à la pharmacie ou par téléphone. Lisez toujours la notice et demandez conseil en cas de doute.",
-      "À bientôt !",
-    ]
-      .join("\n\n")
-      .replaceAll("\n\n- ", "\n- "),
-    buttonText: "Découvrir la boutique",
-    buttonUrl: "/fr",
-  },
-  de: {
-    subject: "Willkommen bei IGS-Pharma, {{name}}",
-    preheader: "Ihr Konto ist bereit. So nutzen Sie unsere Online-Apotheke optimal.",
-    heading: "Willkommen bei IGS-Pharma",
-    body: [
-      "Guten Tag {{name}},",
-      "Schön, dass Sie da sind! Ihr Konto in unserer Online-Apotheke ist bereit. Hier finden Sie alles für einen guten Start.",
-      "**Das können Sie bei uns tun:**",
-      "- Rezeptfreie Arzneimittel und Pflegeprodukte suchen und bestellen, in vier Sprachen",
-      "- Ihre Bestellung in der Apotheke abholen oder nach Hause liefern lassen",
-      "- Ihre Bestellungen verfolgen und Adressen unter **Mein Konto** speichern",
-      "- Ihre Datenschutz- und E-Mail-Einstellungen jederzeit selbst verwalten",
-      "**Eine Frage zu einem Arzneimittel?** Unsere Apotheker beraten Sie gern, in der Apotheke oder telefonisch. Lesen Sie immer die Packungsbeilage und fragen Sie im Zweifel nach.",
-      "Bis bald!",
-    ]
-      .join("\n\n")
-      .replaceAll("\n\n- ", "\n- "),
-    buttonText: "Zum Webshop",
-    buttonUrl: "/de",
-  },
-  en: {
-    subject: "Welcome to IGS-Pharma, {{name}}",
-    preheader: "Your account is ready. Here is how to get the most out of our online pharmacy.",
-    heading: "Welcome to IGS-Pharma",
-    body: [
-      "Hello {{name}},",
-      "We are glad you are here! Your account with our online pharmacy is ready. Here is everything you need to get off to a good start.",
-      "**What you can do with us:**",
-      "- Find and order your over-the-counter medicines and care products, in four languages",
-      "- Collect your order at the pharmacy or have it delivered to your door",
-      "- Follow your orders and save your addresses under **My account**",
-      "- Manage your privacy and e-mail preferences yourself, whenever you like",
-      "**A question about a medicine?** Our pharmacists are happy to help, at the pharmacy or by phone. Always read the leaflet and ask for advice when in doubt.",
-      "See you soon!",
-    ]
-      .join("\n\n")
-      .replaceAll("\n\n- ", "\n- "),
-    buttonText: "Visit the webshop",
-    buttonUrl: "/en",
-  },
-};
