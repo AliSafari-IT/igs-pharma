@@ -1,6 +1,9 @@
 import {
   EMAIL_CATEGORIES,
   EMAIL_LOCALES,
+  EMAIL_LOGO_MODES,
+  EMAIL_LOGO_SIZE,
+  EMAIL_TONES,
   type EmailCategory,
   type EmailLocaleText,
   type EmailTexts,
@@ -16,7 +19,8 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { MESSAGING_AUDIT } from "./audit";
-import { campaigns, templateTexts, templates } from "./schema";
+import { type TemplateLook, lookOf } from "./images";
+import { campaigns, images, templateTexts, templates } from "./schema";
 
 type Reader = Pick<Tx, "select">;
 
@@ -36,6 +40,8 @@ export interface TemplateSummary {
 /** A template as the editor opens it. */
 export interface TemplateView extends Omit<TemplateSummary, "subject"> {
   readonly texts: EmailTexts;
+  /** The tone badge and the logo. */
+  readonly look: TemplateLook;
   readonly rev: number;
 }
 
@@ -137,8 +143,16 @@ export const getTemplate = query({
       updatedAt: row.updatedAt,
       rev: row.rev,
       texts: await loadTexts(ctx.tx, row),
+      look: lookOf(row),
     };
   },
+});
+
+const lookInput = z.object({
+  tone: z.enum(EMAIL_TONES),
+  logoMode: z.enum(EMAIL_LOGO_MODES),
+  logoImageId: z.uuid().nullable(),
+  logoSize: z.number().int().min(EMAIL_LOGO_SIZE.min).max(EMAIL_LOGO_SIZE.max),
 });
 
 const localeText = z.object({
@@ -164,6 +178,8 @@ export const saveTemplate = command({
     name: z.string().max(1000),
     enabled: z.boolean(),
     texts: z.object({ nl: localeText, fr: localeText, de: localeText, en: localeText }),
+    /** Left out: a new template gets the default look, a saved one keeps its own. */
+    look: lookInput.optional(),
     expectedRev: z.number().int().min(0),
   }),
   output: z.object({ id: z.uuid(), rev: z.number().int() }),
@@ -202,10 +218,43 @@ export const saveTemplate = command({
     if (spec && !spec.canSwitchOff && !input.enabled) {
       issues.push({ path: "enabled", code: "required" });
     }
+    // an uploaded logo must be one in the list (or the one the template already shows)
+    const look = input.look
+      ? {
+          tone: input.look.tone,
+          logoMode: input.look.logoMode,
+          logoSize: input.look.logoSize,
+          logoImageId: input.look.logoMode === "custom" ? input.look.logoImageId : null,
+        }
+      : null;
+    if (look?.logoMode === "custom") {
+      const [image] = look.logoImageId
+        ? await ctx.tx
+            .select({ archived: images.archived })
+            .from(images)
+            .where(eq(images.id, look.logoImageId))
+        : [];
+      let current: string | null = null;
+      if (input.id) {
+        const [found] = await ctx.tx
+          .select({ logoImageId: templates.logoImageId })
+          .from(templates)
+          .where(eq(templates.id, input.id));
+        current = found?.logoImageId ?? null;
+      }
+      if (!image || (image.archived && current !== look.logoImageId)) {
+        issues.push({ path: "logoImageId", code: "required" });
+      }
+    }
     if (issues.length > 0) throw validationFailed("messaging.template_invalid", issues);
 
     let id = input.id;
-    let before: { enabled: boolean; name: string; texts: EmailTexts } | null = null;
+    let before: {
+      enabled: boolean;
+      name: string;
+      texts: EmailTexts;
+      look: TemplateLook;
+    } | null = null;
     let rev: number;
     if (id) {
       const [row] = await ctx.tx.select().from(templates).where(eq(templates.id, id)).for("update");
@@ -220,13 +269,19 @@ export const saveTemplate = command({
           { path: "category", code: "not_allowed" },
         ]);
       }
-      before = { enabled: row.enabled, name: row.name, texts: await loadTexts(ctx.tx, row) };
+      before = {
+        enabled: row.enabled,
+        name: row.name,
+        texts: await loadTexts(ctx.tx, row),
+        look: lookOf(row),
+      };
       const [saved] = await ctx.tx
         .update(templates)
         .set({
           category: input.category,
           name,
           enabled: input.enabled,
+          ...(look ?? {}),
           rev: sql`${templates.rev} + 1`,
           updatedByType: ctx.actor.type,
           updatedById: ctx.actor.id,
@@ -250,6 +305,7 @@ export const saveTemplate = command({
           category: input.category,
           name,
           enabled: input.enabled,
+          ...(look ?? {}),
           updatedByType: ctx.actor.type,
           updatedById: ctx.actor.id,
           createdAt: ctx.now,
@@ -272,6 +328,16 @@ export const saveTemplate = command({
     if (before) {
       if (before.name !== name) changed.push("name");
       if (before.enabled !== input.enabled) changed.push("enabled");
+      if (look) {
+        if (before.look.tone !== look.tone) changed.push("tone");
+        if (
+          before.look.logoMode !== look.logoMode ||
+          before.look.logoImageId !== look.logoImageId ||
+          before.look.logoSize !== look.logoSize
+        ) {
+          changed.push("logo");
+        }
+      }
       for (const locale of EMAIL_LOCALES) {
         if (JSON.stringify(before.texts[locale]) !== JSON.stringify(texts[locale])) {
           changed.push(`texts.${locale}`);

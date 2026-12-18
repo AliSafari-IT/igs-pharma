@@ -6,6 +6,14 @@
  */
 
 import {
+  DEFAULT_EMAIL_LOOK,
+  EMAIL_NOTE_NEUTRAL,
+  EMAIL_TONE_LABELS,
+  EMAIL_TONE_STYLES,
+  type EmailLook,
+  emailLogoBox,
+} from "./email-look";
+import {
   EMAIL_VARIABLES,
   type EmailVariable,
   type EmailVariables,
@@ -251,6 +259,10 @@ export interface RenderEmailInput {
    * `data:` URL in the preview. Without it the band shows the word "Pharmacy" there instead.
    */
   readonly logoSrc?: string | undefined;
+  /** The logo picture's own size in pixels, to keep its shape; without it the logo is square. */
+  readonly logoNatural?: { readonly width: number; readonly height: number } | undefined;
+  /** The tone badge, the logo's size, or no logo at all; the default look when left out. */
+  readonly look?: EmailLook | undefined;
   /** Why the person gets it (footer): `account` (the default), or `address` (no account needed). */
   readonly reason?: "account" | "address" | undefined;
 }
@@ -317,6 +329,8 @@ function shopPath(shopUrl: string | undefined, locale: EmailLocale, path: string
 type Block =
   | { readonly kind: "p"; readonly lines: readonly string[] }
   | { readonly kind: "ul"; readonly items: readonly string[] }
+  /** Lines starting with `> `: a note in a tinted box (the tone's colour). */
+  | { readonly kind: "note"; readonly lines: readonly string[] }
   /** `{{code}}` on a paragraph of its own: the code, shown large. */
   | { readonly kind: "code" };
 
@@ -333,28 +347,26 @@ function blocks(body: string): Block[] {
       out.push({ kind: "code" });
       continue;
     }
-    let paragraph: string[] = [];
-    let list: string[] = [];
+    // consecutive lines of one kind make one block: a paragraph, a list or a note
+    let kind: "p" | "ul" | "note" | null = null;
+    let current: string[] = [];
     const flush = () => {
-      if (paragraph.length > 0) out.push({ kind: "p", lines: paragraph });
-      if (list.length > 0) out.push({ kind: "ul", items: list });
-      paragraph = [];
-      list = [];
+      if (kind === "ul") out.push({ kind, items: current });
+      else if (kind !== null && current.length > 0) out.push({ kind, lines: current });
+      kind = null;
+      current = [];
     };
     for (const line of lines) {
-      if (/^[-*•] +/.test(line)) {
-        if (paragraph.length > 0) {
-          out.push({ kind: "p", lines: paragraph });
-          paragraph = [];
-        }
-        list.push(line.replace(/^[-*•] +/, ""));
-      } else {
-        if (list.length > 0) {
-          out.push({ kind: "ul", items: list });
-          list = [];
-        }
-        paragraph.push(line);
-      }
+      const next = /^[-*•] +/.test(line) ? "ul" : /^> ?/.test(line) ? "note" : "p";
+      if (next !== kind) flush();
+      kind = next;
+      current.push(
+        next === "ul"
+          ? line.replace(/^[-*•] +/, "")
+          : next === "note"
+            ? line.replace(/^> ?/, "")
+            : line,
+      );
     }
     flush();
   }
@@ -451,6 +463,27 @@ const SURFACE = "#f4f7fa";
 const LINE = "#dde5ec";
 
 /**
+ * The heading, with the tone's round badge at its right (the badge alone when there is no heading).
+ * A table, so the badge stays beside the words in every client; the badge is a fixed-size cell with
+ * one character, readable by a screen reader through its label.
+ */
+function headingHtml(
+  heading: string,
+  tone: (typeof EMAIL_TONE_STYLES)[keyof typeof EMAIL_TONE_STYLES] | null,
+  label: string,
+): string {
+  const h1 = heading
+    ? `<h1 style="margin:0;font-size:26px;line-height:1.25;font-weight:bold;color:${NAVY};">${escapeHtml(heading)}</h1>`
+    : "";
+  if (!tone) return h1 ? h1.replace("margin:0;", "margin:0 0 20px;") : "";
+  const font = tone.serif
+    ? "Georgia,'Times New Roman',serif;font-style:italic"
+    : "Arial,Helvetica,sans-serif";
+  const badge = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="right"><tr><td role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}" width="44" height="44" align="center" valign="middle" bgcolor="${tone.color}" style="width:44px;height:44px;border-radius:22px;background:${tone.color};color:${tone.ink};font-family:${font};font-size:24px;line-height:44px;font-weight:bold;text-align:center;mso-line-height-rule:exactly;">${tone.glyph}</td></tr></table>`;
+  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 20px;"><tr><td valign="middle">${h1}</td><td valign="middle" align="right" width="60" style="width:60px;padding-left:16px;">${badge}</td></tr></table>`;
+}
+
+/**
  * The subject, plain text and HTML of one mail in the IGS-Pharma layout: a navy band with the name and the logo,
  * the heading, the message, one button, and a footer with the pharmacy's details, why the customer
  * gets it and, for a commercial mail, the way to unsubscribe. Table-based with inline styles (the
@@ -474,8 +507,16 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
       return { kind: "p", lines: block.lines.map((l) => personalise(l, values)) };
     if (block.kind === "ul")
       return { kind: "ul", items: block.items.map((i) => personalise(i, values)) };
+    if (block.kind === "note")
+      return { kind: "note", lines: block.lines.map((l) => personalise(l, values)) };
     return block;
   });
+  const look = input.look ?? DEFAULT_EMAIL_LOOK;
+  const tone = look.tone === "none" ? null : EMAIL_TONE_STYLES[look.tone];
+  const toneLabel = look.tone === "none" ? "" : EMAIL_TONE_LABELS[locale][look.tone];
+  const note = tone ?? EMAIL_NOTE_NEUTRAL;
+  const logoSrc = look.logoMode === "none" ? undefined : input.logoSrc;
+  const logoBox = emailLogoBox(look.logoSize, input.logoNatural);
   const code = values.code;
   // a button to a link the shop made (`{{link}}`) is left out when the mail has none
   const linkVariable = linkVariableOf(text.buttonUrl);
@@ -513,6 +554,8 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
       textLines.push(block.lines.map((l) => inlineText(l, input.shopUrl)).join("\n"), "");
     else if (block.kind === "ul")
       textLines.push(...block.items.map((i) => `• ${inlineText(i, input.shopUrl)}`), "");
+    else if (block.kind === "note")
+      textLines.push(...block.lines.map((l) => `| ${inlineText(l, input.shopUrl)}`), "");
     else textLines.push(`    ${code}`, "");
   }
   if (button) textLines.push(`${button.label}: ${button.href}`, "");
@@ -534,14 +577,16 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
         ? `<p style="margin:4px 0 20px;"><span style="display:inline-block;padding:12px 20px;border-radius:12px;background:${SURFACE};border:1px solid ${LINE};font-family:'Courier New',Courier,monospace;font-size:30px;font-weight:bold;letter-spacing:8px;color:${NAVY};">${escapeHtml(code)}</span></p>`
         : block.kind === "p"
           ? para(block.lines.map((l) => inlineHtml(l, input.shopUrl)).join("<br>"))
-          : [
-              '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;">',
-              ...block.items.map(
-                (item) =>
-                  `<tr><td valign="top" width="28" style="padding:4px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:10px;background:${NAVY};color:#ffffff;font-size:12px;font-weight:bold;text-align:center;">&#10003;</span></td><td style="padding:4px 0 4px 8px;font-size:16px;line-height:1.5;color:${INK};">${inlineHtml(item, input.shopUrl)}</td></tr>`,
-              ),
-              "</table>",
-            ].join(""),
+          : block.kind === "note"
+            ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:4px 0 20px;"><tr><td bgcolor="${note.soft}" style="background:${note.soft};border-left:4px solid ${note.color};border-radius:8px;padding:14px 16px;font-size:16px;line-height:1.6;color:${INK};">${block.lines.map((l) => inlineHtml(l, input.shopUrl)).join("<br>")}</td></tr></table>`
+            : [
+                '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px;">',
+                ...block.items.map(
+                  (item) =>
+                    `<tr><td valign="top" width="28" style="padding:4px 0;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;border-radius:10px;background:${NAVY};color:#ffffff;font-size:12px;font-weight:bold;text-align:center;">&#10003;</span></td><td style="padding:4px 0 4px 8px;font-size:16px;line-height:1.5;color:${INK};">${inlineHtml(item, input.shopUrl)}</td></tr>`,
+                ),
+                "</table>",
+              ].join(""),
     )
     .join("\n");
 
@@ -573,17 +618,17 @@ export function renderEmail(input: RenderEmailInput): RenderedEmail {
         ? `<a href="${escapeHtml(shopHome)}" style="color:#ffffff;text-decoration:none;">${escapeHtml(shopName)}</a>`
         : escapeHtml(shopName)
     }</td>${
-      input.logoSrc
-        ? `<td align="right" valign="middle" width="48" style="width:48px;"><img src="${escapeHtml(input.logoSrc)}" width="48" height="48" alt="" style="display:block;width:48px;height:48px;border:0;outline:none;text-decoration:none;border-radius:12px;"></td>`
-        : `<td align="right" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#cfe0ec;">${escapeHtml(locale === "fr" ? "Pharmacie" : locale === "de" ? "Apotheke" : locale === "en" ? "Pharmacy" : "Apotheek")}</td>`
+      logoSrc
+        ? `<td align="right" valign="middle" width="${logoBox.width}" style="width:${logoBox.width}px;padding-left:16px;"><img src="${escapeHtml(logoSrc)}" width="${logoBox.width}" height="${logoBox.height}" alt="${escapeHtml(shopName)}" style="display:block;width:${logoBox.width}px;height:${logoBox.height}px;border:0;outline:none;text-decoration:none;border-radius:${Math.round(logoBox.height / 4)}px;"></td>`
+        : look.logoMode === "none"
+          ? ""
+          : `<td align="right" style="font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#cfe0ec;">${escapeHtml(locale === "fr" ? "Pharmacie" : locale === "de" ? "Apotheke" : locale === "en" ? "Pharmacy" : "Apotheek")}</td>`
     }</tr></table>`,
     `<div style="margin-top:18px;width:48px;height:4px;border-radius:2px;background:${AMBER};line-height:4px;font-size:0;">&nbsp;</div>`,
     "</td></tr>",
-    // content card
-    `<tr><td style="background:#ffffff;padding:32px 32px 24px;border-left:1px solid ${LINE};border-right:1px solid ${LINE};">`,
-    heading
-      ? `<h1 style="margin:0 0 20px;font-size:26px;line-height:1.25;font-weight:bold;color:${NAVY};">${escapeHtml(heading)}</h1>`
-      : "",
+    // content card; a mail with a tone gets a thin bar of its colour on top
+    `<tr><td style="background:#ffffff;padding:32px 32px 24px;border-left:1px solid ${LINE};border-right:1px solid ${LINE};${tone ? `border-top:4px solid ${tone.color};` : ""}">`,
+    headingHtml(heading, tone, toneLabel),
     bodyHtml,
     buttonHtml,
     "</td></tr>",

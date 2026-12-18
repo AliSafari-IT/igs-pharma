@@ -23,6 +23,7 @@ import {
   emailErrorMessage,
   emailFieldMessage,
 } from "./email-labels";
+import { EmailLookFieldset, type LookImage, type LookState } from "./email-look-fieldset";
 
 interface Props {
   readonly id: string | null;
@@ -32,7 +33,10 @@ interface Props {
     readonly name: string;
     readonly enabled: boolean;
     readonly texts: EmailTexts;
+    readonly look: LookState;
   };
+  /** The uploaded logo images to choose from. */
+  readonly images: readonly LookImage[];
   readonly rev: number;
   /** `messaging.templates.manage`: without it the form is read-only. */
   readonly canEdit: boolean;
@@ -49,12 +53,23 @@ const filled = (t: EmailLocaleText) => t.subject.trim() !== "" || t.body.trim() 
  * of the open tab: the texts are posted (debounced) into an iframe that the preview route renders
  * with the same layout the worker sends.
  */
-export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCreated }: Props) {
+export function EmailTemplateForm({
+  id,
+  systemKey,
+  initial,
+  images: initialImages,
+  rev,
+  canEdit,
+  justCreated,
+}: Props) {
   const [state, action, pending] = useActionState(saveTemplateAction, {} as EmailFormState);
   const [category, setCategory] = useState<EmailCategoryKey>(initial.category);
   const [name, setName] = useState(initial.name);
   const [enabled, setEnabled] = useState(initial.enabled);
   const [texts, setTexts] = useState<EmailTexts>(initial.texts);
+  const [look, setLook] = useState<LookState>(initial.look);
+  const [images, setImages] = useState<LookImage[]>([...initialImages]);
+  const [device, setDevice] = useState<"computer" | "phone">("computer");
   const [tab, setTab] = useState<EmailLocale>("nl");
   const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
   const preview = useRef<HTMLFormElement>(null);
@@ -65,7 +80,7 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
 
   const spec = systemKey && isSystemEmailKey(systemKey) ? SYSTEM_EMAILS[systemKey] : null;
   const linkValues = spec?.variables.filter((v) => v === "link" || v === "tracking_link") ?? [];
-  const previewPayload = JSON.stringify({ category, systemKey, locale: tab, texts });
+  const previewPayload = JSON.stringify({ category, systemKey, locale: tab, texts, look });
   // re-render the preview a moment after the typing stops
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -90,6 +105,7 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
     name,
     enabled,
     texts,
+    look,
     expectedRev: rev,
   });
 
@@ -165,6 +181,15 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
               </label>
             )}
           </fieldset>
+
+          <EmailLookFieldset
+            look={look}
+            onChange={(patch) => setLook((l) => ({ ...l, ...patch }))}
+            images={images}
+            onImages={setImages}
+            canEdit={canEdit}
+            logoIssue={state.fields?.["logoImageId"]}
+          />
 
           <fieldset className="grid gap-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
             <legend className="px-1 font-display text-xl font-semibold">Words</legend>
@@ -253,8 +278,9 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
                 <p id="email-body-hint" className="text-sm text-[var(--color-text-subtle)]">
                   An empty line starts a new paragraph. A line starting with <code>- </code> becomes
                   a list item with a check mark. <code>**words**</code> are bold,{" "}
-                  <code>[label](/nl/search)</code> is a link. <code>{"{{name}}"}</code> is the
-                  customer's name.
+                  <code>[label](/nl/search)</code> is a link. A line starting with{" "}
+                  <code>&gt; </code> goes in a coloured box (for what must not be missed).{" "}
+                  <code>{"{{name}}"}</code> is the customer's name.
                 </p>
                 {spec && spec.variables.length > 0 ? (
                   <div
@@ -334,14 +360,33 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
       </form>
 
       <section aria-label="Preview" className="xl:sticky xl:top-4">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">Preview · {LOCALE_NAMES[tab]}</h2>
-          <span className="text-sm text-[var(--color-text-subtle)]">
-            {spec
-              ? "With made-up values, for a customer named Marie"
-              : "As a customer named Marie sees it"}
-          </span>
+          <div className="inline-flex rounded-full border border-[var(--color-border)] p-0.5 text-sm">
+            {(["computer", "phone"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={device === value}
+                onClick={() => setDevice(value)}
+                data-testid={`email-preview-${value}`}
+                className={cn(
+                  "min-h-[36px] rounded-full px-3",
+                  device === value
+                    ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                    : "text-[var(--color-text-subtle)]",
+                )}
+              >
+                {value === "computer" ? "Computer screen" : "Phone screen"}
+              </button>
+            ))}
+          </div>
         </div>
+        <p className="mb-2 text-sm text-[var(--color-text-subtle)]">
+          {spec
+            ? "With made-up values, for a customer named Marie"
+            : "As a customer named Marie sees it"}
+        </p>
         <form
           ref={preview}
           method="post"
@@ -355,7 +400,10 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
           name="email-preview"
           title={`E-mail preview in ${LOCALE_NAMES[tab]}`}
           sandbox=""
-          className="h-[44rem] w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white"
+          className={cn(
+            "mx-auto block h-[44rem] w-full rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-white transition-[max-width]",
+            device === "phone" ? "max-w-[23.5rem]" : "max-w-full",
+          )}
           data-testid="email-preview"
         />
       </section>

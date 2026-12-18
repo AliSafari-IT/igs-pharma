@@ -103,9 +103,33 @@ const ERRORS: Record<string, string> = {
   "messaging.campaign_not_found": "This send no longer exists.",
   "messaging.campaign_finished": "This send is already finished.",
   "messaging.test_staff_only": "Only a staff member can send a test to themselves.",
+  "messaging.image_invalid":
+    "That file can't be a logo: use a PNG, JPG or GIF of at most 512 KB, 16 to 2000 pixels a side.",
+  "messaging.image_in_use":
+    "An e-mail still shows this image. Pick another logo there first, then remove it.",
+  "messaging.image_not_found": "This image no longer exists.",
   "kernel.forbidden": "Your role can't do this. Ask the owner.",
   "kernel.validation_failed": "Some details are not valid. Reload the page and try again.",
 };
+
+/** Why an upload was refused, by the issue of its `file` field. */
+export const IMAGE_ISSUES: Record<string, string> = {
+  size: "The file is too big: a logo may be at most 512 KB. Save it smaller and try again.",
+  type: "Only PNG, JPG and GIF pictures can be a logo (most mail programs don't show SVG or WebP).",
+  dimensions: "The picture must be 16 to 2000 pixels on each side.",
+};
+
+/** The tones, as staff choose them: name and when to use it. */
+export const TONE_CHOICES = [
+  { value: "none", label: "No icon", hint: "Just the heading." },
+  { value: "info", label: "Information", hint: "News, a code, a link, a change." },
+  { value: "success", label: "Success", hint: "Done: paid, shipped, ready." },
+  { value: "tip", label: "Tip", hint: "Advice, something handy to know." },
+  { value: "offer", label: "Offer", hint: "A promotion or a discount." },
+  { value: "warning", label: "Warning", hint: "Needs attention: a delay, a missing product." },
+  { value: "danger", label: "Danger", hint: "Act now: a recall, a safety notice." },
+  { value: "failure", label: "Failure", hint: "Something did not work: a payment, a delivery." },
+] as const;
 
 export function emailErrorMessage(code: string | undefined): string {
   return (code && ERRORS[code]) || "That did not work. Try again in a moment.";

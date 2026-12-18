@@ -8,6 +8,7 @@
  * Pure data and rules: no database, no I/O. Types only from `./email` (it re-exports this file).
  */
 import type { EmailLocaleText, EmailTexts } from "./email";
+import type { EmailTone } from "./email-look";
 
 /**
  * The values a mail may hold. `{{name}}` is the person's name everywhere; the others are given by the
@@ -80,6 +81,8 @@ export interface SystemEmailSpec {
    * given to the shop (a sign-up code, an invitation: there may be no account yet).
    */
   readonly reason?: "address";
+  /** The badge it starts with (the owner may pick another in the e-mail centre). */
+  readonly tone: EmailTone;
 }
 
 export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = {
@@ -90,6 +93,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name"],
     required: [],
     canSwitchOff: true,
+    tone: "success",
   },
   verify_email: {
     group: "account",
@@ -98,6 +102,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "link"],
     required: ["link"],
     canSwitchOff: false,
+    tone: "info",
   },
   reset_password: {
     group: "account",
@@ -106,6 +111,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "link"],
     required: ["link"],
     canSwitchOff: false,
+    tone: "info",
   },
   password_changed: {
     group: "account",
@@ -114,6 +120,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name"],
     required: [],
     canSwitchOff: false,
+    tone: "info",
   },
   account_exists: {
     group: "account",
@@ -122,6 +129,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name"],
     required: [],
     canSwitchOff: false,
+    tone: "info",
   },
   sign_in_code: {
     group: "account",
@@ -130,6 +138,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["code"],
     required: ["code"],
     canSwitchOff: false,
+    tone: "info",
   },
   register_code: {
     group: "account",
@@ -139,6 +148,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     required: ["code"],
     canSwitchOff: false,
     reason: "address",
+    tone: "info",
   },
   customer_invited: {
     group: "account",
@@ -148,6 +158,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     required: [],
     canSwitchOff: false,
     reason: "address",
+    tone: "info",
   },
   customer_sign_in: {
     group: "account",
@@ -156,6 +167,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "link"],
     required: [],
     canSwitchOff: false,
+    tone: "info",
   },
   staff_enrol_code: {
     group: "account",
@@ -164,6 +176,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["code"],
     required: ["code"],
     canSwitchOff: false,
+    tone: "info",
   },
   order_received: {
     group: "orders",
@@ -172,6 +185,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference"],
     required: ["reference"],
     canSwitchOff: false,
+    tone: "success",
   },
   order_payment_failed: {
     group: "orders",
@@ -180,6 +194,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference"],
     required: ["reference"],
     canSwitchOff: true,
+    tone: "failure",
   },
   order_stock_short: {
     group: "orders",
@@ -188,6 +203,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference"],
     required: ["reference"],
     canSwitchOff: false,
+    tone: "warning",
   },
   order_ready_for_pickup: {
     group: "orders",
@@ -196,6 +212,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference"],
     required: ["reference"],
     canSwitchOff: false,
+    tone: "success",
   },
   order_shipped: {
     group: "orders",
@@ -204,6 +221,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference", "tracking_link"],
     required: ["reference"],
     canSwitchOff: false,
+    tone: "success",
   },
   order_refund_initiated: {
     group: "orders",
@@ -212,6 +230,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference", "amount"],
     required: ["reference", "amount"],
     canSwitchOff: false,
+    tone: "info",
   },
   order_refund_completed: {
     group: "orders",
@@ -220,6 +239,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference", "amount"],
     required: ["reference", "amount"],
     canSwitchOff: false,
+    tone: "success",
   },
   order_recall_notice: {
     group: "orders",
@@ -228,6 +248,7 @@ export const SYSTEM_EMAILS: Readonly<Record<SystemEmailKey, SystemEmailSpec>> = 
     variables: ["name", "reference"],
     required: ["reference"],
     canSwitchOff: false,
+    tone: "danger",
   },
 };
 

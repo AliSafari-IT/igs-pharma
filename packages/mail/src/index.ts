@@ -20,6 +20,8 @@ export interface RenderedMail {
 /** A mail already rendered, to one address. */
 export interface SendRenderedMailInput extends RenderedMail {
   readonly to: string;
+  /** Images of this mail only (an uploaded logo), next to the mailer's own `inlineImages`. */
+  readonly inlineImages?: readonly InlineImage[] | undefined;
 }
 
 /** An image the HTML shows by content id (`<img src="cid:…">`), sent inside the mail. */
@@ -71,13 +73,19 @@ const ADDRESS = /^[^\s<>,;"\\]+@[^\s<>,;"\\]+$/;
 export function createMailer(options: MailerOptions): Mailer {
   const transport: MailTransport = options.transport ?? createTransport(options.smtpUrl);
   return {
-    sendRendered: async ({ to, subject, text, html }) => {
+    sendRendered: async ({ to, subject, text, html, inlineImages }) => {
       if (!ADDRESS.test(to)) throw new Error("mail.address_invalid");
       // a subject is a header: one line, whatever the template held
       const oneLine = subject.replace(/[\r\n]+/g, " ").trim();
       if (oneLine === "") throw new Error("mail.subject_missing");
-      const attachments = (options.inlineImages ?? [])
-        .filter((image) => html.includes(`cid:${image.cid}`))
+      const seen = new Set<string>();
+      const attachments = [...(options.inlineImages ?? []), ...(inlineImages ?? [])]
+        // only the images the HTML shows, each once
+        .filter((image) => {
+          if (seen.has(image.cid) || !html.includes(`cid:${image.cid}`)) return false;
+          seen.add(image.cid);
+          return true;
+        })
         .map((image) => ({
           filename: image.filename,
           content: image.base64,

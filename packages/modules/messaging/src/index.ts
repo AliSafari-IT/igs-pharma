@@ -36,6 +36,21 @@ export {
 } from "./campaigns";
 export {
   EMAIL_LOGO_SRC,
+  type EmailImage,
+  type EmailImageSummary,
+  type MailInlineImage,
+  type ResolvedLogo,
+  type TemplateLook,
+  archiveEmailImage,
+  emailImageCid,
+  getEmailImage,
+  listEmailImages,
+  lookOf,
+  loadEmailImage,
+  resolveLogo,
+  uploadEmailImage,
+} from "./images";
+export {
   type DeliveryOutcome,
   type EmailSender,
   type EmailToSend,
@@ -45,6 +60,7 @@ export {
   type MessagingJobScheduler,
   type MessagingQueueAdmin,
   type MessagingSettings,
+  type RenderedSystemEmail,
   deliverOne,
   drain,
   ensureMessagingQueues,

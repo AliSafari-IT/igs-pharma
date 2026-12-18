@@ -51,6 +51,28 @@ describe("createMailer", () => {
     expect(sent[1]?.attachments).toBeUndefined();
   });
 
+  it("adds a mail's own images (an uploaded logo), each once, only when the HTML shows them", async () => {
+    const { sent, fake } = transport();
+    const mailer = createMailer({
+      smtpUrl: "smtp://x",
+      from: "a@b.test",
+      inlineImages: [logo],
+      transport: fake,
+    });
+    const own = {
+      cid: "logo-1@test",
+      filename: "kerst.png",
+      contentType: "image/png",
+      base64: "AAAA",
+    };
+    await mailer.sendRendered({
+      ...mail,
+      html: '<img src="cid:logo-1@test">',
+      inlineImages: [own, own, { ...own, cid: "unused@test" }],
+    });
+    expect(sent[0]?.attachments?.map((a) => a.cid)).toEqual(["logo-1@test"]);
+  });
+
   it("keeps the subject on one line and refuses a mail without one", async () => {
     const { sent, fake } = transport();
     const mailer = createMailer({ smtpUrl: "smtp://x", from: "a@b.test", transport: fake });

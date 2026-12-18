@@ -1,8 +1,9 @@
 "use server";
 
-import type { EmailTexts } from "@igs/config";
+import type { EmailLogoMode, EmailTexts, EmailTone } from "@igs/config";
 import { isDomainError } from "@igs/kernel";
 import {
+  archiveEmailImage,
   archiveTemplate,
   cancelCampaign,
   createCampaign,
@@ -51,6 +52,12 @@ interface TemplatePayload {
   readonly name: string;
   readonly enabled: boolean;
   readonly texts: EmailTexts;
+  readonly look?: {
+    readonly tone: EmailTone;
+    readonly logoMode: EmailLogoMode;
+    readonly logoImageId: string | null;
+    readonly logoSize: number;
+  };
   readonly expectedRev: number;
 }
 
@@ -98,6 +105,18 @@ export async function archiveTemplateAction(
   }
   revalidatePath("/emails");
   redirect("/emails?archived=1");
+}
+
+/** Takes an uploaded logo off the list (refused while an e-mail shows it). */
+export async function archiveEmailImageAction(id: string): Promise<EmailFormState> {
+  const actor = await requireStaffActor();
+  await ensureKernelConfigured();
+  try {
+    await archiveEmailImage({ id }, actor, { origin: await requestOrigin() });
+  } catch (error) {
+    return refused(error);
+  }
+  return { done: "archived" };
 }
 
 /** Sends the saved template to the staff member who asks. */
