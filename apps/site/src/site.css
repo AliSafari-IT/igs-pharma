@@ -1146,8 +1146,9 @@ a.lang:hover {
   color: #15212b;
   border-color: transparent;
 }
+/* The chips sit on the dark band in both themes, so they keep their light colours. */
 .hero .chip--3 {
-  background: var(--feedback);
+  background: #dcebfa;
 }
 @media (max-width: 860px) {
   .hero {
