@@ -1017,32 +1017,8 @@ a.lang:hover {
   --line: #404040;
   --accent-soft: rgba(139, 185, 226, 0.16);
 }
-.footer-inner {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 16px 32px;
-  align-items: start;
-}
 .footer .brand {
   color: #f4f4f4;
-}
-.footer-side {
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-}
-.footer-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 20px;
-}
-.footer-links a {
-  color: #8bb9e2;
-}
-@media (max-width: 640px) {
-  .footer-inner {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Motion off: everything is shown in its final state, nothing moves on its own. */
@@ -1091,4 +1067,352 @@ a.lang:hover {
   background: var(--card);
   border-style: solid;
   box-shadow: var(--shadow);
+}
+
+/*
+ * Page layout: full-width colour bands that alternate with light sections, centred section heads,
+ * split sections (copy on one side, content on the other), image-top cards, and a call-to-action band.
+ * A band sets its own tokens, so everything inside (buttons, notices, cards) reads on the dark colour.
+ */
+:root {
+  --band-deep: #0b3a55;
+  --band-teal: #0f6b6b;
+  --band-ink: #f3f8fb;
+  --band-muted: #cfe1ea;
+}
+.band {
+  --ink: var(--band-ink);
+  --muted: var(--band-muted);
+  --accent: #8fd5c6;
+  --accent-hover: #b4e6da;
+  --accent-ink: #082a33;
+  --accent-soft: rgba(143, 213, 198, 0.16);
+  --line: rgba(255, 255, 255, 0.24);
+  --card: rgba(255, 255, 255, 0.07);
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  color: var(--ink);
+  position: relative;
+  isolation: isolate;
+}
+/* The hero and the call-to-action band: deep blue with soft mint and teal lights. */
+.band--hero {
+  background: radial-gradient(60% 80% at 15% 110%, rgba(64, 196, 160, 0.45), transparent 60%),
+    radial-gradient(50% 70% at 85% -10%, rgba(52, 160, 200, 0.45), transparent 60%),
+    radial-gradient(40% 60% at 55% 55%, rgba(141, 195, 179, 0.18), transparent 70%),
+    linear-gradient(135deg, #082a40 0%, #0b3a55 45%, #0d5560 100%);
+}
+.band--deep {
+  background: linear-gradient(160deg, #0b3a55 0%, #0a3148 100%);
+}
+.band--teal {
+  background: linear-gradient(160deg, #0f6b6b 0%, #0c5a63 100%);
+}
+.band .notice {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+/* Section heads: centred title and lead, like a chapter opener. */
+.section-head {
+  text-align: center;
+  max-width: 760px;
+  margin: 0 auto 8px;
+}
+.section-head .lead {
+  margin-inline: auto;
+  color: var(--muted);
+}
+.section {
+  padding: 88px 0;
+}
+@media (max-width: 760px) {
+  .section {
+    padding: 56px 0;
+  }
+}
+
+/* Hero: tall, copy on the left, the art on the right. */
+.hero {
+  padding: 96px 0 104px;
+}
+.hero h1 {
+  font-size: clamp(2.4rem, 5.4vw, 4rem);
+}
+.hero .lead {
+  color: var(--muted);
+}
+.hero .chip {
+  background: #ffffff;
+  color: #15212b;
+  border-color: transparent;
+}
+.hero .chip--3 {
+  background: var(--feedback);
+}
+@media (max-width: 860px) {
+  .hero {
+    padding: 56px 0 64px;
+  }
+}
+
+/* Split sections: two columns that stack on small screens. */
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 56px;
+  align-items: center;
+}
+.split--wide-right {
+  grid-template-columns: 0.85fr 1.15fr;
+}
+.split-copy .lead {
+  color: var(--muted);
+}
+.split-actions {
+  margin: 24px 0 0;
+}
+@media (max-width: 900px) {
+  .split,
+  .split--wide-right {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+}
+
+/* What's coming: cards with a coloured picture panel on top. */
+.offers {
+  margin-top: 40px;
+  gap: 24px;
+}
+.offer--card {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.offer-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  background: radial-gradient(70% 90% at 20% 110%, rgba(64, 196, 160, 0.55), transparent 60%),
+    linear-gradient(135deg, #0b3a55, #0f6b6b);
+}
+.offer--card .offer-art .icon {
+  width: 88px;
+  height: 88px;
+  padding: 18px;
+  margin: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  stroke: #ffffff;
+  stroke-width: 1.6;
+}
+.offer-body {
+  padding: 22px 24px 26px;
+}
+.offer--card .tag {
+  position: static;
+  margin-bottom: 10px;
+}
+.offer--card.offer--3 {
+  border-style: dashed;
+}
+.offer--card.offer--3 .offer-art {
+  background: repeating-linear-gradient(135deg, var(--card-2) 0 14px, var(--card) 14px 28px);
+}
+.offer--card.offer--3 .offer-art .icon {
+  stroke: var(--accent);
+  border-color: var(--accent);
+  background: var(--card);
+}
+
+/* The website: copy on the left, the features as an icon list on the right. */
+.features--list {
+  margin: 0;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px 32px;
+}
+.features--list .feature {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  column-gap: 16px;
+  align-items: start;
+  align-content: start;
+}
+.features--list .feature .icon {
+  grid-row: span 2;
+  width: 52px;
+  height: 52px;
+  padding: 11px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--line);
+}
+.features--list .feature h3 {
+  margin: 2px 0 4px;
+  font-size: 1.05rem;
+}
+@media (max-width: 600px) {
+  .features--list {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Care: three columns on wide screens. */
+.features--grid {
+  margin-top: 40px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+}
+@media (max-width: 900px) {
+  .features--grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .features--grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* The app: phone and steps, then the "already online" band edge to edge. */
+#app {
+  padding-bottom: 0;
+}
+#app .flow {
+  margin-top: 48px;
+}
+#app .live {
+  margin-top: 88px;
+}
+.live-band {
+  padding: 80px 0;
+}
+.live h3 {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  margin-bottom: 8px;
+}
+.live-cards {
+  margin-top: 32px;
+  gap: 24px;
+  max-width: 920px;
+  margin-inline: auto;
+}
+.live .live-card {
+  padding: 28px;
+  backdrop-filter: blur(4px);
+}
+
+/* Timeline on the teal band: the dots read as white rings. */
+#plan .plan {
+  margin-top: 48px;
+}
+#plan .plan-dot {
+  background: transparent;
+  border-color: var(--ink);
+  color: var(--ink);
+}
+#plan .plan-step.is-now .plan-dot {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Maker: copy on the left, the three offers stacked on the right. */
+.offers--stack {
+  margin: 0;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+.offers--stack .offer {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  column-gap: 16px;
+  align-content: start;
+  padding: 20px 22px;
+}
+.offers--stack .offer .icon {
+  grid-row: span 3;
+  margin: 0;
+}
+.offers--stack .offer .tag {
+  position: static;
+  justify-self: start;
+  margin-bottom: 6px;
+}
+.offers--stack .offer h3 {
+  margin-bottom: 4px;
+}
+#maker .stack-label {
+  margin-top: 1.5rem;
+}
+
+/* FAQ: a centred head over the questions. */
+#faq .section-head {
+  margin-bottom: 16px;
+}
+#faq .faq-next {
+  justify-content: center;
+}
+
+/* Footer: four columns, then a bottom line. */
+.footer {
+  padding: 64px 0 24px;
+  background: #0a2536;
+  --line: rgba(255, 255, 255, 0.16);
+}
+.footer-cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1.2fr;
+  gap: 32px;
+  align-items: start;
+}
+.footer-brand .muted {
+  margin-top: 12px;
+}
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+.footer-col a {
+  color: #c9dbe6;
+  text-decoration: none;
+}
+.footer-col a:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+.footer-head {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #8fd5c6;
+  margin: 4px 0 6px;
+}
+.footer .langs--footer {
+  margin-top: 8px;
+}
+.footer-bottom {
+  border-top: 1px solid var(--line);
+  margin-top: 40px;
+  padding-top: 20px;
+}
+.footer-bottom p {
+  margin: 0;
+}
+@media (max-width: 900px) {
+  .footer-cols {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .footer-cols {
+    grid-template-columns: 1fr;
+  }
 }
