@@ -3,13 +3,16 @@ import {
   EMAIL_LOGO_FILENAME,
   EMAIL_LOGO_PNG_BASE64,
   type EmailVariables,
-  type RenderedEmail,
   type SystemEmailKey,
   formatEmailAmount,
 } from "@igs/config";
 import { type MailSettings, type Mailer, mailerFromEnv } from "@igs/mail";
 import type { MailSender, MailTemplate } from "@igs/module-identity";
-import { type EmailSender, renderSystemEmail } from "@igs/module-messaging";
+import {
+  type EmailSender,
+  type RenderedSystemEmail,
+  renderSystemEmail,
+} from "@igs/module-messaging";
 import type { OrderMailKind, OrderMailSender } from "@igs/module-orders";
 
 /**
@@ -33,7 +36,7 @@ export type RenderSystemEmail = (
     readonly variables: EmailVariables;
     readonly shopUrl?: string | undefined;
   },
-) => Promise<RenderedEmail | null>;
+) => Promise<RenderedSystemEmail | null>;
 
 /** The logo, sent inside every mail (its HTML points at it by content id). */
 const LOGO = {

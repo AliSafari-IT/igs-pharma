@@ -6,6 +6,8 @@ export const MESSAGING_AUDIT = {
   templateArchive: "messaging.template.archive",
   campaignCreate: "messaging.campaign.create",
   campaignCancel: "messaging.campaign.cancel",
+  imageUpload: "messaging.image.upload",
+  imageArchive: "messaging.image.archive",
 } as const;
 
 // identifiers, counts and flags only: never a subject, a text or an address (D-028)
@@ -27,6 +29,14 @@ const campaignCreate = z.object({
   scheduled: z.boolean(),
 });
 const campaignCancel = z.object({ stopped: z.number().int() });
+const imageUpload = z.object({
+  contentType: z.string(),
+  byteSize: z.number().int(),
+  width: z.number().int(),
+  height: z.number().int(),
+  sha256: z.string(),
+});
+const imageArchive = z.object({});
 
 /** The signature of `registerAuditAction` from `@igs/module-audit`. */
 export type RegisterAuditAction = (action: string, data: z.ZodObject<z.ZodRawShape>) => void;
@@ -37,4 +47,6 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(MESSAGING_AUDIT.templateArchive, templateArchive);
   register(MESSAGING_AUDIT.campaignCreate, campaignCreate);
   register(MESSAGING_AUDIT.campaignCancel, campaignCancel);
+  register(MESSAGING_AUDIT.imageUpload, imageUpload);
+  register(MESSAGING_AUDIT.imageArchive, imageArchive);
 }

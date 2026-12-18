@@ -1,5 +1,4 @@
 import {
-  EMAIL_LOGO_CID,
   type EmailCategory,
   type EmailFooter,
   type EmailVariables,
@@ -26,6 +25,7 @@ import { privacySchema } from "@igs/module-privacy";
 import { and, asc, eq, gte, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 
 import { CampaignQueued } from "./campaigns";
+import { type MailInlineImage, type TemplateLook, lookOf, resolveLogo } from "./images";
 import { campaigns, deliveries, templates } from "./schema";
 import { loadTexts } from "./templates";
 
@@ -56,18 +56,14 @@ export const MESSAGING_JOBS = {
   maxAttempts: 3,
 } as const;
 
-/**
- * The logo's place in a sent mail: the worker attaches the image under this content id (a mail
- * client shows it without loading anything from the web).
- */
-export const EMAIL_LOGO_SRC = `cid:${EMAIL_LOGO_CID}`;
-
 /** One rendered mail, as the worker hands it to the sender: nothing here is logged. */
 export interface EmailToSend {
   readonly to: string;
   readonly subject: string;
   readonly text: string;
   readonly html: string;
+  /** An uploaded logo sent inside the mail; the IGS-Pharma mark is added by the mailer. */
+  readonly inlineImages?: readonly MailInlineImage[];
 }
 
 export type EmailSender = (mail: EmailToSend) => Promise<void>;
@@ -153,6 +149,10 @@ export async function deliverOne(
         systemKey: templates.systemKey,
         category: templates.category,
         enabled: templates.enabled,
+        tone: templates.tone,
+        logoMode: templates.logoMode,
+        logoImageId: templates.logoImageId,
+        logoSize: templates.logoSize,
         campaignStatus: campaigns.status,
         audience: campaigns.audience,
         shopUrl: campaigns.shopUrl,
@@ -228,6 +228,8 @@ export async function deliverOne(
 
   const systemKey = row.systemKey && isSystemEmailKey(row.systemKey) ? row.systemKey : null;
   const shopUrl = row.shopUrl ?? context.settings.shopUrl;
+  const look = lookOf(row);
+  const logo = await runtime.db.transaction((tx) => resolveLogo(tx, look, "cid"));
   const rendered = renderEmail({
     category,
     locale: row.locale ?? "nl",
@@ -240,7 +242,9 @@ export async function deliverOne(
     // a test of an automatic mail shows made-up values (an order reference, a code)
     variables: isTest && systemKey ? sampleVariables(shopUrl) : undefined,
     reason: systemKey ? SYSTEM_EMAILS[systemKey].reason : undefined,
-    logoSrc: EMAIL_LOGO_SRC,
+    look,
+    logoSrc: logo.logoSrc,
+    logoNatural: logo.logoNatural,
   });
   try {
     await send({
@@ -248,6 +252,7 @@ export async function deliverOne(
       subject: rendered.subject,
       text: rendered.text,
       html: rendered.html,
+      ...(logo.inlineImages.length > 0 ? { inlineImages: logo.inlineImages } : {}),
     });
   } catch (error) {
     const last = row.attempts >= MESSAGING_JOBS.maxAttempts;
@@ -270,6 +275,11 @@ export async function deliverOne(
   }
   await finish("sent");
   return "sent";
+}
+
+/** A rendered automatic mail, with the uploaded logo to send inside it (if it has one). */
+export interface RenderedSystemEmail extends RenderedEmail {
+  readonly inlineImages?: readonly MailInlineImage[];
 }
 
 /** The made-up values of a test or a preview; the link goes to the shop when it is known. */
@@ -299,7 +309,7 @@ export async function renderSystemEmail(
     readonly shopUrl?: string | undefined;
   },
   runtime: Runtime = getKernelRuntime(),
-): Promise<RenderedEmail | null> {
+): Promise<RenderedSystemEmail | null> {
   const spec = SYSTEM_EMAILS[key];
   for (const variable of spec.required) {
     if (!input.variables[variable]?.trim()) throw new Error(`messaging.value_missing: ${key}`);
@@ -311,7 +321,15 @@ export async function renderSystemEmail(
   }
   const [template] = await runtime.db.transaction((tx) =>
     tx
-      .select({ id: templates.id, systemKey: templates.systemKey, enabled: templates.enabled })
+      .select({
+        id: templates.id,
+        systemKey: templates.systemKey,
+        enabled: templates.enabled,
+        tone: templates.tone,
+        logoMode: templates.logoMode,
+        logoImageId: templates.logoImageId,
+        logoSize: templates.logoSize,
+      })
       .from(templates)
       .where(eq(templates.systemKey, key)),
   );
@@ -319,7 +337,12 @@ export async function renderSystemEmail(
   const texts = template
     ? await runtime.db.transaction((tx) => loadTexts(tx, template))
     : SYSTEM_EMAIL_TEXTS[key];
-  return renderEmail({
+  // no row yet (a fresh database before its migrations ran): the starter look
+  const look: TemplateLook = template
+    ? lookOf(template)
+    : { tone: spec.tone, logoMode: "default", logoImageId: null, logoSize: 48 };
+  const logo = await runtime.db.transaction((tx) => resolveLogo(tx, look, "cid"));
+  const rendered = renderEmail({
     category: "system",
     locale: input.locale,
     texts,
@@ -328,8 +351,11 @@ export async function renderSystemEmail(
     shopUrl: input.shopUrl,
     variables: input.variables,
     reason: spec.reason,
-    logoSrc: EMAIL_LOGO_SRC,
+    look,
+    logoSrc: logo.logoSrc,
+    logoNatural: logo.logoNatural,
   });
+  return logo.inlineImages.length > 0 ? { ...rendered, inlineImages: logo.inlineImages } : rendered;
 }
 
 /** Sends the pending mails of a campaign (or the system mails, `null`) until none can be claimed. */

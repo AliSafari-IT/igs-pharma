@@ -1,4 +1,5 @@
-import { emptyEmailTexts } from "@igs/config";
+import { DEFAULT_EMAIL_LOOK, emptyEmailTexts } from "@igs/config";
+import { listEmailImages } from "@igs/module-messaging";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 import { Alert, Container, Stack } from "@igs/ui";
 
@@ -8,7 +9,7 @@ import {
 } from "../../../../components/email-labels";
 import { EmailTemplateForm } from "../../../../components/email-template-form";
 import { PageHeader } from "../../../../components/page-header";
-import { requireStaffActor } from "../../../../server/actor";
+import { requestOrigin, requireStaffActor } from "../../../../server/actor";
 import { ensureKernelConfigured } from "../../../../server/kernel";
 
 export const metadata = { title: "New e-mail · IGS-Pharma Platform" };
@@ -26,6 +27,7 @@ export default async function NewEmailPage({
     ? (asked as EmailCategoryKey)
     : "service";
   const canEdit = hasPermission(actor.roles, PERMISSIONS.messaging.templatesManage);
+  const images = canEdit ? await listEmailImages({}, actor, { origin: await requestOrigin() }) : [];
 
   return (
     <Container asChild size="lg" className="max-w-[88rem]">
@@ -40,7 +42,14 @@ export default async function NewEmailPage({
             <EmailTemplateForm
               id={null}
               systemKey={null}
-              initial={{ category, name: "", enabled: true, texts: emptyEmailTexts() }}
+              initial={{
+                category,
+                name: "",
+                enabled: true,
+                texts: emptyEmailTexts(),
+                look: { ...DEFAULT_EMAIL_LOOK, logoImageId: null },
+              }}
+              images={images}
               rev={0}
               canEdit
             />

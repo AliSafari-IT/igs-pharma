@@ -22,11 +22,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   CampaignQueued,
   type EmailToSend,
+  archiveEmailImage,
   archiveTemplate,
   cancelCampaign,
   createCampaign,
   getCampaign,
+  getEmailImage,
   getTemplate,
+  listEmailImages,
   listTemplates,
   previewAudience,
   registerAuditActions,
@@ -36,6 +39,7 @@ import {
   saveTemplate,
   sendSystemMail,
   sendTestEmail,
+  uploadEmailImage,
 } from "../src";
 import { deliveries, templates } from "../src/schema";
 
@@ -58,6 +62,8 @@ beforeEach(async () => {
   await iso.sql`DELETE FROM messaging.campaigns`;
   await iso.sql`DELETE FROM messaging.template_texts WHERE template_id IN (SELECT id FROM messaging.templates WHERE system_key IS NULL)`;
   await iso.sql`DELETE FROM messaging.templates WHERE system_key IS NULL`;
+  await iso.sql`UPDATE messaging.templates SET logo_mode = 'default', logo_image_id = NULL, logo_size = 48`;
+  await iso.sql`DELETE FROM messaging.images`;
   // the automatic mails other than the welcome mail start with their starter words again
   await iso.sql`DELETE FROM messaging.template_texts WHERE template_id IN (SELECT id FROM messaging.templates WHERE system_key IS NOT NULL AND system_key <> 'welcome')`;
   await iso.sql`UPDATE messaging.templates SET enabled = true`;
@@ -504,5 +510,181 @@ describe("the automatic account and order mails", () => {
     await runCampaign(campaignId, send, {});
     expect(sent[0]?.subject).toBe("Terugbetaling voor bestelling IGS-2026-000123 uitgevoerd");
     expect(sent[0]?.text).toContain("€ 12,50");
+  });
+});
+
+/** A real PNG of `w` × `h` (signature and IHDR are all the checks read). */
+function png(w: number, h: number, salt = 0): Uint8Array {
+  const bytes = new Uint8Array(64);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13], 0);
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+  new DataView(bytes.buffer).setUint32(16, w);
+  new DataView(bytes.buffer).setUint32(20, h);
+  bytes[40] = salt;
+  return bytes;
+}
+
+describe("the look: tone icon and logo", () => {
+  it("the automatic mails start with the icon that fits them", async () => {
+    const list = await listTemplates({}, owner());
+    const failed = list.find((t) => t.systemKey === "order_payment_failed");
+    const view = await getTemplate({ id: failed?.id ?? "" }, owner());
+    expect(view.look).toEqual({
+      tone: "failure",
+      logoMode: "default",
+      logoImageId: null,
+      logoSize: 48,
+    });
+    const mail = await renderSystemEmail("order_payment_failed", {
+      locale: "en",
+      name: "Marie",
+      variables: { reference: "IGS-2026-000010" },
+    });
+    expect(mail?.html).toContain('aria-label="Failed"');
+    expect(mail?.inlineImages).toBeUndefined();
+  });
+
+  it("an uploaded logo is checked, listed, sent inside the mail and can't be removed while used", async () => {
+    // not an image, too small, too big
+    expect(
+      await codeOf(
+        uploadEmailImage({ data: new TextEncoder().encode("<svg/>"), filename: "x.svg" }, owner()),
+      ),
+    ).toBe("messaging.image_invalid");
+    expect(await codeOf(uploadEmailImage({ data: png(8, 8), filename: "a.png" }, owner()))).toBe(
+      "messaging.image_invalid",
+    );
+    expect(
+      await codeOf(
+        uploadEmailImage({ data: new Uint8Array(600 * 1024), filename: "a.png" }, owner()),
+      ),
+    ).toBe("messaging.image_invalid");
+    // only the owner and the titular pharmacist upload
+    expect(
+      await codeOf(
+        uploadEmailImage({ data: png(200, 100), filename: "a.png" }, staffActor(["assistant"])),
+      ),
+    ).toBe("kernel.forbidden");
+
+    const image = await uploadEmailImage(
+      { data: png(200, 100), filename: "C:\\logos\\Kerst & <logo>.PNG" },
+      owner(),
+    );
+    expect(image).toMatchObject({ contentType: "image/png", width: 200, height: 100 });
+    expect(image.filename).toBe("Kerst logo.png");
+    // the same bytes again: the same image
+    const again = await uploadEmailImage({ data: png(200, 100), filename: "b.png" }, owner());
+    expect(again.id).toBe(image.id);
+    expect((await getEmailImage({ id: image.id }, owner())).data.byteLength).toBe(64);
+
+    // a template that shows it, as big as the slider says
+    const { id } = await saveTemplate(
+      {
+        id: null,
+        category: "service",
+        name: "Kerst",
+        enabled: true,
+        texts: words("Fijne feesten"),
+        look: { tone: "tip", logoMode: "custom", logoImageId: image.id, logoSize: 40 },
+        expectedRev: 0,
+      },
+      owner(),
+    );
+    expect((await getTemplate({ id }, owner())).look).toEqual({
+      tone: "tip",
+      logoMode: "custom",
+      logoImageId: image.id,
+      logoSize: 40,
+    });
+    expect((await listEmailImages({}, owner()))[0]).toMatchObject({ id: image.id, usedBy: 1 });
+    expect(await codeOf(archiveEmailImage({ id: image.id }, owner()))).toBe(
+      "messaging.image_in_use",
+    );
+
+    const me = await person({ kind: "staff" });
+    const { campaignId } = await sendTestEmail(
+      { templateId: id, shopUrl: null },
+      staffActor(["owner"], me.id),
+    );
+    const { sent, send } = recorder();
+    await runCampaign(campaignId, send, {});
+    const mail = sent[0];
+    expect(mail?.inlineImages?.[0]).toMatchObject({
+      cid: `logo-${image.id}@igs-pharma.be`,
+      contentType: "image/png",
+      filename: "Kerst logo.png",
+    });
+    expect(mail?.html).toContain(`src="cid:logo-${image.id}@igs-pharma.be" width="80" height="40"`);
+    expect(mail?.html).toContain('aria-label="Tip"');
+
+    // a custom logo needs an image from the list
+    const view = await getTemplate({ id }, owner());
+    expect(
+      await codeOf(
+        saveTemplate(
+          {
+            id,
+            category: "service",
+            name: view.name,
+            enabled: true,
+            texts: view.texts,
+            look: { ...view.look, logoImageId: randomUUID() },
+            expectedRev: view.rev,
+          },
+          owner(),
+        ),
+      ),
+    ).toBe("messaging.template_invalid");
+
+    // no logo: nothing sent inside, and the image may go
+    await saveTemplate(
+      {
+        id,
+        category: "service",
+        name: view.name,
+        enabled: true,
+        texts: view.texts,
+        look: { tone: "none", logoMode: "none", logoImageId: image.id, logoSize: 48 },
+        expectedRev: view.rev,
+      },
+      owner(),
+    );
+    expect((await getTemplate({ id }, owner())).look.logoImageId).toBeNull();
+    await archiveEmailImage({ id: image.id }, owner());
+    expect(await listEmailImages({}, owner())).toEqual([]);
+    const [audit] =
+      await iso.sql`SELECT data FROM audit.events WHERE action = 'messaging.template.save' ORDER BY seq DESC LIMIT 1`;
+    expect(audit?.data).toMatchObject({ changed: "tone,logo" });
+  });
+
+  it("a save without a look keeps the stored one", async () => {
+    const { id } = await saveTemplate(
+      {
+        id: null,
+        category: "service",
+        name: "Look",
+        enabled: true,
+        texts: words("Onderwerp"),
+        look: { tone: "warning", logoMode: "default", logoImageId: null, logoSize: 64 },
+        expectedRev: 0,
+      },
+      owner(),
+    );
+    const view = await getTemplate({ id }, owner());
+    await saveTemplate(
+      {
+        id,
+        category: "service",
+        name: "Look 2",
+        enabled: true,
+        texts: view.texts,
+        expectedRev: view.rev,
+      },
+      owner(),
+    );
+    expect((await getTemplate({ id }, owner())).look).toMatchObject({
+      tone: "warning",
+      logoSize: 64,
+    });
   });
 });

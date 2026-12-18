@@ -1,5 +1,10 @@
 import { isDomainError } from "@igs/kernel";
-import { type TemplateView, getTemplate } from "@igs/module-messaging";
+import {
+  type EmailImageSummary,
+  type TemplateView,
+  getTemplate,
+  listEmailImages,
+} from "@igs/module-messaging";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 import { Alert, Badge, Button, Container, Stack } from "@igs/ui";
 
@@ -29,9 +34,11 @@ export default async function EmailTemplatePage({
   const { id } = await params;
   const justCreated = Boolean((await searchParams)["saved"]);
   let view: TemplateView | null = null;
+  let images: EmailImageSummary[] = [];
   let error: string | null = null;
   try {
     view = await getTemplate({ id }, actor, { origin: await requestOrigin() });
+    images = await listEmailImages({}, actor, { origin: await requestOrigin() });
   } catch (e) {
     if (!isDomainError(e)) throw e;
     error = e.code;
@@ -81,7 +88,9 @@ export default async function EmailTemplatePage({
                   name: view.name,
                   enabled: view.enabled,
                   texts: view.texts,
+                  look: view.look,
                 }}
+                images={images}
                 rev={view.rev}
                 canEdit={canEdit && !view.archived}
                 justCreated={justCreated}

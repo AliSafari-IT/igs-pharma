@@ -2,16 +2,20 @@ import {
   EMAIL_CATEGORIES,
   EMAIL_LOCALES,
   type EmailCategory,
+  type EmailLook,
   type EmailTexts,
   SYSTEM_EMAILS,
+  clampEmailLogoSize,
   emailLogoDataUrl,
   type emptyEmailText,
   escapeHtml,
+  isEmailLogoMode,
+  isEmailTone,
   isSystemEmailKey,
   renderEmail,
 } from "@igs/config";
-import { isDomainError } from "@igs/kernel";
-import { sampleVariables } from "@igs/module-messaging";
+import { type Actor, isDomainError } from "@igs/kernel";
+import { getEmailImage, sampleVariables } from "@igs/module-messaging";
 import { getPublicPharmacyIdentity } from "@igs/module-pharmacy";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 
@@ -67,6 +71,43 @@ function textsOf(value: unknown): EmailTexts {
   return out as EmailTexts;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The look as posted; anything unknown reads as the default. */
+function lookOf(value: unknown): EmailLook & { readonly logoImageId: string | null } {
+  const v = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
+  const logoMode = isEmailLogoMode(v.logoMode) ? v.logoMode : "default";
+  const logoImageId =
+    typeof v.logoImageId === "string" && UUID.test(v.logoImageId) ? v.logoImageId : null;
+  return {
+    tone: isEmailTone(v.tone) ? v.tone : "none",
+    logoMode: logoMode === "custom" && !logoImageId ? "default" : logoMode,
+    logoSize: clampEmailLogoSize(v.logoSize),
+    logoImageId,
+  };
+}
+
+/** The logo as a data: image (the policy above allows those, and nothing from outside). */
+async function logoOf(
+  look: ReturnType<typeof lookOf>,
+  actor: Actor,
+): Promise<{ src?: string; natural?: { width: number; height: number } }> {
+  if (look.logoMode === "none") return {};
+  if (look.logoMode === "custom" && look.logoImageId) {
+    try {
+      const image = await getEmailImage({ id: look.logoImageId }, actor);
+      return {
+        src: `data:${image.contentType};base64,${image.data.toString("base64")}`,
+        natural: { width: image.width, height: image.height },
+      };
+    } catch (error) {
+      if (!isDomainError(error)) throw error;
+      // a removed image: the mark, as the worker does
+    }
+  }
+  return { src: emailLogoDataUrl() };
+}
+
 export async function POST(request: Request) {
   // signed out or 2-step login to do: off to sign-in (it shows nothing inside the frame)
   const actor = await requireStaffActor();
@@ -74,7 +115,13 @@ export async function POST(request: Request) {
   if (!hasPermission(actor.roles, PERMISSIONS.messaging.read)) {
     return message("Your role can't see e-mails.", 403);
   }
-  let payload: { category?: unknown; systemKey?: unknown; locale?: unknown; texts?: unknown };
+  let payload: {
+    category?: unknown;
+    systemKey?: unknown;
+    locale?: unknown;
+    texts?: unknown;
+    look?: unknown;
+  };
   try {
     const form = await request.formData();
     payload = JSON.parse(String(form.get("payload") ?? "{}")) as typeof payload;
@@ -93,6 +140,8 @@ export async function POST(request: Request) {
   const shopUrl = storefrontUrl("/") ?? "https://igs-pharma.be";
   try {
     const identity = await getPublicPharmacyIdentity({}, actor);
+    const look = lookOf(payload.look);
+    const logo = await logoOf(look, actor);
     const rendered = renderEmail({
       category,
       locale,
@@ -110,8 +159,9 @@ export async function POST(request: Request) {
       shopUrl,
       variables: systemKey ? sampleVariables(shopUrl) : undefined,
       reason: systemKey ? SYSTEM_EMAILS[systemKey].reason : undefined,
-      // the logo as a data: image (the policy above allows those, and nothing from outside)
-      logoSrc: emailLogoDataUrl(),
+      look,
+      logoSrc: logo.src,
+      logoNatural: logo.natural,
     });
     return new Response(rendered.html, { headers: HEADERS });
   } catch (error) {

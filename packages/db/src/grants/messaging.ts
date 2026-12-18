@@ -30,5 +30,10 @@ export const messaging: SchemaGrants = {
       note: "one mail to one customer: inserted with the campaign or by the welcome job, updated as sent",
       since: 122,
     }),
+    table("messaging.images", "mutable", {
+      app: ["SELECT", "INSERT", "UPDATE"],
+      note: "uploaded logo images: inserted on upload, archived (hidden) when unused, never deleted",
+      since: 128,
+    }),
   ],
 };
