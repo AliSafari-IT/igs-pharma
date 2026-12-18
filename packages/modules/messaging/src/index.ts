@@ -35,6 +35,7 @@ export {
   sendTestEmail,
 } from "./campaigns";
 export {
+  EMAIL_LOGO_SRC,
   type DeliveryOutcome,
   type EmailSender,
   type EmailToSend,
@@ -49,6 +50,8 @@ export {
   ensureMessagingQueues,
   registerMessagingJobs,
   runCampaign,
+  renderSystemEmail,
   runDispatch,
+  sampleVariables,
   sendSystemMail,
 } from "./delivery";

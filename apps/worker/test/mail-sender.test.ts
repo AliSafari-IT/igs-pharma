@@ -1,131 +1,103 @@
-import { MAIL_TEMPLATES, type Mailer } from "@igs/mail";
+import type { Mailer } from "@igs/mail";
 import { describe, expect, it, vi } from "vitest";
 
-import { createMailSender, createOrderMailSender } from "../src/mail-sender";
+import {
+  type RenderSystemEmail,
+  createMailSender,
+  createOrderMailSender,
+} from "../src/mail-sender";
 
 const mail = {
   to: "an@example.test",
   name: "An",
   locale: "en",
-  template: MAIL_TEMPLATES[0],
+  template: "verify_email",
   url: "http://localhost:3000/x",
   code: undefined,
 } as const;
 
+const rendered = { subject: "S", preheader: "", text: "T", html: "<p>H</p>" };
+
+const fakes = (result: typeof rendered | null = rendered) => {
+  const sendRendered = vi.fn(async () => {});
+  const render = vi.fn<RenderSystemEmail>(async () => result);
+  return { mailer: { sendRendered } as Mailer, sendRendered, render };
+};
+
 describe("createMailSender", () => {
-  it("hands the mail to the mailer in the shape @igs/mail expects", async () => {
-    const send = vi.fn(async () => {});
-    const sender = createMailSender({}, {
-      send,
-      sendOrder: vi.fn(),
-      sendRendered: vi.fn(),
-    } as Mailer);
+  it("renders the account mail with its link and sends it to the one address", async () => {
+    const { mailer, sendRendered, render } = fakes();
+    const sender = createMailSender({ STOREFRONT_URL: "https://shop.test" }, mailer, render);
     await sender(mail);
-    expect(send).toHaveBeenCalledWith({
-      to: "an@example.test",
+    expect(render).toHaveBeenCalledWith("verify_email", {
       locale: "en",
-      template: "verify_email",
-      data: { name: "An", url: "http://localhost:3000/x" },
+      name: "An",
+      variables: { link: "http://localhost:3000/x", code: undefined },
+      shopUrl: "https://shop.test",
     });
+    expect(sendRendered).toHaveBeenCalledWith({ to: "an@example.test", ...rendered });
   });
 
   it("passes the code of a sign-in code mail", async () => {
-    const send = vi.fn(async () => {});
-    const sender = createMailSender({}, {
-      send,
-      sendOrder: vi.fn(),
-      sendRendered: vi.fn(),
-    } as Mailer);
+    const { mailer, render } = fakes();
+    const sender = createMailSender({}, mailer, render);
     await sender({ ...mail, name: "", template: "sign_in_code", url: undefined, code: "042917" });
-    expect(send).toHaveBeenCalledWith({
-      to: "an@example.test",
+    expect(render).toHaveBeenCalledWith("sign_in_code", {
       locale: "en",
-      template: "sign_in_code",
-      data: { name: "", url: undefined, code: "042917" },
+      name: "",
+      variables: { link: undefined, code: "042917" },
+      shopUrl: undefined,
     });
   });
 
-  it("without SMTP settings the worker still boots; the first mail fails and is retried", async () => {
-    const sender = createMailSender({});
-    await expect(sender(mail)).rejects.toThrow(/mail\.not_configured/);
+  it("sends nothing for a mail the owner switched off", async () => {
+    const { mailer, sendRendered, render } = fakes(null);
+    await createMailSender({}, mailer, render)(mail);
+    expect(sendRendered).not.toHaveBeenCalled();
   });
 
-  it("builds the mailer once, on the first mail", async () => {
-    const sender = createMailSender({ SMTP_URL: "smtp://localhost:1", MAIL_FROM: "a@b.test" });
-    // nothing connects until a mail is sent; the first send fails to connect, not to configure
-    await expect(sender(mail)).rejects.not.toThrow(/mail\.not_configured/);
+  it("without SMTP settings the worker still boots; the first mail fails and is retried", async () => {
+    const sender = createMailSender({}, undefined, fakes().render);
+    await expect(sender(mail)).rejects.toThrow(/mail\.not_configured/);
   });
 });
 
 describe("createOrderMailSender (#157)", () => {
-  it("maps each kind to its template and passes the reference and amount", async () => {
-    const sendOrder = vi.fn(async () => {});
-    const sender = createOrderMailSender({}, {
-      send: vi.fn(),
-      sendOrder,
-      sendRendered: vi.fn(),
-    } as Mailer);
-    await sender({
+  it("maps each kind to its automatic mail and passes the reference, amount and tracking link", async () => {
+    const { mailer, render } = fakes();
+    const sender = createOrderMailSender({}, mailer, render);
+    const order = {
       to: "an@example.be",
       name: "An",
-      locale: "fr",
-      kind: "refund_initiated",
-      reference: "IGS-2026-000123",
-      amountCents: 1_250,
-      trackingUrl: undefined,
-    });
-    await sender({
-      to: "an@example.be",
-      name: "An",
-      locale: "nl",
-      kind: "ready_for_pickup",
       reference: "IGS-2026-000123",
       amountCents: undefined,
       trackingUrl: undefined,
-    });
-    await sender({
-      to: "an@example.be",
-      name: "An",
-      locale: "en",
-      kind: "shipped",
-      reference: "IGS-2026-000123",
-      amountCents: undefined,
-      trackingUrl: "https://tracking.example/1",
-    });
-    expect(sendOrder.mock.calls.map((call) => (call as unknown[])[0])).toEqual([
-      {
-        to: "an@example.be",
-        locale: "fr",
-        template: "order_refund_initiated",
-        data: {
-          name: "An",
+    };
+    await sender({ ...order, locale: "fr", kind: "refund_initiated", amountCents: 1_250 });
+    await sender({ ...order, locale: "nl", kind: "payment_failed" });
+    await sender({ ...order, locale: "en", kind: "shipped", trackingUrl: "https://track.test/1" });
+    await sender({ ...order, locale: "en", kind: "shipped", trackingUrl: "javascript:alert(1)" });
+    expect(render.mock.calls.map(([key, input]) => [key, input.variables])).toEqual([
+      [
+        "order_refund_initiated",
+        { reference: "IGS-2026-000123", amount: "12,50 €", tracking_link: undefined },
+      ],
+      [
+        "order_payment_failed",
+        { reference: "IGS-2026-000123", amount: undefined, tracking_link: undefined },
+      ],
+      [
+        "order_shipped",
+        {
           reference: "IGS-2026-000123",
-          amountCents: 1_250,
-          trackingUrl: undefined,
+          amount: undefined,
+          tracking_link: "https://track.test/1",
         },
-      },
-      {
-        to: "an@example.be",
-        locale: "nl",
-        template: "order_ready_for_pickup",
-        data: {
-          name: "An",
-          reference: "IGS-2026-000123",
-          amountCents: undefined,
-          trackingUrl: undefined,
-        },
-      },
-      {
-        to: "an@example.be",
-        locale: "en",
-        template: "order_shipped",
-        data: {
-          name: "An",
-          reference: "IGS-2026-000123",
-          amountCents: undefined,
-          trackingUrl: "https://tracking.example/1",
-        },
-      },
+      ],
+      [
+        "order_shipped",
+        { reference: "IGS-2026-000123", amount: undefined, tracking_link: undefined },
+      ],
     ]);
   });
 });

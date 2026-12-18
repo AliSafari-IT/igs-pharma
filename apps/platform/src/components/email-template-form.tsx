@@ -6,6 +6,8 @@ import {
   type EmailLocale,
   type EmailLocaleText,
   type EmailTexts,
+  SYSTEM_EMAILS,
+  isSystemEmailKey,
 } from "@igs/config";
 import { Alert, Button, Label, Select, Stack, TextField, Textarea, cn } from "@igs/ui";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -17,6 +19,7 @@ import {
   type EmailCategoryKey,
   LOCALE_NAMES,
   NEW_TEMPLATE_CATEGORIES,
+  VARIABLE_LABELS,
   emailErrorMessage,
   emailFieldMessage,
 } from "./email-labels";
@@ -60,7 +63,9 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
     if (state.done) setSubmissionId(crypto.randomUUID());
   }, [state]);
 
-  const previewPayload = JSON.stringify({ category, locale: tab, texts });
+  const spec = systemKey && isSystemEmailKey(systemKey) ? SYSTEM_EMAILS[systemKey] : null;
+  const linkValues = spec?.variables.filter((v) => v === "link" || v === "tracking_link") ?? [];
+  const previewPayload = JSON.stringify({ category, systemKey, locale: tab, texts });
   // re-render the preview a moment after the typing stops
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -124,29 +129,41 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
                 </Select>
               </div>
             </div>
-            <p className="text-sm text-[var(--color-text-subtle)]">{CATEGORY_HINTS[category]}</p>
-            <label className="flex items-start gap-3">
-              <input
-                type="checkbox"
-                checked={enabled}
-                onChange={(event) => setEnabled(event.target.checked)}
-                className="mt-1 size-5"
-                data-testid="email-enabled"
-              />
-              <span>
-                <span className="font-semibold">
-                  {isSystem ? "Send this e-mail automatically" : "Ready to send"}
+            <p className="text-sm text-[var(--color-text-subtle)]">
+              {spec ? `Sent: ${spec.when}` : CATEGORY_HINTS[category]}
+            </p>
+            {spec && !spec.canSwitchOff ? (
+              <p className="text-sm" data-testid="email-always-on">
+                <span className="font-semibold">Always sent.</span>{" "}
+                <span className="text-[var(--color-text-subtle)]">
+                  The shop needs this e-mail (a code, a link, or news about a paid order), so it
+                  can't be switched off. You can change its words.
                 </span>
-                <br />
-                <span className="text-sm text-[var(--color-text-subtle)]">
-                  {isSystem
-                    ? systemKey === "welcome"
-                      ? "On: every new customer gets it once, right after creating their account. Off: nobody gets it (it is not sent later)."
-                      : "Off: nobody gets it."
-                    : "Off: it can be edited and tested, but not sent to customers."}
+              </p>
+            ) : (
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={enabled}
+                  onChange={(event) => setEnabled(event.target.checked)}
+                  className="mt-1 size-5"
+                  data-testid="email-enabled"
+                />
+                <span>
+                  <span className="font-semibold">
+                    {isSystem ? "Send this e-mail automatically" : "Ready to send"}
+                  </span>
+                  <br />
+                  <span className="text-sm text-[var(--color-text-subtle)]">
+                    {isSystem
+                      ? systemKey === "welcome"
+                        ? "On: every new customer gets it once, right after creating their account. Off: nobody gets it (it is not sent later)."
+                        : "Off: nobody gets it."
+                      : "Off: it can be edited and tested, but not sent to customers."}
+                  </span>
                 </span>
-              </span>
-            </label>
+              </label>
+            )}
           </fieldset>
 
           <fieldset className="grid gap-4 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
@@ -239,6 +256,24 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
                   <code>[label](/nl/search)</code> is a link. <code>{"{{name}}"}</code> is the
                   customer's name.
                 </p>
+                {spec && spec.variables.length > 0 ? (
+                  <div
+                    className="rounded-[var(--radius-md)] border border-[var(--color-border)] p-3 text-sm"
+                    data-testid="email-values"
+                  >
+                    <p className="font-semibold">Values the shop fills in</p>
+                    <ul className="mt-1 grid gap-1">
+                      {spec.variables.map((variable) => (
+                        <li key={variable}>
+                          <code>{`{{${variable}}}`}</code>: {VARIABLE_LABELS[variable]}
+                          {spec.required.includes(variable) ? (
+                            <strong> (required: keep it in every language)</strong>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 {issue(`body.${tab}`) ? (
                   <p role="alert" className="text-sm text-[var(--color-error-text)]">
                     {issue(`body.${tab}`)}
@@ -255,7 +290,11 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
                 />
                 <TextField
                   label="Button link"
-                  hint="A shop path (/nl/search) or https://…"
+                  hint={
+                    linkValues.length > 0
+                      ? `A shop path (/nl/search), https://…, or ${linkValues.map((v) => `{{${v}}}`).join(" or ")}`
+                      : "A shop path (/nl/search) or https://…"
+                  }
                   maxLength={EMAIL_LIMITS.buttonUrl}
                   value={current.buttonUrl}
                   onChange={(event) => setText({ buttonUrl: event.target.value })}
@@ -276,7 +315,7 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
           ) : state.done === "saved" || justCreated ? (
             <Alert variant="success" title="Saved">
               {isSystem
-                ? "New customers get this version from now on."
+                ? "The shop sends this version from now on."
                 : "Saved. Send yourself a test, then send it to customers."}
             </Alert>
           ) : null}
@@ -298,7 +337,9 @@ export function EmailTemplateForm({ id, systemKey, initial, rev, canEdit, justCr
         <div className="mb-2 flex items-baseline justify-between gap-3">
           <h2 className="font-display text-xl font-semibold">Preview · {LOCALE_NAMES[tab]}</h2>
           <span className="text-sm text-[var(--color-text-subtle)]">
-            As a customer named Marie sees it
+            {spec
+              ? "With made-up values, for a customer named Marie"
+              : "As a customer named Marie sees it"}
           </span>
         </div>
         <form

@@ -1,3 +1,9 @@
+import {
+  SYSTEM_EMAILS,
+  SYSTEM_EMAIL_GROUPS,
+  SYSTEM_EMAIL_KEYS,
+  isSystemEmailKey,
+} from "@igs/config";
 import { isDomainError } from "@igs/kernel";
 import {
   type AudienceSizes,
@@ -18,6 +24,7 @@ import {
   CATEGORY_HINTS,
   CATEGORY_LABELS,
   type EmailCategoryKey,
+  SYSTEM_GROUP_LABELS,
   emailErrorMessage,
 } from "../../components/email-labels";
 import { PageHeader } from "../../components/page-header";
@@ -36,6 +43,54 @@ import { ensureKernelConfigured } from "../../server/kernel";
 export const metadata = { title: "E-mails · IGS-Pharma Platform" };
 
 const GROUPS: readonly EmailCategoryKey[] = ["system", "service", "promotional", "newsletter"];
+
+const specOf = (t: TemplateSummary) =>
+  t.systemKey && isSystemEmailKey(t.systemKey) ? SYSTEM_EMAILS[t.systemKey] : null;
+
+/** The automatic mails in the catalogue's order (account first, then orders). */
+const catalogueOrder = (t: TemplateSummary) =>
+  t.systemKey && isSystemEmailKey(t.systemKey)
+    ? SYSTEM_EMAIL_KEYS.indexOf(t.systemKey)
+    : SYSTEM_EMAIL_KEYS.length;
+
+/** One e-mail on the page: its name, kind, state, subject and what can be done with it. */
+function TemplateCard({
+  t,
+  canEdit,
+  canSend,
+}: {
+  readonly t: TemplateSummary;
+  readonly canEdit: boolean;
+  readonly canSend: boolean;
+}) {
+  const spec = specOf(t);
+  return (
+    <li
+      className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4"
+      data-testid="email-template"
+      data-system-key={t.systemKey ?? undefined}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href={`/emails/templates/${t.id}`} className="font-semibold">
+          {t.name}
+        </Link>
+        {spec ? null : (
+          <Badge variant={CATEGORY_BADGE[t.category]}>{CATEGORY_LABELS[t.category]}</Badge>
+        )}
+        {t.enabled ? null : <Badge variant="neutral">Off</Badge>}
+      </div>
+      {spec ? <p className="text-sm">{spec.when}</p> : null}
+      <p className="text-sm text-[var(--color-text-subtle)]">{t.subject || "No subject yet"}</p>
+      <div className="mt-auto flex flex-wrap gap-4 text-sm">
+        <Link href={`/emails/templates/${t.id}`}>{canEdit ? "Edit" : "View"}</Link>
+        {canSend && t.category !== "system" && t.enabled ? (
+          <Link href={`/emails/templates/${t.id}/send`}>Send…</Link>
+        ) : null}
+        <span className="text-[var(--color-text-subtle)]">Changed {formatMoment(t.updatedAt)}</span>
+      </div>
+    </li>
+  );
+}
 
 /**
  * The back-office e-mail centre (igs-pharma#298): every e-mail the shop sends by itself or on
@@ -129,7 +184,31 @@ export default async function EmailsPage({
                         {CATEGORY_HINTS[group]}
                       </p>
                     </div>
-                    {items.length === 0 ? (
+                    {group === "system" ? (
+                      SYSTEM_EMAIL_GROUPS.map((part) => {
+                        const parts = items
+                          .filter((t) => (specOf(t)?.group ?? "account") === part)
+                          .sort((a, b) => catalogueOrder(a) - catalogueOrder(b));
+                        if (parts.length === 0) return null;
+                        return (
+                          <div key={part} className="grid gap-3">
+                            <h3 className="font-display text-lg font-semibold">
+                              {SYSTEM_GROUP_LABELS[part]}
+                            </h3>
+                            <ul className="grid gap-3 md:grid-cols-2">
+                              {parts.map((t) => (
+                                <TemplateCard
+                                  key={t.id}
+                                  t={t}
+                                  canEdit={canEdit}
+                                  canSend={canSend}
+                                />
+                              ))}
+                            </ul>
+                          </div>
+                        );
+                      })
+                    ) : items.length === 0 ? (
                       <EmptyState title={`No ${CATEGORY_LABELS[group].toLowerCase()} e-mails yet`}>
                         {canEdit ? (
                           <Link href={`/emails/templates/new?category=${group}`}>Write one</Link>
@@ -138,35 +217,7 @@ export default async function EmailsPage({
                     ) : (
                       <ul className="grid gap-3 md:grid-cols-2">
                         {items.map((t) => (
-                          <li
-                            key={t.id}
-                            className="flex flex-col gap-2 rounded-[var(--radius-lg)] border border-[var(--color-border)] bg-[var(--color-bg)] p-4"
-                            data-testid="email-template"
-                          >
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Link href={`/emails/templates/${t.id}`} className="font-semibold">
-                                {t.name}
-                              </Link>
-                              <Badge variant={CATEGORY_BADGE[t.category]}>
-                                {CATEGORY_LABELS[t.category]}
-                              </Badge>
-                              {t.enabled ? null : <Badge variant="neutral">Off</Badge>}
-                            </div>
-                            <p className="text-sm text-[var(--color-text-subtle)]">
-                              {t.subject || "No subject yet"}
-                            </p>
-                            <div className="mt-auto flex flex-wrap gap-4 text-sm">
-                              <Link href={`/emails/templates/${t.id}`}>
-                                {canEdit ? "Edit" : "View"}
-                              </Link>
-                              {canSend && t.category !== "system" && t.enabled ? (
-                                <Link href={`/emails/templates/${t.id}/send`}>Send…</Link>
-                              ) : null}
-                              <span className="text-[var(--color-text-subtle)]">
-                                Changed {formatMoment(t.updatedAt)}
-                              </span>
-                            </div>
-                          </li>
+                          <TemplateCard key={t.id} t={t} canEdit={canEdit} canSend={canSend} />
                         ))}
                       </ul>
                     )}

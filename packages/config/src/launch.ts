@@ -45,8 +45,10 @@ export interface LaunchDecisions {
    */
   readonly legalTexts: "pending" | "final";
   /**
-   * 3.4, 3.5: the customer order mails (`packages/mail/src/order-templates.ts`), the recall notice
-   * included, were approved by the titular pharmacist or counsel, in all four languages.
+   * 3.4, 3.5: the customer order mails (the `order_*` automatic mails of the back-office e-mail
+   * centre: the words saved there, or the starter words of `SYSTEM_EMAIL_TEXTS` in
+   * `packages/config/src/email-system.ts`), the recall notice included, were approved by the titular
+   * pharmacist or counsel, in all four languages.
    */
   readonly orderMailWording: "interim" | "approved";
   /**

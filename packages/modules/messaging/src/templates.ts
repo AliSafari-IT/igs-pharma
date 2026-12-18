@@ -4,7 +4,10 @@ import {
   type EmailCategory,
   type EmailLocaleText,
   type EmailTexts,
+  SYSTEM_EMAILS,
+  SYSTEM_EMAIL_TEXTS,
   emptyEmailText,
+  isSystemEmailKey,
   validateEmailTemplate,
 } from "@igs/config";
 import { type Tx, command, conflict, notFound, query, validationFailed } from "@igs/kernel";
@@ -59,6 +62,22 @@ export async function loadTemplateTexts(db: Reader, templateId: string): Promise
   return texts as EmailTexts;
 }
 
+/**
+ * The texts an automatic mail is sent with: what the owner saved, or, while nothing was saved yet,
+ * its starter words (`SYSTEM_EMAIL_TEXTS`). Any other template: what is stored.
+ */
+export async function loadTexts(
+  db: Reader,
+  template: { readonly id: string; readonly systemKey: string | null },
+): Promise<EmailTexts> {
+  const stored = await loadTemplateTexts(db, template.id);
+  if (!template.systemKey || !isSystemEmailKey(template.systemKey)) return stored;
+  const saved = EMAIL_LOCALES.some(
+    (l) => stored[l].subject.trim() !== "" || stored[l].body.trim() !== "",
+  );
+  return saved ? stored : SYSTEM_EMAIL_TEXTS[template.systemKey];
+}
+
 /** Every template, system ones first, then by category and name; archived ones only when asked. */
 export const listTemplates = query({
   name: "messaging.template.list",
@@ -88,7 +107,15 @@ export const listTemplates = query({
         asc(templates.name),
         desc(templates.updatedAt),
       );
-    return rows.map((r) => ({ ...r, category: r.category as EmailCategory }));
+    return rows.map((r) => ({
+      ...r,
+      category: r.category as EmailCategory,
+      // an automatic mail not edited yet shows its starter subject
+      subject:
+        r.subject === "" && r.systemKey && isSystemEmailKey(r.systemKey)
+          ? SYSTEM_EMAIL_TEXTS[r.systemKey].nl.subject
+          : r.subject,
+    }));
   },
 });
 
@@ -109,7 +136,7 @@ export const getTemplate = query({
       archived: row.archived,
       updatedAt: row.updatedAt,
       rev: row.rev,
-      texts: await loadTemplateTexts(ctx.tx, row.id),
+      texts: await loadTexts(ctx.tx, row),
     };
   },
 });
@@ -159,7 +186,22 @@ export const saveTemplate = command({
       }),
     ) as EmailTexts;
     const name = input.name.trim();
-    const issues = validateEmailTemplate({ name, texts });
+    // an automatic mail is checked against its own values (its code, link or order reference)
+    let stored: string | null = null;
+    if (input.id) {
+      const [found] = await ctx.tx
+        .select({ systemKey: templates.systemKey })
+        .from(templates)
+        .where(eq(templates.id, input.id));
+      stored = found?.systemKey ?? null;
+    }
+    const systemKey = stored && isSystemEmailKey(stored) ? stored : null;
+    const spec = systemKey ? SYSTEM_EMAILS[systemKey] : null;
+    const issues = validateEmailTemplate({ name, texts, systemKey });
+    // security mails and the mails about a paid order always go out
+    if (spec && !spec.canSwitchOff && !input.enabled) {
+      issues.push({ path: "enabled", code: "required" });
+    }
     if (issues.length > 0) throw validationFailed("messaging.template_invalid", issues);
 
     let id = input.id;
@@ -178,7 +220,7 @@ export const saveTemplate = command({
           { path: "category", code: "not_allowed" },
         ]);
       }
-      before = { enabled: row.enabled, name: row.name, texts: await loadTemplateTexts(ctx.tx, id) };
+      before = { enabled: row.enabled, name: row.name, texts: await loadTexts(ctx.tx, row) };
       const [saved] = await ctx.tx
         .update(templates)
         .set({

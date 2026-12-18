@@ -3,11 +3,15 @@ import {
   EMAIL_LOCALES,
   type EmailCategory,
   type EmailTexts,
+  SYSTEM_EMAILS,
+  emailLogoDataUrl,
   type emptyEmailText,
   escapeHtml,
+  isSystemEmailKey,
   renderEmail,
 } from "@igs/config";
 import { isDomainError } from "@igs/kernel";
+import { sampleVariables } from "@igs/module-messaging";
 import { getPublicPharmacyIdentity } from "@igs/module-pharmacy";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
   if (!hasPermission(actor.roles, PERMISSIONS.messaging.read)) {
     return message("Your role can't see e-mails.", 403);
   }
-  let payload: { category?: unknown; locale?: unknown; texts?: unknown };
+  let payload: { category?: unknown; systemKey?: unknown; locale?: unknown; texts?: unknown };
   try {
     const form = await request.formData();
     payload = JSON.parse(String(form.get("payload") ?? "{}")) as typeof payload;
@@ -81,6 +85,12 @@ export async function POST(request: Request) {
     ? (payload.category as EmailCategory)
     : "service";
   const locale = typeof payload.locale === "string" ? payload.locale : "nl";
+  // an automatic mail shows made-up values (an order number, a code), as in a test mail
+  const systemKey =
+    typeof payload.systemKey === "string" && isSystemEmailKey(payload.systemKey)
+      ? payload.systemKey
+      : null;
+  const shopUrl = storefrontUrl("/") ?? "https://igs-pharma.be";
   try {
     const identity = await getPublicPharmacyIdentity({}, actor);
     const rendered = renderEmail({
@@ -97,7 +107,11 @@ export async function POST(request: Request) {
         email: identity.email,
         vatNumber: identity.vatNumber,
       },
-      shopUrl: storefrontUrl("/") ?? "https://igs-pharma.be",
+      shopUrl,
+      variables: systemKey ? sampleVariables(shopUrl) : undefined,
+      reason: systemKey ? SYSTEM_EMAILS[systemKey].reason : undefined,
+      // the logo as a data: image (the policy above allows those, and nothing from outside)
+      logoSrc: emailLogoDataUrl(),
     });
     return new Response(rendered.html, { headers: HEADERS });
   } catch (error) {
