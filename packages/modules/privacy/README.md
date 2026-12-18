@@ -30,3 +30,18 @@ The runtime roles can delete nothing from the privacy tables. Expired data is re
 seeded by migration `0032`, `awaits_adviser = true`): `consent_after_withdrawal = 60` months (consent
 period + 5 years), `dsr_after_close = NULL` (keep). To change a value, add a migration that updates the
 row and sets `awaits_adviser = false`; nothing else changes.
+
+## Breach register and processing register (GDPR art. 33–34, art. 30)
+
+- **`privacy.breaches`** + append-only **`privacy.breach_events`** (`src/breaches.ts`): every
+  personal-data breach is documented (art. 33(5)). `aware_at` starts the 72-hour clock for telling the
+  Belgian Data Protection Authority (GBA/APD); a risk assessment (`unlikely` / `risk` / `high_risk`)
+  decides which notices are required, and a breach closes only once they are recorded
+  (`breachCloseBlockers`). A notice after 72 hours needs the reasons for the delay. The system sends
+  nothing: staff notify through the authority's portal and record it here. Audit entries hold ids and
+  codes only, never the staff text.
+- **`privacy.processing_activities`** (`src/register.ts`): the art. 30(1) register, seeded by migration
+  `0130` from the privacy notice's purposes (only into an empty table), edited and archived (never
+  deleted) in the back-office, exported as formula-safe CSV for the authority (art. 30(4)).
+- Permissions: `privacy.breach.read|manage` (owner, titular pharmacist), `privacy.register.read`
+  (owner, titular pharmacist), `privacy.register.manage` (owner).

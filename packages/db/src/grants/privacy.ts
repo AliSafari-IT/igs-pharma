@@ -12,6 +12,21 @@ export const privacy: SchemaGrants = {
       note: "how long personal data is kept; written by migrations only, read by the purge function (igs-pharma#88)",
       since: 33,
     }),
+    table("privacy.breaches", "mutable", {
+      app: ["SELECT", "INSERT", "UPDATE"],
+      note: "the breach register (GDPR art. 33(5)): never deleted",
+      since: 131,
+    }),
+    table("privacy.breach_events", "append_only", {
+      app: ["SELECT", "INSERT"],
+      note: "a breach's timeline",
+      since: 131,
+    }),
+    table("privacy.processing_activities", "mutable", {
+      app: ["SELECT", "INSERT", "UPDATE"],
+      note: "the register of processing activities (GDPR art. 30): archived, never deleted",
+      since: 131,
+    }),
     fn("privacy.reject_mutation()", { note: "trigger function" }),
     fn("privacy.purge_expired_data()", {
       worker: true,

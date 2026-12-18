@@ -201,6 +201,15 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   "privacy.dsr.extension_notice_recorded": "Data request extension notice recorded",
   "privacy.dsr.transitioned": "Data request status changed",
   "privacy.retention.purged": "Old data purged (retention)",
+  "privacy.breach.created": "Data breach logged",
+  "privacy.breach.updated": "Data breach facts updated",
+  "privacy.breach.assessed": "Data breach risk assessed",
+  "privacy.breach.authority_notified": "Data breach notified to the authority",
+  "privacy.breach.subjects_notified": "Data breach: people concerned recorded",
+  "privacy.breach.transitioned": "Data breach status changed",
+  "privacy.register.activity_created": "Processing activity added",
+  "privacy.register.activity_updated": "Processing activity changed",
+  "privacy.register.activity_archived": "Processing activity archived",
 };
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -264,6 +273,9 @@ const SENSITIVE = new Set([
   "pricing.price.set",
   "privacy.retention.purged",
   "privacy.dsr.transitioned",
+  "privacy.breach.created",
+  "privacy.breach.authority_notified",
+  "privacy.breach.transitioned",
 ]);
 
 export function actionTone(action: string): AuditTone {
@@ -274,6 +286,8 @@ export function actionTone(action: string): AuditTone {
 /** What a kind of entity is called. */
 const ENTITY_LABELS: Readonly<Record<string, string>> = {
   dsr_request: "Data request",
+  breach: "Data breach",
+  processing_activity: "Processing activity",
   // early access was removed; its old entries stay in the trail
   early_access_request: "Early-access request",
   field_intake: "Customer invitations",
@@ -306,6 +320,10 @@ export function entityHref(entityType: string | null, entityId: string | null): 
       return `/categories/${id}`;
     case "dsr_request":
       return `/privacy/requests/${id}`;
+    case "breach":
+      return `/privacy/breaches/${id}`;
+    case "processing_activity":
+      return `/privacy/register/${id}`;
     case "stock_reconciliation":
       return `/stock/counts/${id}`;
     case "product_import":

@@ -904,6 +904,34 @@
       "when": 1797615117696,
       "tag": "0128_messaging_images_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797626780280,
+      "tag": "0129_privacy_breaches_and_register",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797626794596,
+      "tag": "0130_privacy_breach_append_only_and_register_seed",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1797626796161,
+      "tag": "0131_privacy_breaches_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1797626797771,
+      "tag": "0132_rbac_seed_privacy_breaches",
+      "breakpoints": true
     }
   ]
 }

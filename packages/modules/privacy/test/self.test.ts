@@ -145,12 +145,12 @@ describe("privacy.self.dsr", () => {
     expect(JSON.stringify(audit)).not.toContain(subjectRef);
   });
 
-  it("only a copy of the data (access) or erasure can be asked for here", async () => {
+  it("every art. 15–21 request type can be asked for here, nothing else", async () => {
     const { actor } = await customer();
-    for (const type of ["rectification", "restriction", "objection", "nope"]) {
-      expect(await codeOf(requestOwnDsr({ type }, actor)), type).toBe("kernel.validation_failed");
+    expect(await codeOf(requestOwnDsr({ type: "nope" }, actor))).toBe("kernel.validation_failed");
+    for (const type of ["access", "erasure", "rectification", "restriction", "objection"]) {
+      expect(await codeOf(requestOwnDsr({ type }, actor)), type).toBe("ok");
     }
-    expect(await codeOf(requestOwnDsr({ type: "access" }, actor))).toBe("ok");
   });
 
   it("a second open request of the same type is a conflict until staff close the first", async () => {

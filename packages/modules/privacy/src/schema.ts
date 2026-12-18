@@ -12,6 +12,12 @@ import {
 } from "drizzle-orm/pg-core";
 
 import {
+  ART9_CONDITIONS,
+  BREACH_EVENT_KINDS,
+  BREACH_NATURES,
+  BREACH_RISKS,
+  BREACH_STATUSES,
+  BREACH_SUBJECT_EXEMPTIONS,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   DSR_CHANNELS,
@@ -19,6 +25,8 @@ import {
   DSR_EXTENSION_REASONS,
   DSR_STATUSES,
   DSR_TYPES,
+  LAWFUL_BASES,
+  PERSONAL_DATA_CATEGORIES,
   RETENTION_KEYS,
 } from "./domain";
 
@@ -35,6 +43,12 @@ export const privacy = pgSchema("privacy");
 
 const oneOf = (column: string, values: readonly string[]) =>
   sql.raw(`${column} IN (${values.map((v) => `'${v}'`).join(", ")})`);
+
+/** A `text[]` column holds only these values (and at least one when `nonEmpty`). */
+const subsetOf = (column: string, values: readonly string[], nonEmpty = true) =>
+  sql.raw(
+    `${column} <@ ARRAY[${values.map((v) => `'${v}'`).join(", ")}]::text[]${nonEmpty ? ` AND cardinality(${column}) > 0` : ""}`,
+  );
 
 const id = () =>
   uuid("id")
@@ -154,5 +168,138 @@ export const retentionPolicy = privacy.table(
   (t) => [
     check("retention_policy_key_check", oneOf("key", RETENTION_KEYS)),
     check("retention_policy_months_check", sql`${t.months} IS NULL OR ${t.months} >= 0`),
+  ],
+);
+
+/**
+ * The register of personal-data breaches (GDPR art. 33(5)): every breach is documented, whether or
+ * not it had to be notified. Staff text (title, description, consequences, measures, reasons) must
+ * not name the people concerned; it never goes into the audit trail. The 72-hour clock for telling
+ * the Data Protection Authority (GBA/APD) starts at `aware_at` (art. 33(1)).
+ */
+export const breaches = privacy.table(
+  "breaches",
+  {
+    id: id(),
+    title: text("title").notNull(),
+    /** When the pharmacy became aware of the breach: starts the 72-hour clock. */
+    awareAt: timestamp("aware_at", { withTimezone: true }).notNull(),
+    /** When it happened, if known. */
+    occurredAt: timestamp("occurred_at", { withTimezone: true }),
+    natures: text("natures").array().notNull(),
+    dataCategories: text("data_categories").array().notNull(),
+    description: text("description").notNull(),
+    /** Approximate number of people concerned (art. 33(3)(a)); `null` while unknown. */
+    subjectsApprox: integer("subjects_approx"),
+    /** Approximate number of records concerned; `null` while unknown. */
+    recordsApprox: integer("records_approx"),
+    /** Likely consequences (art. 33(3)(c)). */
+    consequences: text("consequences"),
+    /** Measures taken or proposed (art. 33(3)(d)). */
+    measures: text("measures"),
+    risk: text("risk").notNull().default("unassessed"),
+    /** Why the risk was assessed so: required once assessed (art. 33(5) documents the reasoning). */
+    riskReason: text("risk_reason"),
+    status: text("status").notNull().default("open"),
+    /** When the authority was told (the system sends nothing: staff use the GBA/APD online form). */
+    authorityNotifiedAt: timestamp("authority_notified_at", { withTimezone: true }),
+    /** The authority's file reference, if one was given. */
+    authorityReference: text("authority_reference"),
+    /** Why the notice came after 72 hours (art. 33(1)): required when it did. */
+    authorityLateReason: text("authority_late_reason"),
+    subjectsNotifiedAt: timestamp("subjects_notified_at", { withTimezone: true }),
+    /** Art. 34(3) exemption code instead of telling the people concerned one by one. */
+    subjectsExemption: text("subjects_exemption"),
+    createdBy: text("created_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+  },
+  (t) => [
+    check("breaches_natures_check", subsetOf("natures", BREACH_NATURES)),
+    check("breaches_data_categories_check", subsetOf("data_categories", PERSONAL_DATA_CATEGORIES)),
+    check("breaches_risk_check", oneOf("risk", BREACH_RISKS)),
+    check("breaches_status_check", oneOf("status", BREACH_STATUSES)),
+    check(
+      "breaches_subjects_exemption_check",
+      sql`${t.subjectsExemption} IS NULL OR ${oneOf("subjects_exemption", BREACH_SUBJECT_EXEMPTIONS)}`,
+    ),
+    check(
+      "breaches_counts_check",
+      sql`(${t.subjectsApprox} IS NULL OR ${t.subjectsApprox} >= 0) AND (${t.recordsApprox} IS NULL OR ${t.recordsApprox} >= 0)`,
+    ),
+    check("breaches_closed_check", sql`(${t.status} = 'closed') = (${t.closedAt} IS NOT NULL)`),
+    index("breaches_status_aware_idx").on(t.status, t.awareAt),
+  ],
+);
+
+/** A breach's timeline: append-only (the `privacy.reject_mutation()` trigger), like `dsr_events`. */
+export const breachEvents = privacy.table(
+  "breach_events",
+  {
+    id: id(),
+    breachId: uuid("breach_id")
+      .notNull()
+      .references(() => breaches.id, { onDelete: "restrict" }),
+    kind: text("kind").notNull(),
+    /** For `status`: the status before and after. */
+    fromStatus: text("from_status"),
+    toStatus: text("to_status"),
+    /** For `assessed`: the risk level set. */
+    risk: text("risk"),
+    note: text("note"),
+    actorType: text("actor_type").notNull(),
+    actorId: text("actor_id").notNull(),
+    at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("breach_events_kind_check", oneOf("kind", BREACH_EVENT_KINDS)),
+    index("breach_events_breach_at_idx").on(t.breachId, t.at),
+  ],
+);
+
+/**
+ * The register of processing activities (GDPR art. 30(1)): one row per purpose, kept by the
+ * controller (the pharmacy) and shown to the authority on request (art. 30(4)). The controller's own
+ * name and contact details come from the pharmacy details. Archived, never deleted: the register's
+ * history is part of accountability (art. 5(2)).
+ */
+export const processingActivities = privacy.table(
+  "processing_activities",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    purpose: text("purpose").notNull(),
+    lawfulBasis: text("lawful_basis").notNull(),
+    /** The art. 9(2) condition when the activity touches health data; `null` otherwise. */
+    art9Condition: text("art9_condition"),
+    /** Categories of people (customers, staff, ...), free text. */
+    dataSubjects: text("data_subjects").notNull(),
+    dataCategories: text("data_categories").array().notNull(),
+    /** Categories of recipients (art. 30(1)(d)). */
+    recipients: text("recipients").notNull(),
+    /** Transfers outside the EEA and their safeguards (art. 30(1)(e)); `null`: none. */
+    transfers: text("transfers"),
+    /** How long the data is kept (art. 30(1)(f)). */
+    retention: text("retention").notNull(),
+    /** Technical and organisational security measures (art. 30(1)(g)). */
+    security: text("security").notNull(),
+    position: integer("position").notNull(),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    updatedBy: text("updated_by").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    check("processing_activities_lawful_basis_check", oneOf("lawful_basis", LAWFUL_BASES)),
+    check(
+      "processing_activities_art9_check",
+      sql`${t.art9Condition} IS NULL OR ${oneOf("art9_condition", ART9_CONDITIONS)}`,
+    ),
+    check(
+      "processing_activities_data_categories_check",
+      subsetOf("data_categories", PERSONAL_DATA_CATEGORIES),
+    ),
+    index("processing_activities_position_idx").on(t.position),
   ],
 );

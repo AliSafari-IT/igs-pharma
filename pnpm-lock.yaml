@@ -255,6 +255,9 @@ importers:
       '@igs/shipping':
         specifier: workspace:*
         version: link:../../packages/shipping
+      '@igs/time':
+        specifier: workspace:*
+        version: link:../../packages/time
       '@igs/ui':
         specifier: workspace:*
         version: link:../../packages/ui
