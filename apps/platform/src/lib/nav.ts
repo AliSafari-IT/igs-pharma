@@ -53,6 +53,18 @@ export const NAV: readonly NavGroup[] = [
         permission: PERMISSIONS.privacy.dsrRead,
       },
       { label: "Consents", href: "/privacy/consents", permission: PERMISSIONS.privacy.consentRead },
+      // GDPR art. 33(5): every personal-data breach and its 72-hour notice to the GBA/APD
+      {
+        label: "Data breaches",
+        href: "/privacy/breaches",
+        permission: PERMISSIONS.privacy.breachRead,
+      },
+      // GDPR art. 30: the register of processing activities
+      {
+        label: "Processing register",
+        href: "/privacy/register",
+        permission: PERMISSIONS.privacy.registerRead,
+      },
       { label: "Staff", href: "/staff", permission: PERMISSIONS.staff.manage },
       // igs-pharma#279: the webshop accounts (personal data: the owner and the pharmacists)
       { label: "Customers", href: "/customers", permission: PERMISSIONS.customers.read },

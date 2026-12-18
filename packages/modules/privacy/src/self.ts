@@ -25,8 +25,18 @@ import { consentEvents, dsrEvents, dsrRequests } from "./schema";
  * process in the back office, never a self-delete: pharmacy records have legal retention.
  */
 
-/** The data-subject requests a customer may file themselves: a copy of their data, or its erasure. */
-export const SELF_DSR_TYPES = ["access", "erasure"] as const satisfies readonly DsrType[];
+/**
+ * The data-subject requests a customer may file themselves (art. 15–21): a copy of their data, its
+ * erasure, a correction of what they cannot change in their account themselves, a restriction of
+ * processing, or an objection. Staff handle each one in the back office within one month.
+ */
+export const SELF_DSR_TYPES = [
+  "access",
+  "erasure",
+  "rectification",
+  "restriction",
+  "objection",
+] as const satisfies readonly DsrType[];
 
 /** The customer's subject reference (their normalised e-mail); `notFound` for a gone or suspended account. */
 async function ownSubjectRef(ctx: Pick<Ctx, "tx" | "actor">): Promise<string> {

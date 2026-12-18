@@ -159,3 +159,167 @@ export const RETENTION_DEFAULTS: Readonly<Record<RetentionKey, RetentionDefault>
       "A closed data-subject request is deleted with its events this many months after it closed. Switched OFF (keep): the requests are also the evidence that deadlines were met.",
   },
 };
+
+// ---------------------------------------------------------------------------------------------
+// Personal-data breaches (GDPR art. 33–34; Belgian authority: GBA/APD)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What kind of breach (EDPB Guidelines 9/2022): data seen by someone who should not
+ * (`confidentiality`), changed (`integrity`), or lost or unreachable (`availability`). One or more.
+ */
+export const BREACH_NATURES = ["confidentiality", "integrity", "availability"] as const;
+export type BreachNature = (typeof BREACH_NATURES)[number];
+
+/**
+ * Categories of personal data, shared by the breach register and the register of processing
+ * activities (art. 30(1)(c), art. 33(3)(a)). `health` covers anything that reveals health, such as
+ * the medicines in an order (gdpr-and-privacy §1).
+ */
+export const PERSONAL_DATA_CATEGORIES = [
+  "identity",
+  "contact",
+  "account",
+  "orders",
+  "health",
+  "payment",
+  "technical",
+  "communications",
+  "staff",
+] as const;
+export type PersonalDataCategory = (typeof PERSONAL_DATA_CATEGORIES)[number];
+
+/**
+ * The risk to the people concerned, which decides who must be told (art. 33(1), 34(1)):
+ * `unlikely`: document only; `risk`: tell the Data Protection Authority within 72 hours;
+ * `high_risk`: also tell the people concerned without undue delay. `unassessed` until staff decide.
+ */
+export const BREACH_RISKS = ["unassessed", "unlikely", "risk", "high_risk"] as const;
+export type BreachRisk = (typeof BREACH_RISKS)[number];
+
+/** `open` (being handled) → `contained` (stopped, follow-up running) → `closed`. */
+export const BREACH_STATUSES = ["open", "contained", "closed"] as const;
+export type BreachStatus = (typeof BREACH_STATUSES)[number];
+
+const NEXT_BREACH_STATUSES: Readonly<Record<BreachStatus, readonly BreachStatus[]>> = {
+  open: ["contained", "closed"],
+  contained: ["closed"],
+  closed: [],
+};
+
+export const nextBreachStatuses = (from: BreachStatus): readonly BreachStatus[] =>
+  NEXT_BREACH_STATUSES[from];
+
+export const canMoveBreach = (from: BreachStatus, to: BreachStatus): boolean =>
+  NEXT_BREACH_STATUSES[from].includes(to);
+
+/**
+ * Why the people concerned are NOT told of a high-risk breach (art. 34(3)): the data was
+ * unintelligible to others (`unintelligible`, e.g. encrypted), later measures removed the high risk
+ * (`risk_removed`), or telling each person would take disproportionate effort and a public
+ * communication was made instead (`public_communication`).
+ */
+export const BREACH_SUBJECT_EXEMPTIONS = [
+  "unintelligible",
+  "risk_removed",
+  "public_communication",
+] as const;
+export type BreachSubjectExemption = (typeof BREACH_SUBJECT_EXEMPTIONS)[number];
+
+/** What a breach timeline entry records. */
+export const BREACH_EVENT_KINDS = [
+  "created",
+  "updated",
+  "assessed",
+  "authority_notified",
+  "subjects_notified",
+  "status",
+] as const;
+export type BreachEventKind = (typeof BREACH_EVENT_KINDS)[number];
+
+/** Art. 33(1): the authority is told within 72 hours of becoming aware of the breach. */
+export const BREACH_AUTHORITY_HOURS = 72;
+
+const HOUR_MS = 3_600_000;
+
+/** When the authority must have been told: 72 hours (real hours, not calendar days) after awareness. */
+export const breachAuthorityDueAt = (awareAt: Date): Date =>
+  new Date(awareAt.getTime() + BREACH_AUTHORITY_HOURS * HOUR_MS);
+
+/** Whether this risk level means the authority must be told (art. 33(1)). */
+export const breachNeedsAuthorityNotice = (risk: BreachRisk): boolean =>
+  risk === "risk" || risk === "high_risk";
+
+/** Whether this risk level means the people concerned must be told (art. 34(1)). */
+export const breachNeedsSubjectNotice = (risk: BreachRisk): boolean => risk === "high_risk";
+
+/**
+ * Whether the authority notice is late at `now`: not sent yet, past 72 hours, and not ruled out by
+ * an `unlikely` assessment. An unassessed breach counts: the clock runs while staff decide.
+ */
+export const isBreachAuthorityNoticeOverdue = (
+  breach: {
+    readonly risk: BreachRisk;
+    readonly awareAt: Date;
+    readonly authorityNotifiedAt: Date | null;
+  },
+  now: Date,
+): boolean =>
+  breach.risk !== "unlikely" &&
+  breach.authorityNotifiedAt === null &&
+  breachAuthorityDueAt(breach.awareAt).getTime() < now.getTime();
+
+/** Whole hours until the 72-hour deadline, rounded down (negative once past). */
+export const hoursUntil = (dueAt: Date, now: Date): number =>
+  Math.floor((dueAt.getTime() - now.getTime()) / HOUR_MS);
+
+/**
+ * What still blocks closing a breach, as error codes (empty: it may close): the risk must be
+ * assessed, a notifiable breach notified to the authority, and a high-risk one to the people
+ * concerned (or an art. 34(3) exemption recorded).
+ */
+export function breachCloseBlockers(breach: {
+  readonly risk: BreachRisk;
+  readonly authorityNotifiedAt: Date | null;
+  readonly subjectsNotifiedAt: Date | null;
+  readonly subjectsExemption: string | null;
+}): string[] {
+  const blockers: string[] = [];
+  if (breach.risk === "unassessed") blockers.push("privacy.breach_unassessed");
+  if (breachNeedsAuthorityNotice(breach.risk) && !breach.authorityNotifiedAt) {
+    blockers.push("privacy.breach_authority_notice_missing");
+  }
+  if (
+    breachNeedsSubjectNotice(breach.risk) &&
+    !breach.subjectsNotifiedAt &&
+    !breach.subjectsExemption
+  ) {
+    blockers.push("privacy.breach_subject_notice_missing");
+  }
+  return blockers;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Register of processing activities (GDPR art. 30(1))
+// ---------------------------------------------------------------------------------------------
+
+/** Art. 6(1)(a)–(f). */
+export const LAWFUL_BASES = [
+  "consent",
+  "contract",
+  "legal_obligation",
+  "vital_interests",
+  "public_task",
+  "legitimate_interest",
+] as const;
+export type LawfulBasis = (typeof LAWFUL_BASES)[number];
+
+/** Art. 9(2) conditions this pharmacy may rely on, for an activity that touches health data. */
+export const ART9_CONDITIONS = [
+  "explicit_consent",
+  "vital_interests",
+  "legal_claims",
+  "health_care",
+  "public_health",
+] as const;
+export type Art9Condition = (typeof ART9_CONDITIONS)[number];

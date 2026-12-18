@@ -118,6 +118,14 @@ export const PERMISSIONS = {
     selfConsentManage: "privacy.self.consent.manage",
     /** Customer: ask for their OWN data (access) or its erasure; staff process the request. */
     selfDsrCreate: "privacy.self.dsr.create",
+    /** Back-office: the register of personal-data breaches and their 72-hour deadlines (GDPR art. 33(5)). */
+    breachRead: "privacy.breach.read",
+    /** Back-office: log a breach, assess its risk, record who was told, close it. */
+    breachManage: "privacy.breach.manage",
+    /** Back-office: the register of processing activities (GDPR art. 30) and its CSV export. */
+    registerRead: "privacy.register.read",
+    /** Back-office: add, change and archive processing activities. */
+    registerManage: "privacy.register.manage",
   },
   /**
    * A customer's own account (igs-pharma#114, D-044). `.self.` permissions are customer-only: every command
@@ -329,6 +337,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.privacy.consentRecord,
     PERMISSIONS.privacy.dsrRead,
     PERMISSIONS.privacy.dsrManage,
+    PERMISSIONS.privacy.breachRead,
+    PERMISSIONS.privacy.breachManage,
+    PERMISSIONS.privacy.registerRead,
+    PERMISSIONS.privacy.registerManage,
     PERMISSIONS.staff.invite,
     PERMISSIONS.staff.manage,
     PERMISSIONS.storefront.pharmacyDetailsManage,
@@ -362,6 +374,10 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.storefront.promoManage,
     PERMISSIONS.messaging.read,
     PERMISSIONS.messaging.templatesManage,
+    // a breach can touch health data: the titular, legally responsible, logs and handles it too
+    PERMISSIONS.privacy.breachRead,
+    PERMISSIONS.privacy.breachManage,
+    PERMISSIONS.privacy.registerRead,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
   pharmacist: [
