@@ -1,4 +1,4 @@
-import { type SchemaGrants, table } from "./types";
+import { type SchemaGrants, fn, table } from "./types";
 
 const ALL = ["SELECT", "INSERT", "UPDATE", "DELETE"] as const;
 
@@ -26,6 +26,12 @@ export const identity: SchemaGrants = {
     // a customer's own details and saved addresses (storefront); DELETE: removing an address
     table("identity.customer_profiles", "mutable", { app: ALL, since: 116 }),
     table("identity.customer_addresses", "mutable", { app: ALL, since: 116 }),
+    table("identity.terms_acceptances", "append_only", {
+      app: ["SELECT", "INSERT"],
+      note: "proof of who accepted which version of the terms (igs-pharma#305)",
+      since: 137,
+    }),
+    fn("identity.reject_terms_mutation()", { note: "trigger function", since: 137 }),
     table("identity.roles", "catalogue", { app: ["SELECT"] }),
     table("identity.permissions", "catalogue", { app: ["SELECT"] }),
     table("identity.role_permissions", "catalogue", { app: ["SELECT"] }),

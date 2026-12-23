@@ -33,6 +33,7 @@ export default defineConfig({
     "session-limits.spec.ts",
     "reservations.spec.ts",
     "customer-accounts.spec.ts",
+    "customer-terms.spec.ts",
     "orders.spec.ts",
     "promo-video.spec.ts",
     "product-import.spec.ts",
@@ -65,6 +66,19 @@ export default defineConfig({
       url: "http://localhost:3002/api/health/live",
       // "" counts as unset, and overrides a SITE_GATE inherited from the shell
       env: { ...env, SITE_GATE: "" },
+      reuseExistingServer: false,
+    },
+    {
+      // the same build with customer accounts on (customer-terms.spec.ts); flags are read at runtime
+      command: "pnpm --filter=@igs/web exec next start --port 3003",
+      url: "http://localhost:3003/api/health/live",
+      env: {
+        ...env,
+        SITE_GATE: "off",
+        LAUNCH_CHECK: "report",
+        STOREFRONT_URL: "http://localhost:3003",
+        NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS: "true",
+      },
       reuseExistingServer: false,
     },
     {

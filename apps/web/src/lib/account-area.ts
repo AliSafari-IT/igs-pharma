@@ -39,6 +39,9 @@ export const isSuccessResult = (result: AccountResult): boolean => SUCCESS.inclu
 export const resultMessageKey = (result: AccountResult): string =>
   `result${result.charAt(0).toUpperCase()}${result.slice(1)}`;
 
+/** The page that asks a customer without a saved acceptance to accept the terms (igs-pharma#305). */
+export const ACCEPT_TERMS_PATH = "/account/terms";
+
 type Params = Readonly<Record<string, string | string[] | undefined>>;
 
 /** `?result=` from the URL, or `null` for anything this page did not send. */

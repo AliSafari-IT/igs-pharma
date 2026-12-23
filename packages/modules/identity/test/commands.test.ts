@@ -345,6 +345,7 @@ describe("registerAuditActions", () => {
       "identity.address.saved",
       "identity.address.primary_set",
       "identity.address.removed",
+      "identity.terms.accepted",
     ]);
   });
 });

@@ -19,9 +19,11 @@ import {
   passwordError,
   requestFailure,
   signUpFieldFailure,
+  termsError,
 } from "../../lib/account-forms";
 import { ErrorSummary } from "./error-summary";
 import { PasswordField } from "./password-field";
+import { TermsField } from "./terms-field";
 
 interface Props {
   readonly locale: ContentLocale;
@@ -30,11 +32,12 @@ interface Props {
 }
 
 type Errors = Record<FormField, FieldErrorKey | null>;
-const NO_ERRORS: Errors = { name: null, email: null, password: null };
+const NO_ERRORS: Errors = { name: null, email: null, password: null, terms: null };
 const FIELD_IDS: Record<FormField, string> = {
   name: "sign-up-name",
   email: "sign-up-email",
   password: "sign-up-password",
+  terms: "sign-up-terms",
 };
 
 /**
@@ -47,6 +50,7 @@ export function SignUpForm({ locale, passwordMin }: Props) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
   const [failure, setFailure] = useState<RequestFailureKey | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,19 +65,24 @@ export function SignUpForm({ locale, passwordMin }: Props) {
       name: nameError(name),
       email: emailError(email),
       password: passwordError(password, passwordMin),
+      terms: termsError(accepted),
     };
     setErrors(found);
     setFailure(null);
-    if (found.name || found.email || found.password) return;
+    if (Object.values(found).some(Boolean)) return;
     setBusy(true);
     try {
-      const { error } = await customerAuthClient.signUp.email({
+      const signUp = {
         name: name.trim(),
         email: email.trim(),
         password,
         // Better Auth sends the confirmation link back here, with `error=…` added when it fails
         callbackURL: `/${locale}/account/verify-email?status=${VERIFIED_MARKER}`,
-      });
+        // the server refuses a sign-up without these and looks the version up itself (igs-pharma#305)
+        acceptTerms: accepted,
+        termsLocale: locale,
+      };
+      const { error } = await customerAuthClient.signUp.email(signUp);
       if (!error) {
         setSent(true);
         return;
@@ -154,6 +163,13 @@ export function SignUpForm({ locale, passwordMin }: Props) {
             value={password}
             onChange={setPassword}
             error={message(errors.password)}
+          />
+          <TermsField
+            id={FIELD_IDS.terms}
+            locale={locale}
+            checked={accepted}
+            onChange={(event) => setAccepted(event.target.checked)}
+            error={message(errors.terms)}
           />
           <Button type="submit" loading={busy} className="self-start">
             {t("signUpSubmit")}

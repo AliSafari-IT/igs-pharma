@@ -4,10 +4,10 @@ import { expect, test } from "@playwright/test";
  * igs-pharma#115, PR B: the customer account pages are behind `NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS`,
  * which the smoke run leaves off (its default). Proves that, switched off, every account page is the
  * plain localized 404, the header has no account link and the customer auth routes do not answer.
- * The pages themselves are covered by unit tests until staging turns the flag on.
+ * Switched on: customer-terms.spec.ts and the unit tests.
  */
 const WEB = "http://localhost:3000";
-const PAGES = ["sign-up", "sign-in", "forgot-password", "reset-password", "verify-email"];
+const PAGES = ["sign-up", "sign-in", "forgot-password", "reset-password", "verify-email", "terms"];
 
 test("flag off: every account page is a 404", async ({ request }) => {
   for (const locale of ["nl", "fr", "de", "en"]) {

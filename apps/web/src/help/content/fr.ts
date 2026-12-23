@@ -806,7 +806,7 @@ export const fr: HelpCopy = {
           type: "steps",
           items: [
             "Cliquez sur **Se connecter** en haut, puis sur **Créez-en un**.",
-            "Indiquez votre nom, votre adresse e-mail et un mot de passe (quelques mots à la suite, faciles à retenir).",
+            "Indiquez votre nom, votre adresse e-mail et un mot de passe (quelques mots à la suite, faciles à retenir), puis acceptez les conditions.",
             "Ouvrez l'e-mail que nous vous envoyons et cliquez sur le lien pour confirmer votre adresse.",
             "Connectez-vous : votre compte est prêt.",
           ],
@@ -816,7 +816,7 @@ export const fr: HelpCopy = {
           type: "steps",
           items: [
             "Cliquez sur **Se connecter** en haut, puis créez un compte.",
-            "Indiquez votre adresse e-mail. Nous vous envoyons un code à 6 chiffres.",
+            "Acceptez les conditions et indiquez votre adresse e-mail. Nous vous envoyons un code à 6 chiffres.",
             "Tapez le code pour confirmer votre adresse.",
             "Ajoutez si vous le souhaitez une **clé d'accès** (passkey) : vous vous connecterez ensuite avec votre empreinte, votre visage ou le verrouillage de l'écran.",
           ],

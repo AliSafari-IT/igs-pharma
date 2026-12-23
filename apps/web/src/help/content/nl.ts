@@ -803,7 +803,7 @@ export const nl: HelpCopy = {
           type: "steps",
           items: [
             "Klik bovenaan op **Aanmelden**, daarna op **Maak er een aan**.",
-            "Vul je naam, e-mailadres en een wachtwoord in (een paar woorden na elkaar onthoud je makkelijk).",
+            "Vul je naam, e-mailadres en een wachtwoord in (een paar woorden na elkaar onthoud je makkelijk), en ga akkoord met de voorwaarden.",
             "Open de e-mail die we je sturen en klik op de link om je adres te bevestigen.",
             "Meld je aan: je account is klaar.",
           ],
@@ -813,7 +813,7 @@ export const nl: HelpCopy = {
           type: "steps",
           items: [
             "Klik bovenaan op **Aanmelden** en maak een account aan.",
-            "Vul je e-mailadres in. We sturen je een code van 6 cijfers.",
+            "Ga akkoord met de voorwaarden en vul je e-mailadres in. We sturen je een code van 6 cijfers.",
             "Typ de code om je adres te bevestigen.",
             "Voeg desgewenst een **passkey** toe: dan meld je je voortaan aan met je vingerafdruk, gezicht of schermvergrendeling.",
           ],

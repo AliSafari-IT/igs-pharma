@@ -2,7 +2,14 @@ import "server-only";
 
 import type { Db } from "@igs/db";
 import { newId } from "@igs/db/ids";
-import { type MailTemplate, identitySchema, sessionAllowed, userKind } from "@igs/module-identity";
+import {
+  type MailTemplate,
+  USER_LOCALES,
+  type UserLocale,
+  identitySchema,
+  sessionAllowed,
+  userKind,
+} from "@igs/module-identity";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
@@ -36,12 +43,32 @@ export type RequestMail = (input: {
  */
 export type OnEmailVerified = (input: { readonly userId: string }) => Promise<void>;
 
+/**
+ * A new customer accepted the terms with their sign-up (igs-pharma#305): the composition root looks up
+ * the published version and saves the proof. The account exists by then, so it must not throw for an
+ * ordinary failure: a customer without a saved acceptance is asked again before the account pages.
+ */
+export type OnTermsAccepted = (input: {
+  readonly userId: string;
+  readonly locale: UserLocale;
+}) => Promise<void>;
+
+/** The answer to a sign-up that does not accept the terms (`acceptTerms: true`). */
+export const TERMS_NOT_ACCEPTED = "TERMS_NOT_ACCEPTED";
+
+/** The language the terms were shown in, as the sign-up form sends it; `null` for anything else. */
+const termsLocaleOf = (body: unknown): UserLocale | null => {
+  const value = (body as Record<string, unknown> | null | undefined)?.["termsLocale"];
+  return USER_LOCALES.find((locale) => locale === value) ?? null;
+};
+
 export interface CustomerAuthDeps {
   readonly db: Db;
   readonly secret: string;
   /** The STOREFRONT origin: the customer instance lives there, never on the platform's. */
   readonly baseURL: string;
   readonly requestMail: RequestMail;
+  readonly onTermsAccepted: OnTermsAccepted;
   readonly onEmailVerified?: OnEmailVerified;
 }
 
@@ -57,6 +84,7 @@ export function createCustomerAuth({
   secret,
   baseURL,
   requestMail,
+  onTermsAccepted,
   onEmailVerified,
 }: CustomerAuthDeps) {
   const origin = new URL(baseURL).origin;
@@ -157,9 +185,21 @@ export function createCustomerAuth({
       },
     },
     hooks: {
-      // A reset token of a non-customer (a staff e-mail asked for one) must never set a password,
-      // even if the token reached someone: it is refused as an invalid token.
       before: createAuthMiddleware(async (ctx) => {
+        // igs-pharma#305: no account without accepting the terms. Checked before the address is looked
+        // up, so the answer is the same whether or not the address has an account. The language is part of the
+        // proof, so a request that does not say which one it saw is refused too.
+        if (ctx.path === "/sign-up/email") {
+          if (ctx.body?.acceptTerms !== true || !termsLocaleOf(ctx.body)) {
+            throw new APIError("BAD_REQUEST", {
+              code: TERMS_NOT_ACCEPTED,
+              message: "The terms and conditions must be accepted",
+            });
+          }
+          return;
+        }
+        // A reset token of a non-customer (a staff e-mail asked for one) must never set a password,
+        // even if the token reached someone: it is refused as an invalid token.
         if (ctx.path !== "/reset-password") return;
         const token = ctx.body?.token ?? ctx.query?.token;
         if (typeof token !== "string") return;
@@ -199,11 +239,14 @@ export function createCustomerAuth({
       user: {
         create: {
           // every account made here is a customer (the column default), and holds the `customer` role
-          after: async (user) => {
+          after: async (user, ctx) => {
             await db
               .insert(identitySchema.userRoles)
               .values({ userId: user.id, roleKey: "customer" })
               .onConflictDoNothing();
+            // the `before` hook above only lets a sign-up through that accepted the terms
+            const locale = termsLocaleOf(ctx?.body);
+            if (locale) await onTermsAccepted({ userId: user.id, locale });
           },
         },
       },

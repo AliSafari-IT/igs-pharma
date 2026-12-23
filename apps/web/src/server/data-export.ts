@@ -1,5 +1,5 @@
 import type { Actor } from "@igs/kernel";
-import { getOwnAccount, getOwnDetails } from "@igs/module-identity";
+import { getOwnAccount, getOwnDetails, getOwnTermsAcceptances } from "@igs/module-identity";
 import { type OrderView, getOrder, listOwnOrders } from "@igs/module-orders";
 import { getOwnConsents, listOwnDsr } from "@igs/module-privacy";
 
@@ -35,9 +35,10 @@ const order = (o: OrderView) => ({
 });
 
 export async function buildAccountExport(actor: Actor, now: Date = new Date()) {
-  const [account, details, consents, requests] = await Promise.all([
+  const [account, details, terms, consents, requests] = await Promise.all([
     getOwnAccount({}, actor),
     getOwnDetails({}, actor),
+    getOwnTermsAcceptances({}, actor),
     getOwnConsents({}, actor),
     listOwnDsr({}, actor),
   ]);
@@ -75,6 +76,11 @@ export async function buildAccountExport(actor: Actor, now: Date = new Date()) {
       city: a.city,
       country: a.country,
       primary: a.isPrimary,
+    })),
+    termsAccepted: terms.map((acceptance) => ({
+      version: acceptance.termsVersion,
+      language: acceptance.locale,
+      at: acceptance.acceptedAt.toISOString(),
     })),
     orders: orders.map(order),
     ordersOmitted: Math.max(0, total - orders.length),

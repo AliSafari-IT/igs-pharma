@@ -20,7 +20,8 @@ export type FieldErrorKey =
   | "emailInvalid"
   | "passwordRequired"
   | "passwordTooShort"
-  | "passwordTooLong";
+  | "passwordTooLong"
+  | "termsRequired";
 
 /** Something that looks like an address; the server has the final word (INVALID_EMAIL). */
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,6 +51,10 @@ export function passwordError(value: string, min: number): FieldErrorKey | null 
   return null;
 }
 
+/** The terms must be ticked by the customer: the box starts empty (igs-pharma#305). */
+export const termsError = (accepted: boolean): FieldErrorKey | null =>
+  accepted ? null : "termsRequired";
+
 /** The `error` of a Better Auth client call, as far as these forms read it. */
 export type AuthFailure =
   | { readonly code?: string | undefined; readonly status?: number | undefined }
@@ -69,7 +74,7 @@ export function signInFailure(error: AuthFailure): SignInFailureKey {
   return "signInFailed";
 }
 
-export type FormField = "name" | "email" | "password";
+export type FormField = "name" | "email" | "password" | "terms";
 
 /**
  * A refused sign-up that belongs to one field (the server checks what the browser checked, so this
@@ -85,6 +90,8 @@ export function signUpFieldFailure(
       return { field: "password", key: "passwordTooLong" };
     case "INVALID_EMAIL":
       return { field: "email", key: "emailInvalid" };
+    case "TERMS_NOT_ACCEPTED":
+      return { field: "terms", key: "termsRequired" };
     default:
       return null;
   }
