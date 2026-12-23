@@ -147,6 +147,11 @@ export const ordersTable = orders.table(
      */
     deliveryFeeCents: integer("delivery_fee_cents").notNull().default(0),
     deliveryVatCents: integer("delivery_vat_cents").notNull().default(0),
+    /**
+     * The published version of the terms the customer ordered under (igs-pharma#306), fixed when the
+     * order is placed. NULL: none was recorded (an older order, or only the built-in draft existed).
+     */
+    termsVersion: integer("terms_version"),
     version: integer("version").notNull().default(1),
     createdByType: text("created_by_type").notNull(),
     createdById: text("created_by_id").notNull(),
@@ -176,6 +181,7 @@ export const ordersTable = orders.table(
       sql`${t.totalCents} >= 0 AND ${t.vatCents} >= 0 AND ${t.vatCents} <= ${t.totalCents}`,
     ),
     check("orders_version_check", sql`${t.version} >= 1`),
+    check("orders_terms_version_check", sql`${t.termsVersion} >= 1`),
     uniqueIndex("orders_reference_idx").on(t.reference),
     uniqueIndex("orders_checkout_idx").on(t.checkoutId),
     index("orders_customer_created_idx").on(t.customerId, t.createdAt),

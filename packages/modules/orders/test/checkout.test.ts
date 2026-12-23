@@ -451,6 +451,48 @@ describe("placing the order", () => {
   });
 });
 
+describe("the terms the order was placed under (igs-pharma#306)", () => {
+  const termsVersionOf = async (orderId: string) => {
+    const [row] = await iso.sql<{ terms_version: number | null }[]>`
+      SELECT terms_version FROM orders.orders WHERE id = ${orderId}`;
+    return row?.terms_version;
+  };
+
+  it("keeps the version for a guest and for a signed-in customer", async () => {
+    const productId = await product();
+    const { token, actor } = await guestCart([{ productId, quantity: 1 }]);
+    const guestCheckout = await startCheckout({ cartToken: token, locale: "nl" }, actor);
+    const guestOrder = await placeOrder(
+      { cartToken: token, checkoutId: guestCheckout.checkoutId, contact, termsVersion: 3 },
+      actor,
+    );
+    expect(await termsVersionOf(guestOrder.orderId)).toBe(3);
+
+    const dora = customer();
+    await setCartLine({ productId, quantity: 1 }, dora);
+    const { checkoutId } = await startCheckout({ locale: "fr" }, dora);
+    const order = await placeOrder({ checkoutId, contact, termsVersion: 4 }, dora);
+    expect(await termsVersionOf(order.orderId)).toBe(4);
+
+    // a double click after a newer version came out: the order keeps the one it was placed under
+    await placeOrder({ checkoutId, contact, termsVersion: 5 }, dora);
+    expect(await termsVersionOf(order.orderId)).toBe(4);
+  });
+
+  it("keeps NULL while no version is published, and never changes afterwards", async () => {
+    const { token, actor } = await guestCart([{ productId: await product(), quantity: 1 }]);
+    const { checkoutId } = await startCheckout({ cartToken: token, locale: "nl" }, actor);
+    const { orderId } = await placeOrder(
+      { cartToken: token, checkoutId, contact, termsVersion: null },
+      actor,
+    );
+    expect(await termsVersionOf(orderId)).toBeNull();
+    await expect(
+      iso.sql`UPDATE orders.orders SET terms_version = 1, version = version + 1 WHERE id = ${orderId}`,
+    ).rejects.toThrow(/keeps its/);
+  });
+});
+
 describe("reading a checkout and an order (owner only)", () => {
   it("shows the owner the checkout, then the order placed from it; anyone else gets not_found", async () => {
     const medicine = await product({ medicine: true, priceCents: 450 });

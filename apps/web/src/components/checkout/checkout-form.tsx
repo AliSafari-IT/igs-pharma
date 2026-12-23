@@ -17,14 +17,13 @@ import {
   STREET_MAX,
 } from "../../lib/checkout-area";
 import { ErrorSummary } from "../account/error-summary";
+import { LegalLink } from "../legal-link";
 
 /**
  * What home delivery would cost this checkout (igs-pharma#202), worked out by the server from the
  * staff's settings. Only informs: the fee charged is worked out again when the order is placed.
  */
 export interface DeliveryOffer {
-  /** The lines, VAT included. */
-  readonly itemsCents: number;
   readonly feeCents: number;
   readonly isFree: boolean;
   readonly freeFromCents: number | null;
@@ -36,6 +35,8 @@ interface Props {
   readonly checkoutId: string;
   /** The way prices are written, e.g. `nl-BE`. */
   readonly intl: string;
+  /** The lines, VAT included: what a pickup order costs. */
+  readonly itemsCents: number;
   /** `null` while home delivery is off: the shop takes pickup orders only. */
   readonly delivery: DeliveryOffer | null;
   /** The starting values: empty for a guest, the account's details for a signed-in customer. */
@@ -51,11 +52,15 @@ const FIELD_IDS = {
 } as const;
 
 /**
- * The contact step and "Place order" (igs-pharma#116). Works without JavaScript (a plain form post
+ * The contact step and the order button (igs-pharma#116). Works without JavaScript (a plain form post
  * to the Server Action); with it, the values stay in the fields and each problem is shown under its
  * field and in a summary at the top, read out at once.
+ *
+ * Just above the button (igs-pharma#306): the total to pay and the terms the order accepts. The
+ * button itself says that ordering means paying, as consumer law requires: a note beside it is not
+ * enough, so do not shorten its text.
  */
-export function CheckoutForm({ locale, checkoutId, intl, delivery, initial }: Props) {
+export function CheckoutForm({ locale, checkoutId, intl, itemsCents, delivery, initial }: Props) {
   const t = useTranslations("checkout");
   const [state, action, pending] = useActionState(placeOrderAction, initial);
   // what the shopper clicked, else what the server last answered with (a refused form keeps it)
@@ -208,26 +213,44 @@ export function CheckoutForm({ locale, checkoutId, intl, delivery, initial }: Pr
         defaultValue={state.values.phone}
         error={state.errors.phone ? t(state.errors.phone) : undefined}
       />
-      {delivery ? (
-        <p className="flex flex-col gap-1" data-testid="checkout-to-pay-block">
-          {choice === "delivery" ? (
-            <span className="flex items-baseline gap-2" data-testid="checkout-delivery-line">
-              <span>{t("deliveryCost")}</span>
-              {delivery.isFree ? (
-                <strong>{t("deliveryFree")}</strong>
-              ) : (
-                <Price cents={fee} locale={intl} />
-              )}
-            </span>
-          ) : null}
-          <span className="flex items-baseline gap-2" data-testid="checkout-to-pay">
-            <span className="font-semibold">{t("toPay")}</span>
-            <Price cents={delivery.itemsCents + fee} locale={intl} vatLabel={t("vatIncluded")} />
+      <p className="flex flex-col gap-1" data-testid="checkout-to-pay-block">
+        {delivery && choice === "delivery" ? (
+          <span className="flex items-baseline gap-2" data-testid="checkout-delivery-line">
+            <span>{t("deliveryCost")}</span>
+            {delivery.isFree ? (
+              <strong>{t("deliveryFree")}</strong>
+            ) : (
+              <Price cents={fee} locale={intl} />
+            )}
           </span>
-        </p>
-      ) : null}
+        ) : null}
+        <span className="flex items-baseline gap-2" data-testid="checkout-to-pay">
+          <span className="font-semibold">{t("toPay")}</span>
+          <Price cents={itemsCents + fee} locale={intl} vatLabel={t("vatIncluded")} />
+        </span>
+      </p>
+      <p className="text-sm" data-testid="checkout-terms">
+        {t.rich("termsNotice", {
+          terms: (chunks) => (
+            <LegalLink locale={locale} document="terms">
+              {chunks}
+            </LegalLink>
+          ),
+          privacy: (chunks) => (
+            <LegalLink locale={locale} document="privacy">
+              {chunks}
+            </LegalLink>
+          ),
+        })}
+      </p>
       <div>
-        <Button type="submit" disabled={pending} className="min-h-[44px]" data-testid="place-order">
+        {/* the legally required text is long: it wraps inside the button on a narrow screen */}
+        <Button
+          type="submit"
+          disabled={pending}
+          className="min-h-[44px] max-w-full leading-snug"
+          data-testid="place-order"
+        >
           {t("placeOrder")}
         </Button>
       </div>

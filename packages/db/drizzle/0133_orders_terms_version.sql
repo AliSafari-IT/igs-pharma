@@ -1,0 +1,2 @@
+ALTER TABLE "orders"."orders" ADD COLUMN "terms_version" integer;--> statement-breakpoint
+ALTER TABLE "orders"."orders" ADD CONSTRAINT "orders_terms_version_check" CHECK ("orders"."orders"."terms_version" >= 1);

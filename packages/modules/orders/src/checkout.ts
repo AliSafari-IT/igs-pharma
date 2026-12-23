@@ -332,6 +332,8 @@ export const placeOrder = command({
     /** Omitted: pickup, as before home delivery existed. */
     delivery: delivery.default({ method: "pickup" }),
     paymentProvider: z.enum(PAYMENT_PROVIDERS).default("mollie"),
+    /** The published terms the shop showed (igs-pharma#306), looked up by the server, never posted. */
+    termsVersion: z.number().int().min(1).nullable().default(null),
   }),
   output: placedOutput,
   permission: "public",
@@ -410,6 +412,7 @@ export const placeOrder = command({
       deliveryMethod: input.delivery.method,
       deliveryFeeCents: feeCents,
       deliveryVatCents: feeVatCents,
+      termsVersion: input.termsVersion,
       version: 1,
       createdByType: ctx.actor.type,
       createdById: ctx.actor.id,
