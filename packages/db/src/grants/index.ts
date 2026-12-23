@@ -16,6 +16,7 @@ import { audit } from "./audit";
 import { catalog } from "./catalog";
 import { identity } from "./identity";
 import { inventory } from "./inventory";
+import { invoicing } from "./invoicing";
 import { messaging } from "./messaging";
 import { orders } from "./orders";
 import { pgboss } from "./pgboss";
@@ -34,6 +35,7 @@ export const APP_SCHEMAS: readonly SchemaGrants[] = [
   catalog,
   identity,
   inventory,
+  invoicing,
   messaging,
   orders,
   pharmacy,

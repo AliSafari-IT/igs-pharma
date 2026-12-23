@@ -1,5 +1,5 @@
 import { sha256Hex } from "@igs/crypto";
-import { notFound, query } from "@igs/kernel";
+import { type Ctx, type QueryCtx, notFound, query } from "@igs/kernel";
 import { PERMISSIONS } from "@igs/rbac";
 import { and, asc, count, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -140,6 +140,54 @@ export interface OrderView {
   readonly paymentProvider: PaymentProviderName | null;
 }
 
+/** What opens an order: the actor's account, the guest's cart cookie or the order's status link. */
+export interface OrderAccess {
+  readonly orderId: string;
+  readonly cartToken?: string | undefined;
+  readonly statusToken?: string | undefined;
+}
+
+/**
+ * The order, when this caller may open it; otherwise `orders.order_not_found`, the same for someone
+ * else's order as for none.
+ */
+export async function requireReadableOrder(ctx: Ctx | QueryCtx, access: OrderAccess) {
+  const owner = ownerOf(ctx, access.cartToken);
+  if (!owner && !access.statusToken) throw notFound("orders.order_not_found");
+  const [order] = await ctx.tx
+    .select({
+      id: ordersTable.id,
+      reference: ordersTable.reference,
+      status: ordersTable.status,
+      needsReview: ordersTable.needsReview,
+      totalCents: ordersTable.totalCents,
+      vatCents: ordersTable.vatCents,
+      deliveryMethod: ordersTable.deliveryMethod,
+      deliveryFeeCents: ordersTable.deliveryFeeCents,
+      createdAt: ordersTable.createdAt,
+      customerId: ordersTable.customerId,
+      statusTokenHash: ordersTable.statusTokenHash,
+      tokenHash: checkouts.tokenHash,
+    })
+    .from(ordersTable)
+    // a guest order is theirs through the checkout it was placed from (same cart cookie)
+    .leftJoin(checkouts, eq(checkouts.id, ordersTable.checkoutId))
+    .where(eq(ordersTable.id, access.orderId));
+  const byLink =
+    access.statusToken !== undefined &&
+    order?.statusTokenHash != null &&
+    order.statusTokenHash === sha256Hex(access.statusToken);
+  const owns =
+    order !== undefined &&
+    (byLink ||
+      (owner !== undefined &&
+        ("customerId" in owner
+          ? order.customerId === owner.customerId
+          : order.customerId === null && order.tokenHash === owner.tokenHash)));
+  if (!order || !owns) throw notFound("orders.order_not_found");
+  return order;
+}
+
 export const getOrder = query({
   name: "orders.order.get",
   input: z.object({
@@ -150,39 +198,7 @@ export const getOrder = query({
   }),
   permission: "public",
   async handler({ input, ctx }): Promise<OrderView> {
-    const owner = ownerOf(ctx, input.cartToken);
-    if (!owner && !input.statusToken) throw notFound("orders.order_not_found");
-    const [order] = await ctx.tx
-      .select({
-        id: ordersTable.id,
-        reference: ordersTable.reference,
-        status: ordersTable.status,
-        needsReview: ordersTable.needsReview,
-        totalCents: ordersTable.totalCents,
-        vatCents: ordersTable.vatCents,
-        deliveryMethod: ordersTable.deliveryMethod,
-        deliveryFeeCents: ordersTable.deliveryFeeCents,
-        createdAt: ordersTable.createdAt,
-        customerId: ordersTable.customerId,
-        statusTokenHash: ordersTable.statusTokenHash,
-        tokenHash: checkouts.tokenHash,
-      })
-      .from(ordersTable)
-      // a guest order is theirs through the checkout it was placed from (same cart cookie)
-      .leftJoin(checkouts, eq(checkouts.id, ordersTable.checkoutId))
-      .where(eq(ordersTable.id, input.orderId));
-    const byLink =
-      input.statusToken !== undefined &&
-      order?.statusTokenHash != null &&
-      order.statusTokenHash === sha256Hex(input.statusToken);
-    const owns =
-      order !== undefined &&
-      (byLink ||
-        (owner !== undefined &&
-          ("customerId" in owner
-            ? order.customerId === owner.customerId
-            : order.customerId === null && order.tokenHash === owner.tokenHash)));
-    if (!order || !owns) throw notFound("orders.order_not_found");
+    const order = await requireReadableOrder(ctx, input);
 
     const lines = await ctx.tx
       .select({

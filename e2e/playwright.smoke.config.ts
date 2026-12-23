@@ -10,6 +10,16 @@ import { smokeEnv } from "./smoke-env";
 const executablePath = process.env["PLAYWRIGHT_CHROMIUM_EXECUTABLE"];
 const env = smokeEnv;
 
+/** Specs that change shop-wide settings: they run alone, once every other spec is done. */
+const AFTER_THE_REST = "invoices.spec.ts";
+
+const use = {
+  ...devices["Desktop Chrome"],
+  // CI uploads the traces of failed tests (e2e (smoke) job)
+  trace: "retain-on-failure" as const,
+  ...(executablePath ? { launchOptions: { executablePath } } : {}),
+};
+
 export default defineConfig({
   testDir: "./tests",
   testMatch: [
@@ -37,19 +47,14 @@ export default defineConfig({
     "orders.spec.ts",
     "promo-video.spec.ts",
     "product-import.spec.ts",
+    "invoices.spec.ts",
   ],
   timeout: 30_000,
   reporter: process.env["CI"] ? "github" : "list",
   projects: [
-    {
-      name: "chromium",
-      use: {
-        ...devices["Desktop Chrome"],
-        // CI uploads the traces of failed tests (e2e (smoke) job)
-        trace: "retain-on-failure",
-        ...(executablePath ? { launchOptions: { executablePath } } : {}),
-      },
-    },
+    { name: "chromium", testIgnore: AFTER_THE_REST, use },
+    // needs the pharmacy's real details, while other specs check the shop with its stand-ins
+    { name: "after the rest", testMatch: AFTER_THE_REST, dependencies: ["chromium"], use },
   ],
   webServer: [
     {
@@ -78,6 +83,9 @@ export default defineConfig({
         LAUNCH_CHECK: "report",
         STOREFRONT_URL: "http://localhost:3003",
         NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS: "true",
+        // invoices on request (invoices.spec.ts)
+        NEXT_PUBLIC_FEATURE_CART: "true",
+        NEXT_PUBLIC_FEATURE_INVOICES: "true",
       },
       reuseExistingServer: false,
     },
@@ -87,7 +95,12 @@ export default defineConfig({
       url: "http://localhost:3001/api/health/live",
       // the /dev/ui gallery is a 404 in production unless switched on; Better Auth (and so the
       // passkeys' relying party) lives on the platform origin (36b)
-      env: { ...env, AUTH_URL: "http://localhost:3001", UI_GALLERY: "on" },
+      env: {
+        ...env,
+        AUTH_URL: "http://localhost:3001",
+        UI_GALLERY: "on",
+        NEXT_PUBLIC_FEATURE_INVOICES: "true",
+      },
       reuseExistingServer: false,
     },
   ],

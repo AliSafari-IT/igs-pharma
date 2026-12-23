@@ -49,7 +49,7 @@ const answered: LaunchDecisions = {
 };
 
 const openShop: StorefrontFacts = {
-  flags: { cart: true, homeDelivery: false, euCommonLogo: true },
+  flags: { cart: true, homeDelivery: false, euCommonLogo: true, invoices: false },
   mollieKey: "live",
   storefrontUrlSet: true,
   stage: "production",
@@ -125,6 +125,18 @@ describe("launchReadiness", () => {
     expect(missingIds({ ...ready, decisions: { ...answered, invoicing: "undecided" } })).toEqual([
       "invoices",
     ]);
+  });
+
+  it("invoices (#309): the switch must match what the accountant answered", () => {
+    const facts = (invoicing: LaunchDecisions["invoicing"], invoices: boolean): LaunchFacts => ({
+      ...ready,
+      decisions: { ...answered, invoicing },
+      storefront: { ...openShop, flags: { ...openShop.flags, invoices } },
+    });
+    expect(missingIds(facts("shop-on-request", true))).toEqual([]);
+    expect(missingIds(facts("shop-on-request", false))).toEqual(["invoices"]);
+    expect(missingIds(facts("outside-the-shop", true))).toEqual(["invoices"]);
+    expect(missingIds(facts("undecided", true))).toEqual(["invoices"]);
   });
 
   it("refuses a shop without Mollie, with a test key outside staging, or without its return address", () => {
@@ -270,7 +282,7 @@ describe("storefront facts and the gate", () => {
     vi.stubEnv("NEXT_PUBLIC_FEATURE_HOME_DELIVERY", "true");
     vi.stubEnv("NEXT_PUBLIC_FEATURE_EU_COMMON_LOGO", "");
     expect(storefrontLaunchFacts()).toEqual({
-      flags: { cart: true, homeDelivery: true, euCommonLogo: false },
+      flags: { cart: true, homeDelivery: true, euCommonLogo: false, invoices: false },
       mollieKey: "live",
       storefrontUrlSet: true,
       stage: "production",

@@ -142,6 +142,15 @@ export const PERMISSIONS = {
     /** igs-pharma#268: the webshop's "What's new" promo video (content, schedule, version); owner and titular pharmacist. */
     promoManage: "storefront.promo.manage",
   },
+  /** igs-pharma#309: invoices on request, and their credit notes. */
+  invoicing: {
+    /** Back-office: see the invoices and credit notes and download them. */
+    read: "invoicing.read",
+    /** Back-office: issue the invoice of a customer who asks by phone or at the counter. */
+    issue: "invoicing.issue",
+    /** System-only: the worker issues the credit note of an invoice whose order was refunded. */
+    creditNoteIssue: "invoicing.credit_note.issue",
+  },
   /** igs-pharma#298: the back-office e-mail centre (templates, the welcome mail, sends to customers). */
   messaging: {
     /** See the templates, the campaigns and their counts. */
@@ -305,6 +314,8 @@ export const SYSTEM_ONLY: readonly Permission[] = [
   PERMISSIONS.inventory.reservationManage,
   PERMISSIONS.orders.paymentManage,
   PERMISSIONS.orders.shipmentManage,
+  // igs-pharma#309: a credit note follows a refund, nobody writes one by hand
+  PERMISSIONS.invoicing.creditNoteIssue,
   // only the "e-mail confirmed" hook answers a field intake for someone
   PERMISSIONS.customers.intakeActivate,
   // igs-pharma#237: only the worker's SAM import job writes imported products
@@ -352,6 +363,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.customers.invite,
     PERMISSIONS.customers.read,
     PERMISSIONS.customers.manage,
+    PERMISSIONS.invoicing.read,
+    PERMISSIONS.invoicing.issue,
   ],
   pharmacist_titular: [
     PERMISSIONS.orders.read,
@@ -378,6 +391,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.privacy.breachRead,
     PERMISSIONS.privacy.breachManage,
     PERMISSIONS.privacy.registerRead,
+    PERMISSIONS.invoicing.read,
+    PERMISSIONS.invoicing.issue,
   ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the inventory screens belong to pharmacists and assistants
   pharmacist: [
@@ -395,6 +410,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.catalog.stopSalesManage,
     PERMISSIONS.customers.invite,
     PERMISSIONS.customers.read,
+    PERMISSIONS.invoicing.read,
   ],
   pharmacy_assistant: [
     PERMISSIONS.orders.read,
@@ -405,7 +421,11 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
     PERMISSIONS.inventory.stockManage,
     PERMISSIONS.customers.invite,
   ],
-  customer_service: [PERMISSIONS.orders.read, PERMISSIONS.customers.invite],
+  customer_service: [
+    PERMISSIONS.orders.read,
+    PERMISSIONS.customers.invite,
+    PERMISSIONS.invoicing.read,
+  ],
   // asafarim-docs:ventures/igs-pharma/04-product/pharmacy-platform-backoffice.md: the catalogue screens belong to the content editor
   content_editor: [
     PERMISSIONS.catalog.read,
@@ -454,7 +474,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
   // the daily field-intake job also activates the intakes the sign-in hook missed (igs-pharma#281)
   system_maintenance: [PERMISSIONS.privacy.retentionPurge, PERMISSIONS.customers.intakeActivate],
   system_reservations: [PERMISSIONS.inventory.reservationManage],
-  system_payments: [PERMISSIONS.orders.paymentManage],
+  system_payments: [PERMISSIONS.orders.paymentManage, PERMISSIONS.invoicing.creditNoteIssue],
   system_shipping: [PERMISSIONS.orders.shipmentManage],
   system_catalog_import: [PERMISSIONS.catalog.productsImport],
 };

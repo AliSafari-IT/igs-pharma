@@ -190,6 +190,16 @@ export const featureFlagsEnv = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  /**
+   * Invoices on request (igs-pharma#309): "Ask for an invoice" on a paid order's page, and issuing one
+   * from the back-office. Off by default and strictly `true` or `false`. Switch it on only once the
+   * accountant confirmed that the shop itself may issue invoices, and in which series (#238, 6.2).
+   * Off, documents already issued stay readable and a refund still gets its credit note.
+   */
+  NEXT_PUBLIC_FEATURE_INVOICES: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 /**

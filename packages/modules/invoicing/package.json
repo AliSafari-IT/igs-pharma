@@ -1,0 +1,42 @@
+{
+  "name": "@igs/module-invoicing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@igs/config": "workspace:*",
+    "@igs/db": "workspace:*",
+    "@igs/kernel": "workspace:*",
+    "@igs/module-orders": "workspace:*",
+    "@igs/module-pharmacy": "workspace:*",
+    "@igs/module-pricing": "workspace:*",
+    "@igs/rbac": "workspace:*",
+    "@igs/time": "workspace:*",
+    "drizzle-orm": "0.38.3",
+    "pdfkit": "0.21.0",
+    "zod": "4.6.5"
+  },
+  "devDependencies": {
+    "@igs/module-audit": "workspace:*",
+    "@igs/module-catalog": "workspace:*",
+    "@igs/module-identity": "workspace:*",
+    "@igs/module-inventory": "workspace:*",
+    "@igs/tsconfig": "workspace:*",
+    "@testcontainers/postgresql": "12.2.0",
+    "@types/node": "24.19.1",
+    "@types/pdfkit": "0.17.7",
+    "postgres": "3.4.5",
+    "typescript": "5.7.2",
+    "vitest": "2.1.8"
+  }
+}

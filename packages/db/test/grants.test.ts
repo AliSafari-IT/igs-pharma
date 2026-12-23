@@ -239,9 +239,16 @@ describe("runtime grants", () => {
     for (const name of ledgers) {
       const [schema, table] = name.split(".");
       const target = `"${schema}"."${table}"`;
+      // any column will do (a ledger's lines have no id of their own)
+      const [{ column } = { column: "id" }] = await admin<{ column: string }[]>`
+        SELECT column_name AS column FROM information_schema.columns
+        WHERE table_schema = ${schema as string} AND table_name = ${table as string}
+        ORDER BY ordinal_position LIMIT 1`;
       for (const sql of [app, worker]) {
         expect(
-          await codeOf(() => sql.unsafe(`UPDATE ${target} SET id = id WHERE false`)),
+          await codeOf(() =>
+            sql.unsafe(`UPDATE ${target} SET "${column}" = "${column}" WHERE false`),
+          ),
           name,
         ).toBe("42501");
         expect(await codeOf(() => sql.unsafe(`DELETE FROM ${target} WHERE false`)), name).toBe(

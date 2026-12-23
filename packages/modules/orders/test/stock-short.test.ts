@@ -26,6 +26,7 @@ import {
   OrderMailRequested,
   type PaymentProvider,
   type ProviderPaymentView,
+  RefundCompleted,
   type RefundProvider,
   RefundRequested,
   STOCK_SHORT_DEADLINE_HOURS,
@@ -55,7 +56,7 @@ beforeAll(async () => {
   registerInventoryAudit(registerAuditAction);
   registerPricingAudit(registerAuditAction);
   registerAuditActions(registerAuditAction);
-  registerEvents(RefundRequested, OrderMailRequested);
+  registerEvents(RefundRequested, RefundCompleted, OrderMailRequested);
 });
 afterAll(async () => {
   await iso?.drop();

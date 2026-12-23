@@ -1,3 +1,4 @@
+import { type FeatureFlags, getFeatureFlags } from "@igs/config/feature-flags";
 import { PERMISSIONS, type Permission, hasPermission } from "@igs/rbac";
 
 /**
@@ -12,6 +13,8 @@ export interface NavItem {
   readonly permission?: Permission;
   /** Shown to a member who holds ANY of these (an overview of pages with different permissions). */
   readonly anyOf?: readonly Permission[];
+  /** Shown only while this switch is on (the page itself stays reachable). */
+  readonly feature?: keyof FeatureFlags;
   /** Active on its own page only, not on the pages below it (an overview above its sub-pages). */
   readonly exact?: boolean;
 }
@@ -22,7 +25,7 @@ export interface NavGroup {
 }
 
 export const NAV: readonly NavGroup[] = [
-  // the OS look (igs-pharma#197): three groups, the daily work first
+  // the OS look (igs-pharma#197): the daily work first
   {
     label: "Shop",
     items: [
@@ -42,6 +45,18 @@ export const NAV: readonly NavGroup[] = [
     items: [
       { label: "Products", href: "/products", permission: PERMISSIONS.catalog.productsRead },
       { label: "Categories", href: "/categories", permission: PERMISSIONS.catalog.productsRead },
+    ],
+  },
+  {
+    label: "Finance",
+    items: [
+      // igs-pharma#309: invoices on request and their credit notes
+      {
+        label: "Invoices",
+        href: "/invoices",
+        permission: PERMISSIONS.invoicing.read,
+        feature: "invoices",
+      },
     ],
   },
   {
@@ -129,11 +144,13 @@ export const NAV: readonly NavGroup[] = [
 export function visibleNav(
   roles: readonly string[],
   can: (roles: readonly string[], permission: Permission) => boolean = hasPermission,
+  flags: FeatureFlags = getFeatureFlags(),
 ): NavGroup[] {
   return NAV.map((group) => ({
     label: group.label,
     items: group.items.filter(
       (item) =>
+        (item.feature === undefined || flags[item.feature]) &&
         (item.permission === undefined || can(roles, item.permission)) &&
         (item.anyOf === undefined || item.anyOf.some((permission) => can(roles, permission))),
     ),

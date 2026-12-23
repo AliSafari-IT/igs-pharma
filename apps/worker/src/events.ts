@@ -1,7 +1,12 @@
 import { registerEvents } from "@igs/kernel";
 import { CustomerRegistered, MailRequested } from "@igs/module-identity";
 import { CampaignQueued } from "@igs/module-messaging";
-import { OrderMailRequested, RefundRequested, ShipmentRequested } from "@igs/module-orders";
+import {
+  OrderMailRequested,
+  RefundCompleted,
+  RefundRequested,
+  ShipmentRequested,
+} from "@igs/module-orders";
 
 /**
  * The outbox events this deployment publishes: the ONE list the worker and the migrate entry both
@@ -15,6 +20,7 @@ import { OrderMailRequested, RefundRequested, ShipmentRequested } from "@igs/mod
 export function registerWorkerEvents(): void {
   registerEvents(MailRequested); // identity: account mails (igs-pharma#114)
   registerEvents(RefundRequested); // orders: refunds the worker executes (igs-pharma#156)
+  registerEvents(RefundCompleted); // orders → invoicing: the credit note of a refund (igs-pharma#309)
   registerEvents(OrderMailRequested); // orders: customer mails about an order (igs-pharma#157)
   registerEvents(ShipmentRequested); // orders: parcel labels and cancellations at Sendcloud (igs-pharma#202)
   registerEvents(CampaignQueued); // messaging: a send from the back-office e-mail centre (igs-pharma#298)

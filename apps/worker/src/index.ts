@@ -30,6 +30,11 @@ import {
   registerInventoryJobs,
 } from "@igs/module-inventory";
 import {
+  type InvoicingJobScheduler,
+  registerAuditActions as registerInvoicingAuditActions,
+  registerInvoicingJobs,
+} from "@igs/module-invoicing";
+import {
   type MessagingJobScheduler,
   registerAuditActions as registerMessagingAuditActions,
   registerMessagingJobs,
@@ -81,6 +86,7 @@ async function main() {
   registerPrivacyAuditActions(registerAuditAction); // the retention purge audits its counts
   registerInventoryAuditActions(registerAuditAction); // the reservation expiry audits each hold it ends
   registerOrdersAuditActions(registerAuditAction); // payment reconciliation and unpaid-order expiry
+  registerInvoicingAuditActions(registerAuditAction); // credit notes of refunded invoices (#309)
   registerPharmacyAuditActions(registerAuditAction); // the audit chain verifies every action
   registerPromoAuditActions(registerAuditAction);
   registerCatalogAuditActions(registerAuditAction); // the weekly SAM import audits its counts (#237)
@@ -153,6 +159,10 @@ async function main() {
         }
       : null,
   );
+  // igs-pharma#309: `orders.refund.completed` gives a refunded order's invoice its credit note; checked
+  // again every night (05:23 Europe/Brussels). Runs whatever the storefront switch says: an invoice
+  // that exists is always credited.
+  await registerInvoicingJobs(boss as unknown as InvoicingJobScheduler);
   // Account mail (igs-pharma#114): the worker is the only process that talks to a mail server (D-019).
   // `identity.mail.requested` events arrive through the outbox; expired links are purged hourly,
   // field intakes daily after 12 months.

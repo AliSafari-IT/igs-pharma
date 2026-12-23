@@ -26,6 +26,7 @@ import {
   type PaymentProvider,
   type ProviderParcelView,
   type ProviderPaymentView,
+  RefundCompleted,
   RefundRequested,
   ShipmentRequested,
   type ShippingProvider,
@@ -59,7 +60,7 @@ beforeAll(async () => {
   registerInventoryAudit(registerAuditAction);
   registerPricingAudit(registerAuditAction);
   registerAuditActions(registerAuditAction);
-  registerEvents(RefundRequested, OrderMailRequested, ShipmentRequested);
+  registerEvents(RefundRequested, RefundCompleted, OrderMailRequested, ShipmentRequested);
 });
 afterAll(async () => {
   // biome-ignore lint/performance/noDelete: unset, not the string "undefined"

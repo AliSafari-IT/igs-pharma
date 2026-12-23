@@ -12,6 +12,8 @@ export interface FeatureFlags {
   cart: boolean;
   /** Home delivery by Sendcloud at the checkout (igs-pharma#202); off by default, needs the cart. */
   homeDelivery: boolean;
+  /** Invoices on request (igs-pharma#309); off until the accountant confirmed them. */
+  invoices: boolean;
 }
 
 export function getFeatureFlags(): FeatureFlags {
@@ -25,5 +27,6 @@ export function getFeatureFlags(): FeatureFlags {
     homeDelivery:
       process.env["NEXT_PUBLIC_FEATURE_CART"] === "true" &&
       process.env["NEXT_PUBLIC_FEATURE_HOME_DELIVERY"] === "true",
+    invoices: process.env["NEXT_PUBLIC_FEATURE_INVOICES"] === "true",
   };
 }

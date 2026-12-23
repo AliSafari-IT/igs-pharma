@@ -23,3 +23,16 @@ describe("home delivery flag", () => {
     expect(getFeatureFlags().homeDelivery).toBe(true);
   });
 });
+
+describe("invoices flag (#309)", () => {
+  afterEach(() => {
+    // biome-ignore lint/performance/noDelete: unset, not the string "undefined"
+    delete process.env["NEXT_PUBLIC_FEATURE_INVOICES"];
+  });
+
+  it("is off by default and on only with `true`", () => {
+    expect(getFeatureFlags().invoices).toBe(false);
+    process.env["NEXT_PUBLIC_FEATURE_INVOICES"] = "true";
+    expect(getFeatureFlags().invoices).toBe(true);
+  });
+});
