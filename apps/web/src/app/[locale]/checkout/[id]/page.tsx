@@ -30,7 +30,7 @@ export const metadata = { robots: { index: false, follow: false } };
 /**
  * The checkout (igs-pharma#116, Sprint 3 E2), one page in three steps: what you are ordering
  * (prices and stock held until the time shown), where to collect it (Sprints 3–4: pharmacy pickup
- * only), and who it is for, then "Place order". An order holding a medicine says that a pharmacist
+ * only), and who it is for, then the order button. An order holding a medicine says that a pharmacist
  * checks it first. A lapsed checkout offers to start again; a placed one goes to its order.
  */
 export default async function CheckoutPage({ params }: Props) {
@@ -53,7 +53,6 @@ export default async function CheckoutPage({ params }: Props) {
     if (getFeatureFlags().homeDelivery) {
       const quote = await getDeliveryQuote({ itemsTotalCents: checkout.totalCents }, actor);
       delivery = {
-        itemsCents: checkout.totalCents,
         feeCents: quote.feeCents,
         isFree: quote.isFree,
         freeFromCents: quote.freeFromCents,
@@ -159,6 +158,7 @@ export default async function CheckoutPage({ params }: Props) {
                 locale={locale}
                 checkoutId={checkout.checkoutId}
                 intl={intl}
+                itemsCents={checkout.totalCents}
                 delivery={delivery}
                 initial={initial}
               />

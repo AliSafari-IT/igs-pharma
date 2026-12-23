@@ -19,6 +19,7 @@ import {
 } from "../../../lib/checkout-area";
 import { cartActor, cartLocale } from "../../../server/cart";
 import { requestOrigin } from "../../../server/customer";
+import { currentTermsVersion } from "../../../server/legal";
 import { simulatedPaymentsActive } from "../../../server/payments";
 
 const text = (form: FormData, name: string) => {
@@ -27,11 +28,11 @@ const text = (form: FormData, name: string) => {
 };
 
 /**
- * "Place order" on the checkout page (igs-pharma#116): the contact for the pickup, then
+ * The order button on the checkout page (igs-pharma#116): the contact for the pickup, then
  * `orders.order.place`. Answers the form (useActionState) with the values and per-field errors, or
  * redirects to the order's page. Only the checkout id, the contact and, for home delivery
  * (igs-pharma#202), the address travel in the form: the lines, prices, owner and the delivery fee
- * are the server's. With home delivery switched off, the choice is pickup whatever was posted.
+ * are the server's, and so is the version of the terms kept with the order (igs-pharma#306). With home delivery switched off, the choice is pickup whatever was posted.
  */
 export async function placeOrderAction(_previous: PlaceState, form: FormData): Promise<PlaceState> {
   const locale = cartLocale(text(form, "locale"));
@@ -89,6 +90,7 @@ export async function placeOrderAction(_previous: PlaceState, form: FormData): P
               }
             : { method: "pickup" },
         paymentProvider,
+        termsVersion: await currentTermsVersion(locale),
       },
       actor,
       { origin: await requestOrigin() },
