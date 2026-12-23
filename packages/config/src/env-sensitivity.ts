@@ -51,6 +51,7 @@ export const ENV_SENSITIVITY = {
   NEXT_PUBLIC_FEATURE_CUSTOMER_ACCOUNTS: "not-sensitive",
   NEXT_PUBLIC_FEATURE_CART: "not-sensitive",
   NEXT_PUBLIC_FEATURE_HOME_DELIVERY: "not-sensitive",
+  NEXT_PUBLIC_FEATURE_INVOICES: "not-sensitive",
   STOREFRONT_URL: "not-sensitive",
   PROMO_CACHE_SECONDS: "not-sensitive",
   BACK_OFFICE_URL: "not-sensitive",

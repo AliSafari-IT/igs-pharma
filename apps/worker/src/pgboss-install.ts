@@ -3,6 +3,7 @@ import { ensureAuditQueues } from "@igs/module-audit";
 import { ensureSamImportQueues } from "@igs/module-catalog";
 import { ensureIdentityQueues } from "@igs/module-identity";
 import { ensureInventoryQueues } from "@igs/module-inventory";
+import { ensureInvoicingQueues } from "@igs/module-invoicing";
 import { ensureMessagingQueues } from "@igs/module-messaging";
 import { ensureOrdersQueues } from "@igs/module-orders";
 import { ensurePrivacyQueues } from "@igs/module-privacy";
@@ -28,6 +29,7 @@ export async function installPgBossQueuesAndGrants(boss: InstallableBoss): Promi
   await ensureAuditQueues(boss);
   await ensureIdentityQueues(boss);
   await ensureInventoryQueues(boss);
+  await ensureInvoicingQueues(boss);
   await ensureMessagingQueues(boss);
   await ensureOrdersQueues(boss);
   await ensurePrivacyQueues(boss);

@@ -1,10 +1,13 @@
+import { getFeatureFlags } from "@igs/config/feature-flags";
 import { isDomainError } from "@igs/kernel";
+import { type OrderInvoicing, getOrderInvoicing } from "@igs/module-invoicing";
 import { type OrderView, getOrder } from "@igs/module-orders";
 import { logger } from "@igs/observability/logger";
 import { Alert, Button, Link, Price } from "@igs/ui";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
+import { InvoiceForm } from "../../../../components/order/invoice-form";
 import { StorefrontFrame } from "../../../../components/storefront-frame";
 import {
   payReturnOf,
@@ -13,7 +16,9 @@ import {
   statusTokenOf,
   uuidOf,
 } from "../../../../lib/checkout-area";
+import type { InvoiceValues } from "../../../../lib/invoice-area";
 import { cartActor, cartLocale } from "../../../../server/cart";
+import { checkoutProfile } from "../../../../server/checkout-profile";
 import {
   paymentsSetup,
   refreshPayment,
@@ -48,11 +53,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const orderId = uuidOf(id);
   if (!orderId) notFound();
   const t = await getTranslations({ locale, namespace: "order" });
+  const tInvoice = await getTranslations({ locale, namespace: "invoice" });
   const intl = INTL_LOCALE[locale];
 
   const payments = paymentsSetup();
   const simulated = await simulatedPaymentsActive();
   let order: OrderView | null = null;
+  let invoicing: OrderInvoicing | null = null;
+  let buyer: InvoiceValues | null = null;
   try {
     const { actor, token } = await cartActor();
     const read = { cartToken: token, orderId, ...(statusToken ? { statusToken } : {}) };
@@ -66,6 +74,21 @@ export default async function OrderPage({ params, searchParams }: Props) {
     ) {
       await refreshPayment(orderId, payments);
       order = await getOrder(read, actor);
+    }
+    // the invoice and its credit note (igs-pharma#309); asking for one only while it is switched on
+    invoicing = await getOrderInvoicing(read, actor);
+    if (invoicing.canRequest && getFeatureFlags().invoices) {
+      // a guest's form shows the delivery address, which this page shows anyway, but never the name
+      // of the order's contact: whoever holds the status link would read it
+      const profile = await checkoutProfile(actor);
+      const address = order.deliveryAddress ?? profile?.address;
+      buyer = {
+        name: profile?.name ?? "",
+        street: address?.street ?? "",
+        postalCode: address?.postalCode ?? "",
+        city: address?.city ?? "",
+        country: "BE",
+      };
     }
   } catch (error) {
     if (isDomainError(error) && error.code === "orders.order_not_found") notFound();
@@ -209,6 +232,39 @@ export default async function OrderPage({ params, searchParams }: Props) {
                   <br />
                   {order.deliveryAddress.postalCode} {order.deliveryAddress.city}
                 </address>
+              </section>
+            ) : null}
+            {invoicing && (invoicing.documents.length > 0 || buyer) ? (
+              <section aria-labelledby="order-invoice" className="flex flex-col gap-2">
+                <h2 id="order-invoice" className="font-display text-xl font-semibold">
+                  {tInvoice("title")}
+                </h2>
+                {invoicing.documents.length > 0 ? (
+                  <ul className="flex flex-col" data-testid="order-invoices">
+                    {invoicing.documents.map((document) => (
+                      <li key={document.documentId}>
+                        {/* a plain link: a download, never prefetched */}
+                        <a
+                          href={`/${locale}/orders/${orderId}/invoices/${document.documentId}${statusToken ? `?t=${statusToken}` : ""}`}
+                          className="inline-flex min-h-[44px] items-center underline underline-offset-2"
+                        >
+                          {tInvoice(
+                            document.type === "invoice" ? "downloadInvoice" : "downloadCreditNote",
+                            { reference: document.reference },
+                          )}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                {buyer ? (
+                  <InvoiceForm
+                    locale={locale}
+                    orderId={orderId}
+                    statusToken={statusToken}
+                    initial={{ values: buyer, errors: {}, failure: null }}
+                  />
+                ) : null}
               </section>
             ) : null}
             <Link href={`/${locale}`}>{t("continueShopping")}</Link>

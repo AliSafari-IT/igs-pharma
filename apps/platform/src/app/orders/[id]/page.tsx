@@ -1,4 +1,6 @@
+import { getFeatureFlags } from "@igs/config/feature-flags";
 import { isDomainError } from "@igs/kernel";
+import { type OrderInvoicing, getOrderInvoicingForStaff } from "@igs/module-invoicing";
 import { type StaffOrderView, getOrderForStaff } from "@igs/module-orders";
 import { PERMISSIONS, hasPermission } from "@igs/rbac";
 import { Alert, Badge, Container, Link, Stack } from "@igs/ui";
@@ -15,6 +17,8 @@ import {
   TableRowHeader,
 } from "../../../components/responsive-table";
 
+import { InvoiceForm } from "../../../components/invoice-form";
+import { DOCUMENT_TYPE_LABELS, formatDay } from "../../../components/invoice-labels";
 import { LotsToPick } from "../../../components/lots-to-pick";
 import {
   CancelNotSellableForm,
@@ -114,6 +118,15 @@ export default async function OrderPage({ params, searchParams }: Props) {
     );
   }
 
+  // its invoice and credit note (igs-pharma#309), for who may read them
+  const invoicing: OrderInvoicing | null = hasPermission(actor.roles, PERMISSIONS.invoicing.read)
+    ? await getOrderInvoicingForStaff({ orderId: order.orderId }, actor)
+    : null;
+  const canInvoice =
+    invoicing?.canRequest === true &&
+    getFeatureFlags().invoices &&
+    hasPermission(actor.roles, PERMISSIONS.invoicing.issue);
+
   const canDecide =
     order.status === "in_review" && hasPermission(actor.roles, PERMISSIONS.orders.reviewDecide);
   // a medicine order's refund needs a pharmacist (the command checks it again)
@@ -178,6 +191,12 @@ export default async function OrderPage({ params, searchParams }: Props) {
             <Alert variant="success" title="Saved">
               The order is now “{ORDER_STATUS_LABELS[order.status]}”. The customer is told by
               e-mail.
+            </Alert>
+          ) : null}
+          {done === "invoice" ? (
+            <Alert variant="success" title="Invoice made">
+              You find it under “Invoice” below. The customer can also download it on their order
+              page.
             </Alert>
           ) : null}
           {done === "label" ? (
@@ -500,6 +519,47 @@ export default async function OrderPage({ params, searchParams }: Props) {
                   </li>
                 ))}
               </ul>
+            </Section>
+          ) : null}
+
+          {invoicing && (invoicing.documents.length > 0 || canInvoice) ? (
+            <Section title="Invoice">
+              {invoicing.documents.length > 0 ? (
+                <ul className="flex flex-col gap-1" data-testid="order-invoices">
+                  {invoicing.documents.map((document) => (
+                    <li key={document.documentId}>
+                      {DOCUMENT_TYPE_LABELS[document.type]}{" "}
+                      <a
+                        href={`/invoices/${document.documentId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="underline underline-offset-2"
+                      >
+                        <code>{document.reference}</code> (PDF)
+                      </a>{" "}
+                      · {formatDay(document.issuedOn)}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              {canInvoice ? (
+                <>
+                  <p>
+                    For a customer who asks for an invoice. Private persons only: a company needs a
+                    Peppol e-invoice, which the shop can&apos;t make yet. An invoice can never be
+                    changed, so check the name and address first.
+                  </p>
+                  <InvoiceForm
+                    orderId={order.orderId}
+                    initial={{
+                      name: order.contact?.name ?? "",
+                      street: order.deliveryAddress?.street ?? "",
+                      postalCode: order.deliveryAddress?.postalCode ?? "",
+                      city: order.deliveryAddress?.city ?? "",
+                    }}
+                  />
+                </>
+              ) : null}
             </Section>
           ) : null}
 

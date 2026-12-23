@@ -135,6 +135,18 @@ describe("parseEnv", () => {
     }
   });
 
+  it("invoices (#309): strict flag, off by default", () => {
+    expect(parseEnv(valid).NEXT_PUBLIC_FEATURE_INVOICES).toBe(false);
+    expect(
+      parseEnv({ ...valid, NEXT_PUBLIC_FEATURE_INVOICES: "true" }).NEXT_PUBLIC_FEATURE_INVOICES,
+    ).toBe(true);
+    for (const bad of ["yes", "1", "TRUE", "on"]) {
+      expect(() => parseEnv({ ...valid, NEXT_PUBLIC_FEATURE_INVOICES: bad }), bad).toThrow(
+        /FEATURE_INVOICES/,
+      );
+    }
+  });
+
   it("home delivery (#202): strict flag, off by default", () => {
     expect(parseEnv(valid).NEXT_PUBLIC_FEATURE_HOME_DELIVERY).toBe(false);
     expect(

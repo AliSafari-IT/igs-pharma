@@ -26,6 +26,7 @@ import {
   OrderMailRequested,
   PAYMENTS_ACTOR,
   type PaymentProvider,
+  RefundCompleted,
   RefundRequested,
   SIMULATED_OUTCOMES,
   UNPAID_ORDER_HOURS,
@@ -62,7 +63,7 @@ beforeAll(async () => {
   registerInventoryAudit(registerAuditAction);
   registerPricingAudit(registerAuditAction);
   registerAuditActions(registerAuditAction);
-  registerEvents(OrderMailRequested, RefundRequested);
+  registerEvents(OrderMailRequested, RefundRequested, RefundCompleted);
 });
 afterAll(async () => {
   await iso?.drop();

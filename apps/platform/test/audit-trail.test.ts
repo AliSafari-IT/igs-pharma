@@ -3,6 +3,7 @@ import { registerKernelAuditActions } from "@igs/kernel";
 import { registerAuditActions as catalog } from "@igs/module-catalog";
 import { registerAuditActions as identity } from "@igs/module-identity";
 import { registerAuditActions as inventory } from "@igs/module-inventory";
+import { registerAuditActions as invoicing } from "@igs/module-invoicing";
 import { registerAuditActions as orders } from "@igs/module-orders";
 import { registerAuditActions as pharmacy } from "@igs/module-pharmacy";
 import { registerAuditActions as pricing } from "@igs/module-pricing";
@@ -36,7 +37,16 @@ function recordedActions(): string[] {
     names.push(action);
   };
   registerKernelAuditActions(collect);
-  for (const register of [catalog, identity, inventory, orders, pharmacy, pricing, privacy]) {
+  for (const register of [
+    catalog,
+    identity,
+    inventory,
+    invoicing,
+    orders,
+    pharmacy,
+    pricing,
+    privacy,
+  ]) {
     register(collect);
   }
   return names;

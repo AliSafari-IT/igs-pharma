@@ -33,6 +33,16 @@ export const RefundRequested = defineEvent(
   z.object({ refundId: z.uuid(), orderId: z.uuid() }),
 );
 
+/**
+ * The money went back (`refunded`): what the invoicing module makes a credit note from
+ * (igs-pharma#309). Published in the transaction that records it. Ids only (D-020).
+ */
+export const RefundCompleted = defineEvent(
+  "orders.refund.completed",
+  1,
+  z.object({ refundId: z.uuid(), orderId: z.uuid() }),
+);
+
 /** Reasons staff choose; `pharmacist_rejected` comes with the review, `not_sellable` with its cancel. */
 export const STAFF_REFUND_REASONS = REFUND_REASONS.filter(
   (reason) => reason !== "pharmacist_rejected" && reason !== "not_sellable",
@@ -344,6 +354,7 @@ export const recordRefundStatus = command({
       },
     });
     if (status === "refunded") {
+      await ctx.outbox.publish(RefundCompleted, { refundId: refund.id, orderId: refund.orderId });
       await requestOrderMail(ctx, {
         orderId: refund.orderId,
         kind: "refund_completed",

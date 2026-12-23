@@ -20,9 +20,14 @@ export function parseListQuery(params: { q?: Raw; page?: Raw }): ListQuery {
   return { q, page };
 }
 
-/** The list's URL for `page`, keeping the search. */
-export const listHref = (path: string, q: string, page: number): string =>
-  `${path}?${new URLSearchParams({ ...(q ? { q } : {}), page: String(page) })}`;
+/** The list's URL for `page`, keeping the search and the list's own filters (`extra`). */
+export const listHref = (
+  path: string,
+  q: string,
+  page: number,
+  extra: Readonly<Record<string, string>> = {},
+): string =>
+  `${path}?${new URLSearchParams({ ...extra, ...(q ? { q } : {}), page: String(page) })}`;
 
 /** How many pages a list of `total` rows has (at least 1). */
 export const pageCount = (total: number, pageSize: number): number =>

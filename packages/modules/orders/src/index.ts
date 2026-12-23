@@ -82,6 +82,7 @@ export {
   type DeliveryAddressView,
   type CheckoutView,
   type OrderView,
+  type OrderAccess,
   type OwnOrderListItem,
   type OwnOrderPage,
   getCheckout,
@@ -173,6 +174,7 @@ export {
   stockShortWaiting,
 } from "./staff";
 export {
+  RefundCompleted,
   RefundRequested,
   type RefundForExecution,
   type RefundProvider,
@@ -203,3 +205,12 @@ export {
   recallEndGuard,
   requestRecallNotices,
 } from "./recalls";
+export {
+  type CompletedRefund,
+  type InvoiceRefusal,
+  type InvoiceSource,
+  assertOrderReadable,
+  findCompletedRefund,
+  listCompletedRefunds,
+  loadInvoiceSource,
+} from "./invoice-source";

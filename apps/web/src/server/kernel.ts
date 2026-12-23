@@ -20,6 +20,7 @@ import {
   requestSignInCode,
 } from "@igs/module-identity";
 import { registerAuditActions as registerInventoryAuditActions } from "@igs/module-inventory";
+import { registerAuditActions as registerInvoicingAuditActions } from "@igs/module-invoicing";
 import {
   OrderMailRequested,
   registerAuditActions as registerOrdersAuditActions,
@@ -77,6 +78,8 @@ export function ensureAuthConfigured(): void {
   // the cart and checkout (igs-pharma#116) audit their changes; the checkout holds stock through
   // inventory's reservation commands, which audit too
   registerOrdersAuditActions(registerAuditAction);
+  // an invoice a customer asks for on the order page (igs-pharma#309)
+  registerInvoicingAuditActions(registerAuditAction);
   registerPharmacyAuditActions(registerAuditAction);
   registerPromoAuditActions(registerAuditAction);
   registerInventoryAuditActions(registerAuditAction);

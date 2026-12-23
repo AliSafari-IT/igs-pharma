@@ -1,3 +1,4 @@
+import { getFeatureFlags } from "@igs/config/feature-flags";
 import { PERMISSIONS, type Permission } from "@igs/rbac";
 import { describe, expect, it } from "vitest";
 
@@ -33,6 +34,16 @@ describe("visibleNav", () => {
       "Admin: Data requests, Consents, Data breaches, Processing register, Staff, Customers, E-mails, Your account",
       "Settings: All settings, Delivery, Launch checklist",
     ]);
+  });
+
+  it("shows Finance only while invoices are switched on, to who may read them (#309)", () => {
+    const can = holding(PERMISSIONS.invoicing.read);
+    const on = { ...getFeatureFlags(), invoices: true };
+    expect(labels(visibleNav([], can, on))).toEqual(["Finance: Invoices", "Admin: Your account"]);
+    expect(labels(visibleNav([], can, { ...on, invoices: false }))).toEqual([
+      "Admin: Your account",
+    ]);
+    expect(labels(visibleNav([], holding(), on))).toEqual(["Admin: Your account"]);
   });
 
   it("leaves out an item without its permission, and a group with no item left", () => {

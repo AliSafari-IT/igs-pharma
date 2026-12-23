@@ -25,6 +25,7 @@
     "@igs/module-identity": "workspace:*",
     "@igs/module-inventory": "workspace:*",
     "@igs/module-orders": "workspace:*",
+    "@igs/module-invoicing": "workspace:*",
     "@igs/module-messaging": "workspace:*",
     "@igs/module-pharmacy": "workspace:*",
     "@igs/module-promo": "workspace:*",

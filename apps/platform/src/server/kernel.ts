@@ -20,6 +20,7 @@ import {
   configureRecallEndGuard,
   registerAuditActions as registerInventoryAuditActions,
 } from "@igs/module-inventory";
+import { registerAuditActions as registerInvoicingAuditActions } from "@igs/module-invoicing";
 import {
   CampaignQueued,
   registerAuditActions as registerMessagingAuditActions,
@@ -77,6 +78,7 @@ export function ensureAuthConfigured(): void {
   registerCatalogAuditActions(registerAuditAction);
   registerInventoryAuditActions(registerAuditAction);
   registerOrdersAuditActions(registerAuditAction);
+  registerInvoicingAuditActions(registerAuditAction);
   registerPharmacyAuditActions(registerAuditAction);
   registerPromoAuditActions(registerAuditAction);
   registerPricingAuditActions(registerAuditAction);

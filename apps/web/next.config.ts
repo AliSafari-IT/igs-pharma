@@ -11,7 +11,8 @@ const config: NextConfig = {
   // pg and @simplewebauthn/server: customer sign-in with @asafarim/app-auth (CUSTOMER_AUTH_MODE=app-auth).
   // Bundled, @simplewebauthn/server's @peculiar/x509 loses its `reflect-metadata` side-effect import
   // ("tsyringe requires a reflect polyfill"); loaded by Node from node_modules it keeps it.
-  serverExternalPackages: ["pino", "thread-stream", "pg", "@simplewebauthn/server"],
+  // pdfkit (invoices, igs-pharma#309): loaded by Node from node_modules, like the ones above
+  serverExternalPackages: ["pino", "thread-stream", "pg", "@simplewebauthn/server", "pdfkit"],
 
   // HTML responses get the full policy (CSP nonce, HSTS, …) from src/proxy.ts (T-011). This only
   // covers what the proxy matcher skips (_next/static, files with an extension).

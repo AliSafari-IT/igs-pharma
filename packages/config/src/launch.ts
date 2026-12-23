@@ -77,10 +77,11 @@ export interface LaunchDecisions {
   readonly deliveryVatRate: "to-confirm" | "confirmed";
   /**
    * 6.2: how online orders are invoiced. `outside-the-shop`: the accountant's or Officinall's
-   * software issues them. If the shop must issue them, that is a new work package (invoices are not
-   * built, board question O-4) and its value is added with it.
+   * software issues them. `shop-on-request`: the shop issues one when a customer asks (igs-pharma#309);
+   * the accountant confirmed it with its number series, the PDF's mentions and how the other sales are
+   * recorded. It also needs `NEXT_PUBLIC_FEATURE_INVOICES` on.
    */
-  readonly invoicing: "undecided" | "outside-the-shop";
+  readonly invoicing: "undecided" | "outside-the-shop" | "shop-on-request";
 }
 
 export const LAUNCH_DECISIONS: LaunchDecisions = {
@@ -145,6 +146,7 @@ export interface StorefrontFacts {
   readonly flags: {
     readonly cart: boolean;
     readonly homeDelivery: boolean;
+    readonly invoices: boolean;
     readonly euCommonLogo: boolean;
   };
   readonly mollieKey: MollieKeyKind;
@@ -205,13 +207,13 @@ export function storefrontLaunchFacts(): StorefrontFacts {
     : /^test_[A-Za-z0-9]{20,}$/.test(key)
       ? "test"
       : "none";
-  const { cart, homeDelivery, euCommonLogo } = getFeatureFlags();
+  const { cart, homeDelivery, euCommonLogo, invoices } = getFeatureFlags();
   const stage =
     env.DEPLOY_STAGE === "staging" || env.DEPLOY_STAGE === "production"
       ? env.DEPLOY_STAGE
       : undefined;
   return {
-    flags: { cart, homeDelivery, euCommonLogo },
+    flags: { cart, homeDelivery, euCommonLogo, invoices },
     mollieKey,
     storefrontUrlSet: (env.STOREFRONT_URL?.trim() ?? "") !== "",
     stage,
@@ -464,14 +466,23 @@ export function launchReadiness(facts: LaunchFacts): LaunchReadiness {
         ? "Confirmed by the accountant."
         : "The accountant has not confirmed the 21 % VAT on the delivery fee yet.",
   );
+  const shopInvoices = d.invoicing === "shop-on-request";
+  // the switch must say the same as the decision (seen by the storefront's process only)
+  const invoicesMatch = !sf || sf.flags.invoices === shopInvoices;
   add(
     "invoices",
     "6.2",
     "How online orders are invoiced",
-    d.invoicing === "undecided" ? "missing" : "ok",
+    d.invoicing === "undecided" || !invoicesMatch ? "missing" : "ok",
     d.invoicing === "undecided"
       ? "Not decided yet who issues invoices for online orders, and in which numbering series."
-      : "Invoices are issued outside the shop.",
+      : !invoicesMatch
+        ? shopInvoices
+          ? "The shop issues invoices on request, but NEXT_PUBLIC_FEATURE_INVOICES is off."
+          : "Invoices are issued outside the shop, but NEXT_PUBLIC_FEATURE_INVOICES is on."
+        : shopInvoices
+          ? "The shop issues an invoice when a customer asks for one."
+          : "Invoices are issued outside the shop.",
   );
 
   // 7.1

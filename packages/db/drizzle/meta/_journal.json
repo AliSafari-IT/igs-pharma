@@ -967,6 +967,34 @@
       "when": 1798063847004,
       "tag": "0137_identity_terms_acceptances_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798065341102,
+      "tag": "0138_invoicing",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798065342570,
+      "tag": "0139_invoicing_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798065344030,
+      "tag": "0140_invoicing_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798065345318,
+      "tag": "0141_rbac_seed_invoicing",
+      "breakpoints": true
     }
   ]
 }

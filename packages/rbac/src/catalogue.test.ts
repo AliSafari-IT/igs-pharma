@@ -40,6 +40,8 @@ describe("hasPermission (code catalogue installed)", () => {
     "inventory.availability.read",
     "inventory.stock.manage",
     "inventory.stock.read",
+    "invoicing.issue",
+    "invoicing.read",
     "messaging.campaigns.send",
     "messaging.read",
     "messaging.templates.manage",

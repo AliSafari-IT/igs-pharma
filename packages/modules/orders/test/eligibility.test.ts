@@ -24,6 +24,7 @@ import {
   OrderMailRequested,
   type PaymentProvider,
   type ProviderPaymentView,
+  RefundCompleted,
   RefundRequested,
   advanceOrder,
   cancelNotSellableOrder,
@@ -48,7 +49,7 @@ beforeAll(async () => {
   registerInventoryAudit(registerAuditAction);
   registerPricingAudit(registerAuditAction);
   registerAuditActions(registerAuditAction);
-  registerEvents(RefundRequested, OrderMailRequested);
+  registerEvents(RefundRequested, RefundCompleted, OrderMailRequested);
 });
 afterAll(async () => {
   await iso?.drop();

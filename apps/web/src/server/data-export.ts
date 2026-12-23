@@ -1,5 +1,6 @@
 import type { Actor } from "@igs/kernel";
 import { getOwnAccount, getOwnDetails, getOwnTermsAcceptances } from "@igs/module-identity";
+import { type InvoiceDocument, getOrderDocument, getOrderInvoicing } from "@igs/module-invoicing";
 import { type OrderView, getOrder, listOwnOrders } from "@igs/module-orders";
 import { getOwnConsents, listOwnDsr } from "@igs/module-privacy";
 
@@ -15,7 +16,7 @@ const PAGE = 50;
 
 export const EXPORT_FORMAT = "igs-pharma.account-export.v1";
 
-const order = (o: OrderView) => ({
+const order = (o: OrderView, invoices: readonly InvoiceDocument[]) => ({
   reference: o.reference,
   placedAt: o.createdAt.toISOString(),
   status: o.status,
@@ -31,6 +32,15 @@ const order = (o: OrderView) => ({
     quantity: line.quantity,
     unitPriceCents: line.unitPriceCents,
     lineTotalCents: line.lineTotalCents,
+  })),
+  // invoices on request and their credit notes (igs-pharma#309), with the name and address on them
+  invoices: invoices.map((document) => ({
+    type: document.type,
+    number: document.reference,
+    issuedOn: document.issuedOn,
+    buyer: document.buyer,
+    totalCents: document.totalCents,
+    vatCents: document.vatCents,
   })),
 });
 
@@ -51,9 +61,13 @@ export async function buildAccountExport(actor: Actor, now: Date = new Date()) {
     orderIds.push(...result.items.map((item) => item.orderId));
     if (result.items.length < PAGE) break;
   }
-  const orders: OrderView[] = [];
+  const orders: ReturnType<typeof order>[] = [];
   for (const orderId of orderIds.slice(0, MAX_ORDERS)) {
-    orders.push(await getOrder({ orderId }, actor));
+    const invoices: InvoiceDocument[] = [];
+    for (const { documentId } of (await getOrderInvoicing({ orderId }, actor)).documents) {
+      invoices.push(await getOrderDocument({ orderId, documentId }, actor));
+    }
+    orders.push(order(await getOrder({ orderId }, actor), invoices));
   }
 
   return {
@@ -82,7 +96,7 @@ export async function buildAccountExport(actor: Actor, now: Date = new Date()) {
       language: acceptance.locale,
       at: acceptance.acceptedAt.toISOString(),
     })),
-    orders: orders.map(order),
+    orders,
     ordersOmitted: Math.max(0, total - orders.length),
     consents: consents.history.map((event) => ({
       purpose: event.purpose,
