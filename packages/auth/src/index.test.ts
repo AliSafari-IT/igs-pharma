@@ -84,11 +84,20 @@ describe("customer instance (#114)", () => {
     expect(getDb).not.toHaveBeenCalled();
   });
 
+  it("getCustomerAuth() refuses to start when nothing saves the accepted terms (#305)", async () => {
+    configured();
+    process.env.STOREFRONT_URL = "http://localhost:3000";
+    const { configureCustomerAuth, getCustomerAuth } = await import("./index");
+    configureCustomerAuth({ requestMail: async () => {} });
+    expect(() => getCustomerAuth()).toThrow(/onTermsAccepted/);
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
   it("getCustomerAuth() refuses to start without STOREFRONT_URL", async () => {
     configured();
     Reflect.deleteProperty(process.env, "STOREFRONT_URL");
     const { configureCustomerAuth, getCustomerAuth } = await import("./index");
-    configureCustomerAuth({ requestMail: async () => {} });
+    configureCustomerAuth({ requestMail: async () => {}, onTermsAccepted: async () => {} });
     expect(() => getCustomerAuth()).toThrow(/STOREFRONT_URL/);
     expect(getDb).not.toHaveBeenCalled();
   });

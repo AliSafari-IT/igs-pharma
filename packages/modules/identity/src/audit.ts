@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MAIL_TEMPLATES } from "./schema";
+import { MAIL_TEMPLATES, USER_LOCALES } from "./schema";
 
 /** Audit actions recorded by the identity commands (`<domain>.<noun>.<verb>`). */
 export const IDENTITY_AUDIT = {
@@ -32,6 +32,8 @@ export const IDENTITY_AUDIT = {
   addressSaved: "identity.address.saved",
   addressPrimarySet: "identity.address.primary_set",
   addressRemoved: "identity.address.removed",
+  // igs-pharma#305: a customer accepted the terms and conditions
+  termsAccepted: "identity.terms.accepted",
 } as const;
 
 const roleChange = z.object({
@@ -61,6 +63,13 @@ const addressSaved = z.object({
   locationChanged: z.boolean(),
 });
 const addressChanged = z.object({ userId: z.uuid(), addressId: z.uuid() });
+const termsAccepted = z.object({
+  userId: z.uuid(),
+  termsVersion: z.number().int().nullable(),
+  locale: z.enum(USER_LOCALES),
+  // the customer had an acceptance already: nothing was added
+  repeated: z.boolean(),
+});
 const bootstrapped = z.object({ userId: z.uuid(), roleKey: z.string() });
 const customerLinked = z.object({ userId: z.uuid(), created: z.boolean() });
 // field intake: identifiers and flags only, never the address or the note (D-028)
@@ -108,4 +117,5 @@ export function registerAuditActions(register: RegisterAuditAction): void {
   register(IDENTITY_AUDIT.addressSaved, addressSaved);
   register(IDENTITY_AUDIT.addressPrimarySet, addressChanged);
   register(IDENTITY_AUDIT.addressRemoved, addressChanged);
+  register(IDENTITY_AUDIT.termsAccepted, termsAccepted);
 }

@@ -767,7 +767,7 @@ export const en: HelpCopy = {
           type: "steps",
           items: [
             "Click **Sign in** at the top, then **Create one**.",
-            "Enter your name, e-mail address and a password (a few words in a row is easy to remember).",
+            "Enter your name, e-mail address and a password (a few words in a row is easy to remember), and agree to the terms.",
             "Open the e-mail we send you and click the link to confirm your address.",
             "Sign in: your account is ready.",
           ],
@@ -777,7 +777,7 @@ export const en: HelpCopy = {
           type: "steps",
           items: [
             "Click **Sign in** at the top, then create an account.",
-            "Enter your e-mail address. We send you a 6-digit code.",
+            "Agree to the terms and enter your e-mail address. We send you a 6-digit code.",
             "Type the code to confirm your address.",
             "Add a **passkey** if you like: next time you sign in with your fingerprint, face or screen lock.",
           ],

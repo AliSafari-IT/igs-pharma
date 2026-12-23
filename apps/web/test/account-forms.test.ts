@@ -15,6 +15,7 @@ import {
   resetToken,
   signInFailure,
   signUpFieldFailure,
+  termsError,
   verifyOutcome,
 } from "../src/lib/account-forms";
 
@@ -48,6 +49,20 @@ describe("field checks", () => {
     expect(passwordError("four words in a row", MIN)).toBeNull();
     expect(passwordError("a".repeat(PASSWORD_MAX), MIN)).toBeNull();
     expect(passwordError("a".repeat(PASSWORD_MAX + 1), MIN)).toBe("passwordTooLong");
+  });
+});
+
+describe("the terms (igs-pharma#305)", () => {
+  it("must be ticked", () => {
+    expect(termsError(false)).toBe("termsRequired");
+    expect(termsError(true)).toBeNull();
+  });
+
+  it("a sign-up the server refused for the terms lands on the checkbox", () => {
+    expect(signUpFieldFailure({ status: 400, code: "TERMS_NOT_ACCEPTED" })).toEqual({
+      field: "terms",
+      key: "termsRequired",
+    });
   });
 });
 

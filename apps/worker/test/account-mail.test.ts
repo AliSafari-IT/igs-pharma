@@ -25,6 +25,9 @@ let iso: IsolatedDatabase;
 let customerAuth: ReturnType<typeof createCustomerAuth>;
 const sentMessages: Parameters<MailTransport["sendMail"]>[0][] = [];
 
+/** What the sign-up form adds: the terms are ticked (igs-pharma#305). */
+const TERMS = { acceptTerms: true, termsLocale: "nl" };
+
 beforeAll(async () => {
   iso = await createIsolatedDatabase();
   await loadRbacCatalogue(iso.db);
@@ -39,6 +42,7 @@ beforeAll(async () => {
     requestMail: async (input) => {
       await requestMail(input, actors.system({ id: "better-auth", roles: ["system_auth"] }));
     },
+    onTermsAccepted: async () => {},
   });
 }, 180_000);
 afterAll(async () => {
@@ -82,7 +86,12 @@ async function runWorker() {
 describe("account mail, end to end", () => {
   it("sign-up → verification mail → link → verified → sign-in", async () => {
     const email = "chain@example.test";
-    const signUp = await call("/sign-up/email", { email, password: PASSWORD, name: "An Peeters" });
+    const signUp = await call("/sign-up/email", {
+      email,
+      password: PASSWORD,
+      name: "An Peeters",
+      ...TERMS,
+    });
     expect(signUp.status).toBe(200);
     expect(sentMessages).toEqual([]); // nothing is sent inside the request (D-019)
 
@@ -120,7 +129,12 @@ describe("account mail, end to end", () => {
 
   it("the worker running twice over the same events sends the mail once", async () => {
     const before = sentMessages.length;
-    await call("/sign-up/email", { email: "twice@example.test", password: PASSWORD, name: "Bo" });
+    await call("/sign-up/email", {
+      email: "twice@example.test",
+      password: PASSWORD,
+      name: "Bo",
+      ...TERMS,
+    });
     const [event] = await iso.sql<{ id: string; payload: unknown }[]>`
       SELECT id, payload FROM system.outbox WHERE topic = ${MailRequested.topic}
       AND published_at IS NULL ORDER BY created_at DESC LIMIT 1`;
@@ -146,7 +160,12 @@ describe("account mail, end to end", () => {
   });
 
   it("a second sign-up with the same address sends the 'you already have an account' notice", async () => {
-    await call("/sign-up/email", { email: "chain@example.test", password: PASSWORD, name: "Else" });
+    await call("/sign-up/email", {
+      email: "chain@example.test",
+      password: PASSWORD,
+      name: "Else",
+      ...TERMS,
+    });
     const before = sentMessages.length;
     await runWorker();
     expect(sentMessages.length - before).toBe(1);

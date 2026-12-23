@@ -946,6 +946,27 @@
       "when": 1798063302063,
       "tag": "0134_orders_terms_version_fixed",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798063843812,
+      "tag": "0135_identity_terms_acceptances",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798063845442,
+      "tag": "0136_identity_terms_acceptances_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798063847004,
+      "tag": "0137_identity_terms_acceptances_grants",
+      "breakpoints": true
     }
   ]
 }

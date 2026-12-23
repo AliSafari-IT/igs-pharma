@@ -14,6 +14,7 @@ import {
   applySecurityEvent,
   ensureRbacCatalogue,
   linkAppAuthCustomer,
+  recordTermsAcceptance,
   registerAuditActions as registerIdentityAuditActions,
   requestMail,
   requestSignInCode,
@@ -23,7 +24,10 @@ import {
   OrderMailRequested,
   registerAuditActions as registerOrdersAuditActions,
 } from "@igs/module-orders";
-import { registerAuditActions as registerPharmacyAuditActions } from "@igs/module-pharmacy";
+import {
+  getPublicLegalText,
+  registerAuditActions as registerPharmacyAuditActions,
+} from "@igs/module-pharmacy";
 import { registerAuditActions as registerPrivacyAuditActions } from "@igs/module-privacy";
 import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { configureStorefront } from "@igs/module-storefront";
@@ -97,6 +101,24 @@ export function ensureAuthConfigured(): void {
     requestMail: async (input) => {
       await ensureRbacCatalogue();
       await requestMail(input, AUTH_HOOK_ACTOR);
+    },
+    // igs-pharma#305: the proof that a new customer accepted the terms, with the version published NOW.
+    // The account exists already, so a failure is logged, not thrown: `requireCustomer` asks a
+    // customer without a saved acceptance again.
+    onTermsAccepted: async ({ userId, locale }) => {
+      try {
+        await ensureRbacCatalogue();
+        const { version } = await getPublicLegalText(
+          { document: "terms", locale },
+          AUTH_HOOK_ACTOR,
+        );
+        await recordTermsAcceptance({ userId, termsVersion: version, locale }, AUTH_HOOK_ACTOR);
+      } catch (error) {
+        logger.error(
+          { event: "identity.terms_acceptance_failed", userId, err: error },
+          "identity.terms_acceptance_failed",
+        );
+      }
     },
     // CUSTOMER_AUTH_MODE=app-auth: the sign-in code leaves through the outbox like every other
     // mail (D-019); app-auth counts it as sent once it is queued

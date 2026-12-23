@@ -106,6 +106,7 @@ describe("staff client address (X-Forwarded-For)", () => {
       secret: SECRET,
       baseURL: STOREFRONT,
       requestMail: async () => {},
+      onTermsAccepted: async () => {},
     });
     expect(customer.options.advanced?.ipAddress).toBe(CLIENT_IP_FROM_EDGE);
   });
@@ -191,6 +192,7 @@ describe("staff sessions only", () => {
       secret: SECRET,
       baseURL: STOREFRONT,
       requestMail: async () => {},
+      onTermsAccepted: async () => {},
     });
     const email = `customer-${crypto.randomUUID()}@example.test`;
     const [user] = await iso.db

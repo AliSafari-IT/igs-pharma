@@ -549,3 +549,28 @@ export const customerAddresses = identity.table(
     ),
   ],
 );
+
+/**
+ * Proof that a customer accepted the terms and conditions (igs-pharma#305): who, which published
+ * version, in which language and when. Append-only (triggers of migration 0136): a row is never
+ * changed or deleted. `terms_version` is looked up by the server; NULL while only the built-in draft
+ * existed. Not a consent (those can be withdrawn and live in `privacy.consent_events`): the account
+ * is a contract.
+ */
+export const termsAcceptances = identity.table(
+  "terms_acceptances",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "restrict" }),
+    termsVersion: integer("terms_version"),
+    locale: text("locale").$type<UserLocale>().notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (t) => [
+    index("terms_acceptances_user_id_idx").on(t.userId),
+    check("terms_acceptances_version_check", sql`${t.termsVersion} >= 1`),
+    check("terms_acceptances_locale_check", oneOf("locale", USER_LOCALES)),
+  ],
+);

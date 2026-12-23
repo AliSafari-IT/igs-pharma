@@ -62,6 +62,12 @@ export {
 } from "./field-intake";
 export { type OwnAccount, getOwnAccount, updateOwnProfile } from "./self";
 export {
+  type TermsAcceptance,
+  acceptOwnTerms,
+  getOwnTermsAcceptances,
+  recordTermsAcceptance,
+} from "./terms";
+export {
   ADDRESS_FIELDS,
   DETAILS_BANNER_SNOOZE_MS,
   type AddressField,

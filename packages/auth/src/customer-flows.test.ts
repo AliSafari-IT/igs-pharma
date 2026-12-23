@@ -6,7 +6,7 @@ import { identitySchema, loadRbacCatalogue } from "@igs/module-identity";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { type RequestMail, createCustomerAuth } from "./customer";
+import { type OnTermsAccepted, type RequestMail, createCustomerAuth } from "./customer";
 import {
   FreshSessionRequiredError,
   createStaffAuth,
@@ -20,10 +20,14 @@ const PLATFORM = "http://localhost:3001";
 const SECRET = "test-secret-test-secret-test-secret-0123";
 const PASSWORD = "correct horse battery staple";
 
+/** What the sign-up form adds once the terms are ticked (#305). */
+const TERMS = { acceptTerms: true, termsLocale: "fr" };
+
 let iso: IsolatedDatabase;
 let customerAuth: ReturnType<typeof createCustomerAuth>;
 let staffAuth: ReturnType<typeof createStaffAuth>;
 let mails: Parameters<RequestMail>[0][] = [];
+let accepted: Parameters<OnTermsAccepted>[0][] = [];
 
 const requestMail: RequestMail = async (input) => {
   mails.push(input);
@@ -37,6 +41,9 @@ beforeAll(async () => {
     secret: SECRET,
     baseURL: STOREFRONT,
     requestMail,
+    onTermsAccepted: async (input) => {
+      accepted.push(input);
+    },
   });
   staffAuth = createStaffAuth({
     db: iso.db,
@@ -50,6 +57,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   mails = [];
+  accepted = [];
   await iso.db.delete(rateLimits);
 });
 
@@ -95,7 +103,7 @@ let nextEmail = 1;
 const newEmail = () => `customer${nextEmail++}@example.test`;
 
 async function signUp(b: ReturnType<typeof customerBrowser>, email: string, password = PASSWORD) {
-  return b.call("/sign-up/email", { email, password, name: "Test Customer" });
+  return b.call("/sign-up/email", { email, password, name: "Test Customer", ...TERMS });
 }
 
 /** Sign-up and the verification link of the mail it asked for. */
@@ -161,6 +169,7 @@ describe("customer sign-up (#114)", () => {
       email,
       password: PASSWORD,
       name: "Sneaky",
+      ...TERMS,
       kind: "staff",
       status: "suspended",
     });
@@ -185,6 +194,50 @@ describe("customer sign-up (#114)", () => {
     expect(mails).toHaveLength(1);
     expect(mails[0]).toMatchObject({ userId: rows[0]?.id, template: "account_exists" });
     expect(mails[0]?.url).toBeUndefined();
+  });
+
+  it("refuses a sign-up that did not accept the terms, the same for a new and a known e-mail (#305)", async () => {
+    const known = newEmail();
+    await signUp(customerBrowser(), known);
+    mails = [];
+    accepted = [];
+    const email = newEmail();
+    const refusals = [];
+    for (const [i, extra] of [
+      {},
+      { acceptTerms: false, termsLocale: "nl" },
+      { acceptTerms: "true", termsLocale: "nl" },
+      { acceptTerms: true },
+      { acceptTerms: true, termsLocale: "es" },
+    ].entries()) {
+      for (const address of [email, known]) {
+        refusals.push(
+          await customerBrowser(`203.0.113.${50 + i}`).call("/sign-up/email", {
+            email: address,
+            password: PASSWORD,
+            name: "Test Customer",
+            ...extra,
+          }),
+        );
+      }
+    }
+    for (const refusal of refusals) {
+      expect(refusal.status).toBe(400);
+      expect(refusal.json).toEqual(refusals[0]?.json);
+      expect(refusal.json?.["code"]).toBe("TERMS_NOT_ACCEPTED");
+    }
+    expect(await iso.db.select().from(users).where(eq(users.email, email))).toEqual([]);
+    expect(mails).toEqual([]);
+    expect(accepted).toEqual([]);
+  });
+
+  it("hands over one acceptance per new account, and none for an existing e-mail (#305)", async () => {
+    const email = newEmail();
+    await signUp(customerBrowser(), email);
+    const [user] = await iso.db.select().from(users).where(eq(users.email, email));
+    expect(accepted).toEqual([{ userId: user?.id, locale: "fr" }]);
+    await signUp(customerBrowser(), email);
+    expect(accepted).toHaveLength(1);
   });
 
   it("a password reset request answers the same for an unknown e-mail and sends nothing", async () => {
@@ -287,6 +340,7 @@ describe("the two kinds stay apart (D-044)", () => {
       email: staff.email,
       password: PASSWORD,
       name: "Someone",
+      ...TERMS,
     });
     expect(signUp.status).toBe(200);
     expect(mails).toEqual([]);

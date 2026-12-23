@@ -33,6 +33,7 @@ import {
   CUSTOMER_FRESH_MS,
   type CustomerAuth,
   type OnEmailVerified,
+  type OnTermsAccepted,
   type RequestMail,
   createCustomerAuth,
 } from "./customer";
@@ -499,7 +500,9 @@ export {
   type CustomerAuth,
   type CustomerAuthDeps,
   type OnEmailVerified,
+  type OnTermsAccepted,
   type RequestMail,
+  TERMS_NOT_ACCEPTED,
   createCustomerAuth,
 } from "./customer";
 
@@ -529,6 +532,7 @@ export type LinkCustomer = (input: {
 }) => Promise<"created" | "confirmed" | "existing" | "not_customer" | "refused">;
 
 let requestMail: RequestMail | undefined;
+let onTermsAccepted: OnTermsAccepted | undefined;
 let onEmailVerified: OnEmailVerified | undefined;
 let requestSignInCode: RequestSignInCode | undefined;
 let linkCustomer: LinkCustomer | undefined;
@@ -536,11 +540,13 @@ let linkCustomer: LinkCustomer | undefined;
 /**
  * Composition root hook for the storefront (like `configureAuth`): the callback that turns a mail
  * request into the `identity.mail.request` command. `getCustomerAuth()` refuses to start without it,
- * so a verification or reset mail can never be silently dropped. `onEmailVerified` answers a
+ * so a verification or reset mail can never be silently dropped, nor without `onTermsAccepted`, which
+ * saves the proof that a new customer accepted the terms (igs-pharma#305). `onEmailVerified` answers a
  * field-intake invitation to the confirmed address.
  */
 export function configureCustomerAuth(options: {
   requestMail: RequestMail;
+  onTermsAccepted?: OnTermsAccepted;
   onEmailVerified?: OnEmailVerified;
   /** `CUSTOMER_AUTH_MODE=app-auth`: queues a sign-in code mail (`identity.mail.sign_in_code`). */
   requestSignInCode?: RequestSignInCode;
@@ -548,6 +554,7 @@ export function configureCustomerAuth(options: {
   linkCustomer?: LinkCustomer;
 }): void {
   requestMail = options.requestMail;
+  onTermsAccepted = options.onTermsAccepted;
   onEmailVerified = options.onEmailVerified;
   requestSignInCode = options.requestSignInCode;
   linkCustomer = options.linkCustomer;
@@ -565,6 +572,9 @@ export function getCustomerAuth(): CustomerAuth {
     if (!requestMail) {
       throw new Error("auth.not_configured: call configureCustomerAuth({ requestMail }) first");
     }
+    if (!onTermsAccepted) {
+      throw new Error("auth.not_configured: call configureCustomerAuth({ onTermsAccepted }) first");
+    }
     if (!env.STOREFRONT_URL) {
       throw new Error("auth.not_configured: STOREFRONT_URL is not set");
     }
@@ -573,6 +583,7 @@ export function getCustomerAuth(): CustomerAuth {
       secret: env.AUTH_SECRET,
       baseURL: env.STOREFRONT_URL,
       requestMail,
+      onTermsAccepted,
       ...(onEmailVerified ? { onEmailVerified } : {}),
     });
   }
