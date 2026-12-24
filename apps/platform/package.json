@@ -33,7 +33,7 @@
     "@igs/shipping": "workspace:*",
     "@igs/time": "workspace:*",
     "@igs/ui": "workspace:*",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "pino": "9.5.0",
     "react": "19.2.8",
     "react-dom": "19.2.8"
