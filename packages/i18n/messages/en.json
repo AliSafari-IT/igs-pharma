@@ -530,7 +530,20 @@
     "invalid": "Use letters and numbers from the Latin alphabet, without line breaks.",
     "failureNotPossible": "We can't make an invoice for this order: it is not paid, or it was refunded.",
     "failureNotReady": "We can't make invoices right now. Please contact the pharmacy.",
-    "failureGeneric": "That didn't work. Please try again."
+    "failureGeneric": "That didn't work. Please try again.",
+    "introCompanies": "We make a PDF invoice. A Belgian company also gets it through Peppol, in its accounting software.",
+    "finalCompanies": "An invoice can't be changed afterwards, also not from a private person to a company. Please check all the details.",
+    "kind": "Who is the invoice for?",
+    "kindPrivate": "For a private person",
+    "kindCompany": "For a Belgian company",
+    "nameOrCompany": "Name or company name",
+    "vatNumber": "Company number",
+    "vatNumberHint": "10 digits, for example 0123.456.749",
+    "companyNameRequired": "Enter the name of the company.",
+    "vatNumberInvalid": "Enter a valid Belgian company number: 10 digits.",
+    "countryCompany": "Here we can only make invoices for Belgian companies. For a company in another country, please contact the pharmacy.",
+    "peppolSent": "Sent through Peppol",
+    "peppolWaiting": "Not sent through Peppol yet"
   },
   "testPayment": {
     "title": "Test payment",

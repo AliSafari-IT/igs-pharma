@@ -67,6 +67,7 @@ const entryPoint = (
           "mail",
           "payments",
           "shipping",
+          "peppol",
           "app",
         ],
         allow: "**",
@@ -115,6 +116,8 @@ export default [
         // the Sendcloud client (igs-pharma#202, D-019): labels and tracking from the worker, the label
         // PDF from a back-office route handler; never from a module
         { type: "shipping", pattern: "packages/shipping" },
+        // the Peppol Access Point (igs-pharma#311, D-019): companies' e-invoices, from the worker only
+        { type: "peppol", pattern: "packages/peppol" },
         // must come before the generic packages entries: packages/modules/<name>
         { type: "module", pattern: "packages/modules/*", capture: ["module"] },
         ...infra.map((name) => ({ type: name, pattern: `packages/${name}` })),
@@ -153,6 +156,9 @@ export default [
               allow: ["shipping"],
             },
             { from: "shipping", allow: [] },
+            // the one app that sends e-invoices
+            { from: [["app", { app: "worker" }]], allow: ["peppol"] },
+            { from: "peppol", allow: [] },
             // the read model: kernel + rbac + the modules it composes; no module imports it back
             {
               from: "storefront-module",

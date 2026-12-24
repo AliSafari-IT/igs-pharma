@@ -10,6 +10,7 @@ import { CITY_MAX, NAME_MAX, STREET_MAX } from "../../lib/checkout-area";
 import {
   INVOICE_COUNTRIES,
   INVOICE_FIELDS,
+  INVOICE_KINDS,
   type InvoiceField,
   type InvoiceState,
 } from "../../lib/invoice-area";
@@ -19,6 +20,8 @@ interface Props {
   readonly locale: ContentLocale;
   readonly orderId: string;
   readonly statusToken: string | null;
+  /** Whether a company can ask for one too: its invoice goes over Peppol (#311). */
+  readonly companies: boolean;
   /** What the form opens with: the order's address, and the account's name for a signed-in customer. */
   readonly initial: InvoiceState;
 }
@@ -28,9 +31,10 @@ const idOf = (field: InvoiceField) => `invoice-${field}`;
 /**
  * "Ask for an invoice" (igs-pharma#309): folded away until the customer wants one, and working
  * without JavaScript (a `details` element around a plain form post). An invoice can't be changed
- * afterwards, which the text says before the button.
+ * afterwards, which the text says before the button. The company number shows once "For a company" is
+ * chosen: by style alone, so that works without JavaScript too.
  */
-export function InvoiceForm({ locale, orderId, statusToken, initial }: Props) {
+export function InvoiceForm({ locale, orderId, statusToken, companies, initial }: Props) {
   const t = useTranslations("invoice");
   const [state, action, pending] = useActionState(requestInvoiceAction, initial);
   const message = (field: InvoiceField) => {
@@ -50,13 +54,13 @@ export function InvoiceForm({ locale, orderId, statusToken, initial }: Props) {
       <form
         action={action}
         noValidate
-        className="mt-3 flex max-w-xl flex-col gap-4"
+        className="group/invoice mt-3 flex max-w-xl flex-col gap-4"
         data-testid="invoice-form"
       >
         <input type="hidden" name="locale" value={locale} />
         <input type="hidden" name="orderId" value={orderId} />
         {statusToken ? <input type="hidden" name="t" value={statusToken} /> : null}
-        <p>{t("intro")}</p>
+        <p>{t(companies ? "introCompanies" : "intro")}</p>
         <ErrorSummary title={t("errorSummary")} items={items} />
         {state.failure ? (
           <Alert
@@ -66,11 +70,42 @@ export function InvoiceForm({ locale, orderId, statusToken, initial }: Props) {
             data-testid="invoice-failure"
           />
         ) : null}
+        {companies ? (
+          <fieldset key={state.values.kind} className="flex flex-col gap-2">
+            <legend className="mb-1 font-semibold">{t("kind")}</legend>
+            {INVOICE_KINDS.map((kind) => (
+              <label key={kind} className="flex min-h-[44px] cursor-pointer items-center gap-3">
+                <input
+                  type="radio"
+                  name="kind"
+                  value={kind}
+                  defaultChecked={state.values.kind === kind}
+                  className="size-5 accent-[var(--color-primary)]"
+                />
+                {t(kind === "company" ? "kindCompany" : "kindPrivate")}
+              </label>
+            ))}
+          </fieldset>
+        ) : null}
+        {companies ? (
+          <div className="hidden group-has-[input[value=company]:checked]/invoice:block">
+            <TextField
+              id={idOf("vatNumber")}
+              name="vatNumber"
+              label={t("vatNumber")}
+              hint={t("vatNumberHint")}
+              required
+              maxLength={20}
+              defaultValue={state.values.vatNumber}
+              error={message("vatNumber")}
+            />
+          </div>
+        ) : null}
         <TextField
           id={idOf("name")}
           name="name"
-          label={t("name")}
-          autoComplete="name"
+          label={t(companies ? "nameOrCompany" : "name")}
+          autoComplete={companies ? "off" : "name"}
           required
           maxLength={NAME_MAX}
           defaultValue={state.values.name}
@@ -129,7 +164,9 @@ export function InvoiceForm({ locale, orderId, statusToken, initial }: Props) {
           </Select>
           {state.errors.country ? <p className="text-sm">{message("country")}</p> : null}
         </div>
-        <p className="text-sm text-[var(--color-text-subtle)]">{t("final")}</p>
+        <p className="text-sm text-[var(--color-text-subtle)]">
+          {t(companies ? "finalCompanies" : "final")}
+        </p>
         <div>
           <Button type="submit" loading={pending}>
             {t("submit")}

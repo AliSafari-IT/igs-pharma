@@ -1,6 +1,8 @@
+import { normalizeBelgianVat } from "@igs/config";
+
 import { PRINTABLE_RANGES } from "./pdf-fonts";
 
-/** Rules of the invoicing module (igs-pharma#309), free of I/O. */
+/** Rules of the invoicing module (igs-pharma#309, companies #311), free of I/O. */
 
 export const DOCUMENT_TYPES = ["invoice", "credit_note"] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
@@ -54,23 +56,42 @@ export function isPrintable(text: string): boolean {
 export const printable = (text: string): string =>
   [...text.normalize("NFC")].map((ch) => (isPrintable(ch) ? ch : "?")).join("");
 
-/** Who the invoice is made out to: a consumer (no company, no VAT number: those need Peppol). */
+/** Who an invoice is for: a private person, or a Belgian company, whose invoice goes over Peppol. */
+export const BUYER_KINDS = ["private", "company"] as const;
+export type BuyerKind = (typeof BUYER_KINDS)[number];
+
+/** Who the invoice is made out to; `name` is the company's name when there is a `vatNumber`. */
 export interface Buyer {
   readonly name: string;
   readonly street: string;
   readonly postalCode: string;
   readonly city: string;
   readonly country: BuyerCountry;
+  /** `BE 0123.456.789` for a company, `null` for a private person. */
+  readonly vatNumber: string | null;
 }
 
-export const BUYER_FIELDS = ["name", "street", "postalCode", "city", "country"] as const;
+export const BUYER_FIELDS = [
+  "name",
+  "street",
+  "postalCode",
+  "city",
+  "country",
+  "vatNumber",
+] as const;
 export type BuyerField = (typeof BUYER_FIELDS)[number];
 export type BuyerIssueCode = "required" | "too_long" | "invalid";
 
 const clean = (value: string): string => value.normalize("NFC").trim().replace(/ +/g, " ");
 
-/** Checks and tidies a buyer; the issues name the field and never repeat its value. */
-export function parseBuyer(input: Readonly<Record<BuyerField, string>>):
+/**
+ * Checks and tidies a buyer; the issues name the field and never repeat its value. A company is a
+ * Belgian one: its number is checked (the last two digits are a checksum). A number given for a
+ * private person is ignored.
+ */
+export function parseBuyer(
+  input: Readonly<Record<BuyerField, string>> & { readonly kind: BuyerKind },
+):
   | { readonly ok: true; readonly buyer: Buyer }
   | {
       readonly ok: false;
@@ -88,15 +109,52 @@ export function parseBuyer(input: Readonly<Record<BuyerField, string>>):
   const street = text("street", BUYER_STREET_MAX);
   const city = text("city", BUYER_CITY_MAX);
   const country = BUYER_COUNTRIES.find((code) => code === input.country);
-  if (!country) issues.push({ field: "country", code: "invalid" });
+  const company = input.kind === "company";
+  if (!country || (company && country !== SELLER_COUNTRY)) {
+    issues.push({ field: "country", code: "invalid" });
+  }
   const postalCode = clean(input.postalCode).toUpperCase();
   if (!postalCode) issues.push({ field: "postalCode", code: "required" });
   else if (!POSTAL_CODE[country ?? "BE"].test(postalCode)) {
     issues.push({ field: "postalCode", code: "invalid" });
   }
+  const vatNumber = company ? normalizeBelgianVat(input.vatNumber) : null;
+  if (company && !vatNumber) {
+    issues.push({ field: "vatNumber", code: clean(input.vatNumber) ? "invalid" : "required" });
+  }
   if (issues.length > 0 || !country) return { ok: false, issues };
-  return { ok: true, buyer: { name, street, postalCode, city, country } };
+  return { ok: true, buyer: { name, street, postalCode, city, country, vatNumber } };
 }
+
+/** The ten digits of a Belgian company number: `BE 0123.456.789` → `0123456789`. */
+export const enterpriseNumberOf = (vatNumber: string): string => vatNumber.replace(/\D/g, "");
+
+/** The Peppol scheme of the Belgian company number (rule PEPPOL-COMMON-R043: ten digits, no `BE`). */
+export const PEPPOL_SCHEME = "0208";
+
+/** A Belgian company's address on Peppol, `0208:0123456789`. */
+export const peppolIdOf = (vatNumber: string): string =>
+  `${PEPPOL_SCHEME}:${enterpriseNumberOf(vatNumber)}`;
+
+/**
+ * Where a company's document is on its way over Peppol (igs-pharma#311): `waiting` to be sent, `sent`
+ * to the Access Point, `delivered` to the company's; or stopped until staff send it again, because the
+ * provider refused it (`failed`) or the company can't be found on Peppol (`not_reachable`).
+ */
+export const TRANSMISSION_STATUSES = [
+  "waiting",
+  "sent",
+  "delivered",
+  "failed",
+  "not_reachable",
+] as const;
+export type TransmissionStatus = (typeof TRANSMISSION_STATUSES)[number];
+
+/** The statuses staff may send again from. */
+export const RETRYABLE_STATUSES = [
+  "failed",
+  "not_reachable",
+] as const satisfies readonly TransmissionStatus[];
 
 export interface AmountLine {
   readonly vatRateBp: number;
@@ -113,8 +171,8 @@ export interface VatTotal {
 }
 
 /**
- * The VAT per rate, lowest rate first: the sum of the lines, never recomputed on the total, so the
- * rates always add up to the VAT the order was paid with.
+ * The VAT per rate of a private person's invoice, lowest rate first: the sum of the lines, never
+ * recomputed on the total, so the rates always add up to the VAT the order was paid with.
  */
 export function vatTotalsOf(lines: readonly AmountLine[]): VatTotal[] {
   const totals = new Map<number, { baseCents: number; vatCents: number }>();
@@ -128,3 +186,35 @@ export function vatTotalsOf(lines: readonly AmountLine[]): VatTotal[] {
     .sort(([a], [b]) => a - b)
     .map(([vatRateBp, total]) => ({ vatRateBp, ...total }));
 }
+
+export interface CompanyTotals {
+  readonly vatTotals: readonly VatTotal[];
+  readonly vatCents: number;
+  /** What is left between the amounts with VAT and what was paid; a cent or a few, either way. */
+  readonly roundingCents: number;
+}
+
+/**
+ * The amounts of a company's invoice (igs-pharma#311). An e-invoice counts the VAT once per rate, on
+ * the sum of the lines without VAT, rounded half up to a cent; the shop's prices include VAT, so the
+ * result can differ by a cent from what was paid. That difference is the document's rounding: the
+ * customer owes exactly what they paid.
+ */
+export function companyTotalsOf(lines: readonly AmountLine[]): CompanyTotals {
+  const vatTotals = vatTotalsOf(lines).map((total) => ({
+    ...total,
+    vatCents: Math.floor((2 * total.baseCents * total.vatRateBp + 10_000) / 20_000),
+  }));
+  const vatCents = vatTotals.reduce((sum, total) => sum + total.vatCents, 0);
+  const paid = lines.reduce((sum, line) => sum + line.lineTotalCents, 0);
+  const base = vatTotals.reduce((sum, total) => sum + total.baseCents, 0);
+  return { vatTotals, vatCents, roundingCents: paid - base - vatCents };
+}
+
+/** A unit price without VAT, in euros with up to four decimals: what a quantity of it cost, divided. */
+export const unitPriceExVat = (line: AmountLine & { readonly quantity: number }): string => {
+  const [whole, decimals = ""] = ((line.lineTotalCents - line.vatCents) / line.quantity / 100)
+    .toFixed(4)
+    .split(".");
+  return `${whole}.${decimals.replace(/0{1,2}$/, "")}`;
+};

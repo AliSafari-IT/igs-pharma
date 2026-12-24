@@ -200,6 +200,16 @@ export const featureFlagsEnv = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+  /**
+   * Invoices for Belgian companies, sent over Peppol (igs-pharma#311). Off by default and strictly
+   * `true` or `false`; needs `NEXT_PUBLIC_FEATURE_INVOICES` and `PEPPOL_ACCESS_POINT`, or the apps
+   * refuse to start. Off, documents already issued are still sent, and a refund still gets its credit
+   * note.
+   */
+  NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 });
 
 /**
@@ -439,6 +449,15 @@ export const paymentsEnv = z.object({
   ),
 });
 
+/**
+ * Sending companies' e-invoices over Peppol (igs-pharma#311): the provider the worker sends through.
+ * `fake` sends nothing and is for tests, local work and staging; the real one is added once the owner
+ * has chosen it. Optional: without one the switch must be off (`assertCompanyInvoicesReady`).
+ */
+export const peppolEnv = z.object({
+  PEPPOL_ACCESS_POINT: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["fake"]).optional()),
+});
+
 const optionalText = (schema: z.ZodString) =>
   z.preprocess((v) => (v === "" ? undefined : v), schema.optional());
 
@@ -501,6 +520,38 @@ export const samImportEnv = z.object({
   ),
 });
 
+/**
+ * What an app needs to know at startup of the invoices for companies: the switch and what it takes.
+ * Not part of `envSchema`: only `assertCompanyInvoicesReady` reads it.
+ */
+export const companyInvoicesEnv = z.object({
+  NEXT_PUBLIC_FEATURE_INVOICES: featureFlagsEnv.shape.NEXT_PUBLIC_FEATURE_INVOICES,
+  NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: featureFlagsEnv.shape.NEXT_PUBLIC_FEATURE_COMPANY_INVOICES,
+  ...peppolEnv.shape,
+  ...deployStageEnv.shape,
+});
+
+/**
+ * Refuses to start with invoices for companies switched on and no way to send them (igs-pharma#311):
+ * the law wants such an invoice sent, so none may be issued. Every process calls it at startup. The
+ * fake provider is refused on the live shop (`DEPLOY_STAGE=production`; the launch check also refuses
+ * it wherever the stage is not `staging`).
+ */
+export function assertCompanyInvoicesReady(input: NodeJS.ProcessEnv = process.env): void {
+  const env = parseEnvFor(companyInvoicesEnv, input);
+  if (!env.NEXT_PUBLIC_FEATURE_COMPANY_INVOICES) return;
+  const refuse = (what: string): never => {
+    throw new Error(`NEXT_PUBLIC_FEATURE_COMPANY_INVOICES is on, but ${what}`);
+  };
+  if (!env.NEXT_PUBLIC_FEATURE_INVOICES) refuse("NEXT_PUBLIC_FEATURE_INVOICES is off.");
+  if (!env.PEPPOL_ACCESS_POINT) {
+    refuse("PEPPOL_ACCESS_POINT is not set: a company's invoice could not be sent.");
+  }
+  if (env.PEPPOL_ACCESS_POINT === "fake" && env.DEPLOY_STAGE === "production") {
+    refuse("PEPPOL_ACCESS_POINT is the fake one, which sends nothing.");
+  }
+}
+
 /** What the worker needs: no `AUTH_*`, no feature flags. */
 export const workerEnv = z.object({
   // igs-pharma#298: the shop links of the mails the worker sends on its own (the welcome mail)
@@ -511,6 +562,7 @@ export const workerEnv = z.object({
   ...samImportEnv.shape,
   ...paymentsEnv.shape,
   ...shippingEnv.shape,
+  ...peppolEnv.shape,
   ...dbEnv.shape,
   ...appEnv.shape,
   ...cryptoEnv.shape,

@@ -434,3 +434,28 @@ mustFail(
   'import { createSendcloudClient } from "@igs/shipping";\nconsole.log(createSendcloudClient);\n',
   "boundaries/element-types",
 );
+
+// --- @igs/peppol (igs-pharma#311): the Access Point only from the worker ---
+mustPass(
+  "worker app -> @igs/peppol",
+  "apps/worker/src/x.ts",
+  'import { createFakeAccessPoint } from "@igs/peppol";\nconsole.log(createFakeAccessPoint);\n',
+);
+mustFail(
+  "web app -> @igs/peppol",
+  "apps/web/src/x.ts",
+  'import { createFakeAccessPoint } from "@igs/peppol";\nconsole.log(createFakeAccessPoint);\n',
+  "boundaries/element-types",
+);
+mustFail(
+  "platform app -> @igs/peppol",
+  "apps/platform/src/x.ts",
+  'import { createFakeAccessPoint } from "@igs/peppol";\nconsole.log(createFakeAccessPoint);\n',
+  "boundaries/element-types",
+);
+mustFail(
+  "module -> @igs/peppol (no external I/O from a command, D-019)",
+  "packages/modules/invoicing/src/x.ts",
+  'import { createFakeAccessPoint } from "@igs/peppol";\nconsole.log(createFakeAccessPoint);\n',
+  "boundaries/element-types",
+);

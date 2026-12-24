@@ -530,7 +530,20 @@
     "invalid": "Utilisez des lettres et des chiffres de l'alphabet latin, sans retour à la ligne.",
     "failureNotPossible": "Nous ne pouvons pas établir de facture pour cette commande : elle n'est pas payée ou elle a été remboursée.",
     "failureNotReady": "Nous ne pouvons pas établir de factures pour le moment. Contactez la pharmacie.",
-    "failureGeneric": "Cela n'a pas fonctionné. Réessayez."
+    "failureGeneric": "Cela n'a pas fonctionné. Réessayez.",
+    "introCompanies": "Nous établissons une facture en PDF. Une entreprise belge la reçoit aussi via Peppol, dans son logiciel comptable.",
+    "finalCompanies": "Une facture ne peut plus être modifiée ensuite, ni passer d'un particulier à une entreprise. Vérifiez toutes les informations.",
+    "kind": "À qui est destinée la facture ?",
+    "kindPrivate": "À un particulier",
+    "kindCompany": "À une entreprise belge",
+    "nameOrCompany": "Nom ou nom de l'entreprise",
+    "vatNumber": "Numéro d'entreprise",
+    "vatNumberHint": "10 chiffres, par exemple 0123.456.749",
+    "companyNameRequired": "Indiquez le nom de l'entreprise.",
+    "vatNumberInvalid": "Indiquez un numéro d'entreprise belge valable : 10 chiffres.",
+    "countryCompany": "Ici, nous ne pouvons établir de facture que pour des entreprises belges. Pour une entreprise d'un autre pays, contactez la pharmacie.",
+    "peppolSent": "Envoyée via Peppol",
+    "peppolWaiting": "Pas encore envoyée via Peppol"
   },
   "testPayment": {
     "title": "Paiement test",

@@ -20,7 +20,10 @@ import {
   configureRecallEndGuard,
   registerAuditActions as registerInventoryAuditActions,
 } from "@igs/module-inventory";
-import { registerAuditActions as registerInvoicingAuditActions } from "@igs/module-invoicing";
+import {
+  TransmissionRequested,
+  registerAuditActions as registerInvoicingAuditActions,
+} from "@igs/module-invoicing";
 import {
   CampaignQueued,
   registerAuditActions as registerMessagingAuditActions,
@@ -87,6 +90,8 @@ export function ensureAuthConfigured(): void {
   configureKernel({ audit: createAuditPort({ hmacKey: env.AUDIT_HMAC_KEY }) });
   // a refund request (igs-pharma#156) leaves through the outbox; the worker asks Mollie (D-019)
   registerEvents(RefundRequested);
+  // a company's invoice (igs-pharma#311) leaves through the outbox; the worker sends it over Peppol
+  registerEvents(TransmissionRequested);
   // customer mails about an order (igs-pharma#157): the worker sends them
   registerEvents(OrderMailRequested);
   // a field-intake invitation is a mail: it is queued through the outbox, and fails with

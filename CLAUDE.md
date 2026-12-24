@@ -107,6 +107,7 @@ packages/
   kernel/        # command()/query() pipeline, typed domain errors, `system` schema (D-004, D-017)
   modules/       # Domain modules (@igs/module-*), each owning its schema
   auth/          # Better Auth instance + RBAC permissions
+  peppol/        # Access Point port for companies' e-invoices (worker only); only a fake so far (igs-pharma#311)
   crypto/        # sha256, envelope encryption stubs
   observability/ # Pino logger (PII-aware), OTel stubs
   ui/            # Design tokens (Tailwind v4), shadcn/ui components

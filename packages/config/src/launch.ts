@@ -112,6 +112,7 @@ export const LAUNCH_CHECK_IDS = [
   "cold_chain",
   "delivery_vat",
   "invoices",
+  "company_invoices",
   "back_office_access",
 ] as const;
 export type LaunchCheckId = (typeof LAUNCH_CHECK_IDS)[number];
@@ -141,15 +142,21 @@ export interface LaunchCheck {
 /** The Mollie key the storefront holds: only its kind, never the key. */
 export type MollieKeyKind = "live" | "test" | "none";
 
+/** The Peppol provider companies' invoices go through: a real one, the fake one, or none. */
+export type PeppolKind = "live" | "fake" | "none";
+
 /** What the storefront process sees. */
 export interface StorefrontFacts {
   readonly flags: {
     readonly cart: boolean;
     readonly homeDelivery: boolean;
     readonly invoices: boolean;
+    readonly companyInvoices: boolean;
     readonly euCommonLogo: boolean;
   };
   readonly mollieKey: MollieKeyKind;
+  /** The Peppol provider the server settings name (#311). */
+  readonly peppol: PeppolKind;
   readonly storefrontUrlSet: boolean;
   readonly stage: "staging" | "production" | undefined;
 }
@@ -190,6 +197,7 @@ export function codeLaunchFacts(): LaunchFacts {
 
 const storefrontSettingsEnv = z.object({
   MOLLIE_API_KEY: z.string().optional(),
+  PEPPOL_ACCESS_POINT: z.string().optional(),
   STOREFRONT_URL: z.string().optional(),
   DEPLOY_STAGE: z.string().optional(),
 });
@@ -207,14 +215,17 @@ export function storefrontLaunchFacts(): StorefrontFacts {
     : /^test_[A-Za-z0-9]{20,}$/.test(key)
       ? "test"
       : "none";
-  const { cart, homeDelivery, euCommonLogo, invoices } = getFeatureFlags();
+  // only the providers this version knows count as set up (`peppolEnv`): so far the fake one
+  const peppol: PeppolKind = env.PEPPOL_ACCESS_POINT === "fake" ? "fake" : "none";
+  const { cart, homeDelivery, euCommonLogo, invoices, companyInvoices } = getFeatureFlags();
   const stage =
     env.DEPLOY_STAGE === "staging" || env.DEPLOY_STAGE === "production"
       ? env.DEPLOY_STAGE
       : undefined;
   return {
-    flags: { cart, homeDelivery, euCommonLogo, invoices },
+    flags: { cart, homeDelivery, euCommonLogo, invoices, companyInvoices },
     mollieKey,
+    peppol,
     storefrontUrlSet: (env.STOREFRONT_URL?.trim() ?? "") !== "",
     stage,
   };
@@ -484,6 +495,34 @@ export function launchReadiness(facts: LaunchFacts): LaunchReadiness {
           ? "The shop issues an invoice when a customer asks for one."
           : "Invoices are issued outside the shop.",
   );
+
+  if (!sf)
+    add(
+      "company_invoices",
+      "6.2",
+      "Invoices for companies through Peppol",
+      "elsewhere",
+      ELSEWHERE_STOREFRONT,
+    );
+  else {
+    // like the Mollie test key: the fake provider is for staging only
+    const sends = sf.peppol === "live" || (sf.peppol === "fake" && sf.stage === "staging");
+    add(
+      "company_invoices",
+      "6.2",
+      "Invoices for companies through Peppol",
+      !sf.flags.companyInvoices ? "not_needed" : sends ? "ok" : "missing",
+      !sf.flags.companyInvoices
+        ? "NEXT_PUBLIC_FEATURE_COMPANY_INVOICES is off: companies can't ask for an invoice in the shop."
+        : sf.peppol === "none"
+          ? "Companies can ask for an invoice, but PEPPOL_ACCESS_POINT is not set: it could not be sent."
+          : sends
+            ? sf.peppol === "live"
+              ? "Companies' invoices are sent through the Peppol provider."
+              : "The fake Peppol provider is set (accepted on staging only)."
+            : "Only the fake Peppol provider is set, which sends nothing: the live shop needs the real one.",
+    );
+  }
 
   // 7.1
   add(

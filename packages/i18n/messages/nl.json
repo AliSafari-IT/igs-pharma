@@ -530,7 +530,20 @@
     "invalid": "Gebruik letters en cijfers uit het Latijnse alfabet, zonder regeleinden.",
     "failureNotPossible": "We kunnen voor deze bestelling geen factuur maken: ze is niet betaald of ze is terugbetaald.",
     "failureNotReady": "We kunnen nu geen facturen maken. Neem contact op met de apotheek.",
-    "failureGeneric": "Dat is niet gelukt. Probeer het opnieuw."
+    "failureGeneric": "Dat is niet gelukt. Probeer het opnieuw.",
+    "introCompanies": "We maken een factuur als pdf. Een Belgisch bedrijf krijgt de factuur ook via Peppol, in zijn boekhoudpakket.",
+    "finalCompanies": "Een factuur kan achteraf niet meer worden gewijzigd, ook niet van privé naar bedrijf. Controleer alle gegevens.",
+    "kind": "Voor wie is de factuur?",
+    "kindPrivate": "Voor een particulier",
+    "kindCompany": "Voor een Belgisch bedrijf",
+    "nameOrCompany": "Naam of bedrijfsnaam",
+    "vatNumber": "Ondernemingsnummer",
+    "vatNumberHint": "10 cijfers, bijvoorbeeld 0123.456.749",
+    "companyNameRequired": "Vul de naam van het bedrijf in.",
+    "vatNumberInvalid": "Vul een geldig Belgisch ondernemingsnummer in: 10 cijfers.",
+    "countryCompany": "We kunnen hier alleen facturen maken voor Belgische bedrijven. Neem voor een bedrijf in een ander land contact op met de apotheek.",
+    "peppolSent": "Verstuurd via Peppol",
+    "peppolWaiting": "Nog niet verstuurd via Peppol"
   },
   "testPayment": {
     "title": "Testbetaling",

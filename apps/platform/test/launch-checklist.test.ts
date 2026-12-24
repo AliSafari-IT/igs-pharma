@@ -42,7 +42,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("loadLaunchChecklist", () => {
   it("lists every launch check for the owner, the storefront's own settings marked as checked there", async () => {
     const readiness = await load(actor("owner"));
-    expect(readiness?.checks).toHaveLength(16);
+    expect(readiness?.checks).toHaveLength(17);
     const status = (id: string) => readiness?.checks.find((c) => c.id === id)?.status;
     expect(status("payments")).toBe("elsewhere");
     expect(status("shop_switches")).toBe("elsewhere");
@@ -59,7 +59,7 @@ describe("loadLaunchChecklist", () => {
   it("survives a failing delivery read and logs it", async () => {
     fakes.getDeliverySettings.mockRejectedValue(new Error("database is down"));
     const readiness = await load(actor("owner"));
-    expect(readiness?.checks.length).toBe(16);
+    expect(readiness?.checks.length).toBe(17);
     expect(fakes.logger.error).toHaveBeenCalledOnce();
   });
 

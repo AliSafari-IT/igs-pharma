@@ -83,11 +83,13 @@ export default async function OrderPage({ params, searchParams }: Props) {
       const profile = await checkoutProfile(actor);
       const address = order.deliveryAddress ?? profile?.address;
       buyer = {
+        kind: "private",
         name: profile?.name ?? "",
         street: address?.street ?? "",
         postalCode: address?.postalCode ?? "",
         city: address?.city ?? "",
         country: "BE",
+        vatNumber: "",
       };
     }
   } catch (error) {
@@ -253,6 +255,18 @@ export default async function OrderPage({ params, searchParams }: Props) {
                             { reference: document.reference },
                           )}
                         </a>
+                        {document.transmission ? (
+                          <span
+                            className="block text-sm text-[var(--color-text-subtle)]"
+                            data-testid="invoice-peppol"
+                          >
+                            {tInvoice(
+                              ["sent", "delivered"].includes(document.transmission.status)
+                                ? "peppolSent"
+                                : "peppolWaiting",
+                            )}
+                          </span>
+                        ) : null}
                       </li>
                     ))}
                   </ul>
@@ -262,6 +276,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
                     locale={locale}
                     orderId={orderId}
                     statusToken={statusToken}
+                    companies={getFeatureFlags().companyInvoices}
                     initial={{ values: buyer, errors: {}, failure: null }}
                   />
                 ) : null}

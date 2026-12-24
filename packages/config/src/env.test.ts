@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   adoptMigrateDsn,
   appEnv,
+  assertCompanyInvoicesReady,
   auditEnv,
   authEnv,
   cspEnv,
@@ -145,6 +146,31 @@ describe("parseEnv", () => {
         /FEATURE_INVOICES/,
       );
     }
+  });
+
+  it("invoices for companies (#311): refuses to start without a way to send them", () => {
+    const start = (env: Record<string, string>) => () =>
+      assertCompanyInvoicesReady({ NODE_ENV: "production", ...env });
+    const on = {
+      NEXT_PUBLIC_FEATURE_INVOICES: "true",
+      NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: "true",
+    };
+    expect(start({})).not.toThrow();
+    expect(start({ PEPPOL_ACCESS_POINT: "fake" })).not.toThrow();
+    expect(start(on)).toThrow(/PEPPOL_ACCESS_POINT is not set/);
+    expect(start({ ...on, PEPPOL_ACCESS_POINT: "" })).toThrow(/is not set/);
+    expect(start({ ...on, PEPPOL_ACCESS_POINT: "other" })).toThrow(/PEPPOL_ACCESS_POINT/);
+    expect(start({ ...on, PEPPOL_ACCESS_POINT: "fake" })).not.toThrow();
+    expect(
+      start({ ...on, PEPPOL_ACCESS_POINT: "fake", NEXT_PUBLIC_FEATURE_INVOICES: "" }),
+    ).toThrow();
+    expect(
+      start({ ...on, PEPPOL_ACCESS_POINT: "fake", NEXT_PUBLIC_FEATURE_INVOICES: "false" }),
+    ).toThrow(/FEATURE_INVOICES is off/);
+    expect(start({ ...on, PEPPOL_ACCESS_POINT: "fake", DEPLOY_STAGE: "production" })).toThrow(
+      /sends nothing/,
+    );
+    expect(start({ ...on, NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: "yes" })).toThrow();
   });
 
   it("home delivery (#202): strict flag, off by default", () => {

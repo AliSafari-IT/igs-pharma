@@ -1,7 +1,7 @@
 // igs-pharma#309: "Ask for an invoice" does nothing while the switch is off, whatever is posted.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const flags = { cart: true, invoices: true };
+const flags = { cart: true, invoices: true, companyInvoices: false };
 const requestInvoice = vi.fn();
 
 class FakeDomainError extends Error {
@@ -36,11 +36,13 @@ const { requestInvoiceAction } = await import("../src/app/[locale]/orders/[id]/i
 const ORDER = "0199b2c0-0000-7000-8000-000000000002";
 const TOKEN = "a".repeat(22);
 const values = {
+  kind: "private" as const,
   name: "Zoë Peeters",
   street: "Demostraat 12",
   postalCode: "1000",
   city: "Brussel",
   country: "BE",
+  vatNumber: "",
 };
 const start = { values, errors: {}, failure: null };
 const ask = (extra: Record<string, string> = {}) => {
@@ -51,7 +53,7 @@ const ask = (extra: Record<string, string> = {}) => {
 };
 
 beforeEach(() => {
-  Object.assign(flags, { cart: true, invoices: true });
+  Object.assign(flags, { cart: true, invoices: true, companyInvoices: false });
   requestInvoice.mockReset().mockResolvedValue({});
 });
 
@@ -73,6 +75,25 @@ describe("asking for an invoice", () => {
       { type: "anonymous" },
       { origin: {} },
     );
+  });
+
+  it("a company (#311) only while that is switched on", async () => {
+    const company = { kind: "company", vatNumber: "0123456749" };
+    await expect(ask(company)).rejects.toThrow("NOT_FOUND");
+    expect(requestInvoice).not.toHaveBeenCalled();
+    flags.companyInvoices = true;
+    await expect(ask(company)).rejects.toThrow("REDIRECT");
+    expect(requestInvoice.mock.calls[0]?.[0].buyer).toEqual({ ...values, ...company });
+    requestInvoice.mockRejectedValue(
+      new FakeDomainError("invoicing.buyer_invalid", [
+        { path: "buyer.country", code: "invalid" },
+        { path: "buyer.vatNumber", code: "invalid" },
+      ]),
+    );
+    expect(await ask({ ...company, country: "NL" })).toMatchObject({
+      values: { ...company, country: "NL" },
+      errors: { country: "countryCompany", vatNumber: "vatNumberInvalid" },
+    });
   });
 
   it("keeps what was typed and says what is wrong", async () => {

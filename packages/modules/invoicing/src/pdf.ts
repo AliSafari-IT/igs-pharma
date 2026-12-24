@@ -1,6 +1,6 @@
 import { vatPartCents } from "@igs/module-pricing";
 
-import { printable } from "./domain";
+import { printable, unitPriceExVat } from "./domain";
 import { INTER_BOLD_TTF, INTER_REGULAR_TTF } from "./pdf-fonts";
 import { PDF_TEXTS, fill } from "./pdf-texts";
 import type { InvoiceDocument } from "./views";
@@ -43,6 +43,13 @@ export async function renderDocumentPdf(document: InvoiceDocument): Promise<Uint
   const t = PDF_TEXTS[document.locale];
   const money = new Intl.NumberFormat(t.intl, { style: "currency", currency: "EUR" });
   const euros = (cents: number) => money.format(cents / 100);
+  // a company's PDF is a copy of its e-invoice: the same prices without VAT, in up to four decimals
+  const company = document.buyer.vatNumber !== null;
+  const unitMoney = new Intl.NumberFormat(t.intl, {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 4,
+  });
   const percent = (bp: number) =>
     new Intl.NumberFormat(t.intl, { style: "percent", maximumFractionDigits: 2 }).format(
       bp / 10_000,
@@ -163,6 +170,7 @@ export async function renderDocumentPdf(document: InvoiceDocument): Promise<Uint
     buyer.street,
     `${buyer.postalCode} ${buyer.city}`,
     country(buyer.country),
+    ...(buyer.vatNumber ? [`${t.vatNumber}: ${buyer.vatNumber}`] : []),
   ]);
   y = Math.max(sellerBottom, buyerBottom) + 20;
 
@@ -207,7 +215,9 @@ export async function renderDocumentPdf(document: InvoiceDocument): Promise<Uint
     row([
       name,
       String(line.quantity),
-      euros(line.unitPriceCents - vatPartCents(line.unitPriceCents, line.vatRateBp)),
+      company
+        ? unitMoney.format(Number(unitPriceExVat(line)))
+        : euros(line.unitPriceCents - vatPartCents(line.unitPriceCents, line.vatRateBp)),
       percent(line.vatRateBp),
       euros(line.lineTotalCents - line.vatCents),
       euros(line.lineTotalCents),
@@ -246,18 +256,20 @@ export async function renderDocumentPdf(document: InvoiceDocument): Promise<Uint
     write(label, 220, y, { width: 228, align: "right", bold, size });
     y = write(euros(cents), 452, y, { width: RIGHT - 452, align: "right", bold, size }) + 4;
   };
-  total(t.totalExVat, document.totalCents - document.vatCents);
+  total(t.totalExVat, document.totalCents - document.vatCents - document.roundingCents);
   total(t.totalVat, document.vatCents);
+  if (document.roundingCents !== 0) total(t.rounding, document.roundingCents);
   y += 2;
   total(credit ? t.totalCredited : t.total, document.totalCents, true);
 
   y += 16;
   if (credit) {
     y = write(t.creditNoteNote, PAGE.margin, y, { width: WIDTH }) + 4;
-    write(t.creditVatNote, PAGE.margin, y, { width: WIDTH, color: MUTED });
+    y = write(t.creditVatNote, PAGE.margin, y, { width: WIDTH, color: MUTED });
   } else {
-    write(fill(t.paidNote, { date: day(document.paidOn) }), PAGE.margin, y, { width: WIDTH });
+    y = write(fill(t.paidNote, { date: day(document.paidOn) }), PAGE.margin, y, { width: WIDTH });
   }
+  if (company) write(t.peppolCopy, PAGE.margin, y + 4, { width: WIDTH, color: MUTED });
 
   // ── footer ──
   const { count: pages } = pdf.bufferedPageRange();

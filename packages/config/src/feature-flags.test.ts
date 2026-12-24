@@ -28,11 +28,21 @@ describe("invoices flag (#309)", () => {
   afterEach(() => {
     // biome-ignore lint/performance/noDelete: unset, not the string "undefined"
     delete process.env["NEXT_PUBLIC_FEATURE_INVOICES"];
+    // biome-ignore lint/performance/noDelete: unset, not the string "undefined"
+    delete process.env["NEXT_PUBLIC_FEATURE_COMPANY_INVOICES"];
   });
 
   it("is off by default and on only with `true`", () => {
     expect(getFeatureFlags().invoices).toBe(false);
     process.env["NEXT_PUBLIC_FEATURE_INVOICES"] = "true";
     expect(getFeatureFlags().invoices).toBe(true);
+  });
+
+  it("for companies (#311) is off by default and needs invoices as well", () => {
+    expect(getFeatureFlags().companyInvoices).toBe(false);
+    process.env["NEXT_PUBLIC_FEATURE_COMPANY_INVOICES"] = "true";
+    expect(getFeatureFlags().companyInvoices).toBe(false);
+    process.env["NEXT_PUBLIC_FEATURE_INVOICES"] = "true";
+    expect(getFeatureFlags().companyInvoices).toBe(true);
   });
 });

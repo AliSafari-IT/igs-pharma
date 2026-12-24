@@ -14,6 +14,8 @@ export interface FeatureFlags {
   homeDelivery: boolean;
   /** Invoices on request (igs-pharma#309); off until the accountant confirmed them. */
   invoices: boolean;
+  /** Invoices for companies, over Peppol (igs-pharma#311); off by default, needs `invoices`. */
+  companyInvoices: boolean;
 }
 
 export function getFeatureFlags(): FeatureFlags {
@@ -28,5 +30,8 @@ export function getFeatureFlags(): FeatureFlags {
       process.env["NEXT_PUBLIC_FEATURE_CART"] === "true" &&
       process.env["NEXT_PUBLIC_FEATURE_HOME_DELIVERY"] === "true",
     invoices: process.env["NEXT_PUBLIC_FEATURE_INVOICES"] === "true",
+    companyInvoices:
+      process.env["NEXT_PUBLIC_FEATURE_INVOICES"] === "true" &&
+      process.env["NEXT_PUBLIC_FEATURE_COMPANY_INVOICES"] === "true",
   };
 }

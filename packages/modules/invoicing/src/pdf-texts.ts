@@ -26,12 +26,16 @@ export interface PdfTexts {
   readonly vatAmount: string;
   readonly totalExVat: string;
   readonly totalVat: string;
+  /** A company's document only: what its VAT per rate leaves of the amount paid. */
+  readonly rounding: string;
   readonly total: string;
   readonly totalCredited: string;
   readonly paidNote: string;
   readonly creditNoteNote: string;
   /** Required on a credit note (Royal Decree no. 4, art. 4). */
   readonly creditVatNote: string;
+  /** On a company's PDF: the document that counts is the one sent over Peppol. */
+  readonly peppolCopy: string;
   readonly page: string;
   readonly countries: Readonly<Record<string, string>>;
 }
@@ -61,12 +65,14 @@ export const PDF_TEXTS: Readonly<Record<InvoiceLocale, PdfTexts>> = {
     vatAmount: "Btw-bedrag",
     totalExVat: "Totaal excl. btw",
     totalVat: "Totaal btw",
+    rounding: "Afronding",
     total: "Totaal incl. btw",
     totalCredited: "Totaal terugbetaald incl. btw",
     paidNote: "Betaald op {date}. Je hoeft niets meer te betalen.",
     creditNoteNote: "Het volledige bedrag is terugbetaald via je oorspronkelijke betaalmethode.",
     creditVatNote:
       "Btw terug te storten aan de Staat in de mate waarin ze oorspronkelijk in aftrek werd gebracht.",
+    peppolCopy: "Dit is een kopie. Het originele document is de e-factuur via Peppol.",
     page: "Pagina {page} van {pages}",
     countries: { BE: "België", NL: "Nederland", LU: "Luxemburg", FR: "Frankrijk", DE: "Duitsland" },
   },
@@ -94,12 +100,14 @@ export const PDF_TEXTS: Readonly<Record<InvoiceLocale, PdfTexts>> = {
     vatAmount: "Montant de la TVA",
     totalExVat: "Total hors TVA",
     totalVat: "Total TVA",
+    rounding: "Arrondi",
     total: "Total TVA comprise",
     totalCredited: "Total remboursé TVA comprise",
     paidNote: "Payée le {date}. Vous n'avez plus rien à payer.",
     creditNoteNote: "Le montant total a été remboursé par votre moyen de paiement d'origine.",
     creditVatNote:
       "TVA à reverser à l'État dans la mesure où elle a été initialement portée en déduction.",
+    peppolCopy: "Ceci est une copie. L'original est la facture électronique envoyée via Peppol.",
     page: "Page {page} sur {pages}",
     countries: { BE: "Belgique", NL: "Pays-Bas", LU: "Luxembourg", FR: "France", DE: "Allemagne" },
   },
@@ -127,12 +135,14 @@ export const PDF_TEXTS: Readonly<Record<InvoiceLocale, PdfTexts>> = {
     vatAmount: "MwSt.-Betrag",
     totalExVat: "Gesamt ohne MwSt.",
     totalVat: "Gesamt MwSt.",
+    rounding: "Rundung",
     total: "Gesamt inkl. MwSt.",
     totalCredited: "Gesamt erstattet inkl. MwSt.",
     paidNote: "Bezahlt am {date}. Sie müssen nichts mehr zahlen.",
     creditNoteNote: "Der volle Betrag wurde über Ihre ursprüngliche Zahlungsart erstattet.",
     creditVatNote:
       "MwSt. an den Staat zurückzuzahlen, soweit sie ursprünglich in Abzug gebracht wurde.",
+    peppolCopy: "Dies ist eine Kopie. Das Original ist die E-Rechnung über Peppol.",
     page: "Seite {page} von {pages}",
     countries: {
       BE: "Belgien",
@@ -166,11 +176,13 @@ export const PDF_TEXTS: Readonly<Record<InvoiceLocale, PdfTexts>> = {
     vatAmount: "VAT amount",
     totalExVat: "Total excl. VAT",
     totalVat: "Total VAT",
+    rounding: "Rounding",
     total: "Total incl. VAT",
     totalCredited: "Total refunded incl. VAT",
     paidNote: "Paid on {date}. You have nothing left to pay.",
     creditNoteNote: "The full amount was refunded to your original payment method.",
     creditVatNote: "VAT to be repaid to the State in so far as it was originally deducted.",
+    peppolCopy: "This is a copy. The original is the e-invoice sent through Peppol.",
     page: "Page {page} of {pages}",
     countries: {
       BE: "Belgium",

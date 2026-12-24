@@ -1,5 +1,5 @@
 import { buildDbSsl } from "@igs/config/db-ssl";
-import { parseEnvFor, workerEnv } from "@igs/config/env";
+import { assertCompanyInvoicesReady, parseEnvFor, workerEnv } from "@igs/config/env";
 import {
   type JobQueue,
   PURGE_QUEUE,
@@ -54,6 +54,7 @@ import {
 } from "@igs/module-privacy";
 import { registerAuditActions as registerPromoAuditActions } from "@igs/module-promo";
 import { createMollieClient } from "@igs/payments";
+import { createFakeAccessPoint } from "@igs/peppol";
 import { createSendcloudClient } from "@igs/shipping";
 import PgBoss from "pg-boss";
 
@@ -70,6 +71,7 @@ async function main() {
   let env: ReturnType<typeof parseEnvFor<typeof workerEnv>>;
   try {
     env = parseEnvFor(workerEnv);
+    assertCompanyInvoicesReady();
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);
@@ -161,8 +163,14 @@ async function main() {
   );
   // igs-pharma#309: `orders.refund.completed` gives a refunded order's invoice its credit note; checked
   // again every night (05:23 Europe/Brussels). Runs whatever the storefront switch says: an invoice
-  // that exists is always credited.
-  await registerInvoicingJobs(boss as unknown as InvoicingJobScheduler);
+  // that exists is always credited. igs-pharma#311: `invoicing.transmission.requested` sends a company's
+  // document over Peppol, and every 15 minutes the ones on their way are looked at again. Without
+  // PEPPOL_ACCESS_POINT they wait (an alarm).
+  await registerInvoicingJobs(
+    boss as unknown as InvoicingJobScheduler,
+    undefined,
+    env.PEPPOL_ACCESS_POINT === "fake" ? createFakeAccessPoint() : null,
+  );
   // Account mail (igs-pharma#114): the worker is the only process that talks to a mail server (D-019).
   // `identity.mail.requested` events arrive through the outbox; expired links are purged hourly,
   // field intakes daily after 12 months.
