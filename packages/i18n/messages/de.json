@@ -530,7 +530,20 @@
     "invalid": "Verwenden Sie Buchstaben und Ziffern des lateinischen Alphabets, ohne Zeilenumbrüche.",
     "failureNotPossible": "Für diese Bestellung können wir keine Rechnung erstellen: Sie ist nicht bezahlt oder wurde erstattet.",
     "failureNotReady": "Wir können zurzeit keine Rechnungen erstellen. Bitte wenden Sie sich an die Apotheke.",
-    "failureGeneric": "Das hat nicht geklappt. Bitte versuchen Sie es erneut."
+    "failureGeneric": "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
+    "introCompanies": "Wir erstellen eine Rechnung als PDF. Ein belgisches Unternehmen erhält sie auch über Peppol, in seiner Buchhaltungssoftware.",
+    "finalCompanies": "Eine Rechnung kann nachträglich nicht mehr geändert werden, auch nicht von einer Privatperson auf ein Unternehmen. Bitte prüfen Sie alle Angaben.",
+    "kind": "Für wen ist die Rechnung?",
+    "kindPrivate": "Für eine Privatperson",
+    "kindCompany": "Für ein belgisches Unternehmen",
+    "nameOrCompany": "Name oder Firmenname",
+    "vatNumber": "Unternehmensnummer",
+    "vatNumberHint": "10 Ziffern, zum Beispiel 0123.456.749",
+    "companyNameRequired": "Geben Sie den Namen des Unternehmens ein.",
+    "vatNumberInvalid": "Geben Sie eine gültige belgische Unternehmensnummer ein: 10 Ziffern.",
+    "countryCompany": "Hier können wir nur Rechnungen für belgische Unternehmen erstellen. Wenden Sie sich für ein Unternehmen in einem anderen Land bitte an die Apotheke.",
+    "peppolSent": "Über Peppol gesendet",
+    "peppolWaiting": "Noch nicht über Peppol gesendet"
   },
   "testPayment": {
     "title": "Testzahlung",

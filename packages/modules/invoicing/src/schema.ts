@@ -15,7 +15,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
-import { DOCUMENT_TYPES, INVOICE_LOCALES, LINE_KINDS } from "./domain";
+import { DOCUMENT_TYPES, INVOICE_LOCALES, LINE_KINDS, TRANSMISSION_STATUSES } from "./domain";
 
 /**
  * Invoices and credit notes (igs-pharma#309). Every document is a full SNAPSHOT: the seller, the
@@ -74,6 +74,8 @@ export const documents = invoicing.table(
     /** VAT included. A credit note's amounts are positive too: its type says they go back. */
     totalCents: integer("total_cents").notNull(),
     vatCents: integer("vat_cents").notNull(),
+    /** A company's invoice counts its VAT per rate: what that leaves of the amount paid (#311). */
+    roundingCents: integer("rounding_cents").notNull().default(0),
     lineCount: smallint("line_count").notNull(),
     sellerName: text("seller_name").notNull(),
     sellerTradeName: text("seller_trade_name").notNull(),
@@ -89,6 +91,8 @@ export const documents = invoicing.table(
     buyerPostalCode: text("buyer_postal_code").notNull(),
     buyerCity: text("buyer_city").notNull(),
     buyerCountry: text("buyer_country").notNull(),
+    /** `BE 0123.456.789` of a company, whose document goes over Peppol; NULL for a private person. */
+    buyerVatNumber: text("buyer_vat_number"),
     issuedByType: text("issued_by_type").notNull(),
     issuedById: text("issued_by_id").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -105,6 +109,11 @@ export const documents = invoicing.table(
     check(
       "documents_amounts_check",
       sql`${t.totalCents} > 0 AND ${t.vatCents} >= 0 AND ${t.vatCents} <= ${t.totalCents}`,
+    ),
+    check(
+      "documents_company_check",
+      sql`CASE WHEN ${t.buyerVatNumber} IS NULL THEN ${t.roundingCents} = 0
+        ELSE ${t.buyerCountry} = 'BE' AND ${t.buyerVatNumber} ~ '^BE [01][0-9]{3}[.][0-9]{3}[.][0-9]{3}$' END`,
     ),
     check("documents_line_count_check", sql`${t.lineCount} > 0`),
     // a credit note names its invoice and its refund; an invoice names neither
@@ -172,5 +181,45 @@ export const vatTotals = invoicing.table(
   (t) => [
     primaryKey({ columns: [t.documentId, t.vatRateBp] }),
     check("vat_totals_amounts_check", sql`${t.baseCents} >= 0 AND ${t.vatCents} >= 0`),
+  ],
+);
+
+/**
+ * A company's document on its way over Peppol (igs-pharma#311): the exact XML that is sent, made with
+ * the document and kept as long, and how far it got. Only the progress ever changes (triggers in
+ * migration `0143`).
+ */
+export const transmissions = invoicing.table(
+  "transmissions",
+  {
+    documentId: uuid("document_id")
+      .primaryKey()
+      .references(() => documents.id, { onDelete: "restrict" }),
+    /** The company's address on Peppol, `0208:0123456789`. */
+    receiver: text("receiver").notNull(),
+    ubl: text("ubl").notNull(),
+    status: text("status").notNull().default("waiting"),
+    /** Goes up each time staff send it again: a new round is a new message for the provider. */
+    round: smallint("round").notNull().default(1),
+    /** How often the provider could not be reached in this round. */
+    attempts: integer("attempts").notNull().default(0),
+    /** The provider's id of the message, once sent. */
+    providerId: text("provider_id"),
+    /** Why it stopped or could not be sent yet: a short code, never the provider's text. */
+    errorCode: text("error_code"),
+    /** When this round started. */
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    check("transmissions_status_check", oneOf("status", TRANSMISSION_STATUSES)),
+    check("transmissions_receiver_check", sql`${t.receiver} ~ '^0208:[01][0-9]{9}$'`),
+    check("transmissions_counts_check", sql`${t.round} > 0 AND ${t.attempts} >= 0`),
+    check(
+      "transmissions_provider_id_check",
+      sql`${t.status} NOT IN ('sent', 'delivered') OR ${t.providerId} IS NOT NULL`,
+    ),
+    check("transmissions_error_code_check", sql`${t.errorCode} ~ '^[a-z0-9_]{1,60}$'`),
+    index("transmissions_status_idx").on(t.status, t.updatedAt),
   ],
 );

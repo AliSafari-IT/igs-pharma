@@ -24,6 +24,7 @@ const document = (patch: Partial<InvoiceDocument> = {}): InvoiceDocument => ({
   paidOn: "2026-12-21",
   totalCents: 1_490,
   vatCents: 84,
+  roundingCents: 0,
   orderId: "0199b2c0-0000-7000-8000-000000000002",
   orderReference: "IGS-2026-000123",
   invoice: null,
@@ -45,6 +46,7 @@ const document = (patch: Partial<InvoiceDocument> = {}): InvoiceDocument => ({
     postalCode: "1000",
     city: "Brussel",
     country: "BE",
+    vatNumber: null,
   },
   lines: [line(1)],
   vatTotals: [{ vatRateBp: 600, baseCents: 1_406, vatCents: 84 }],
@@ -72,6 +74,17 @@ describe("the PDF", () => {
       }),
     );
     expect(pagesOf(note)).toBe(1);
+  });
+
+  it.each(INVOICE_LOCALES)("is made for a company in %s, with its rounding", async (locale) => {
+    const { buyer } = document();
+    const company = document({
+      locale,
+      buyer: { ...buyer, name: "Demo Klant NV", vatNumber: "BE 0123.456.749" },
+      roundingCents: 1,
+      vatCents: 83,
+    });
+    expect(pagesOf(await renderDocumentPdf(company))).toBe(1);
   });
 
   it("runs on to the next page when the lines don't fit", async () => {

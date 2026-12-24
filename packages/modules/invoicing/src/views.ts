@@ -1,14 +1,21 @@
 import { type QueryCtx, notFound, query } from "@igs/kernel";
 import { type InvoiceRefusal, assertOrderReadable, loadInvoiceSource } from "@igs/module-orders";
 import { PERMISSIONS } from "@igs/rbac";
-import { and, asc, count, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 
-import { DOCUMENT_TYPES, type DocumentType, type InvoiceLocale, type LineKind } from "./domain";
-import { documentLines, documents, vatTotals } from "./schema";
+import {
+  DOCUMENT_TYPES,
+  type DocumentType,
+  type InvoiceLocale,
+  type LineKind,
+  RETRYABLE_STATUSES,
+  type TransmissionStatus,
+} from "./domain";
+import { documentLines, documents, transmissions, vatTotals } from "./schema";
 
-/** Reads of issued documents (igs-pharma#309). */
+/** Reads of issued documents (igs-pharma#309) and how far a company's got over Peppol (#311). */
 
 export interface DocumentSummary {
   readonly documentId: string;
@@ -17,9 +24,23 @@ export interface DocumentSummary {
   /** `2026-12-23`, Brussels. */
   readonly issuedOn: string;
   readonly totalCents: number;
+  /** How far it got over Peppol; `null` for a private person's document. */
+  readonly transmission: Transmission | null;
 }
 
-export interface InvoiceDocument extends DocumentSummary {
+export interface Transmission {
+  readonly status: TransmissionStatus;
+  /** Why it stopped or could not be sent yet: a code for staff. */
+  readonly errorCode: string | null;
+}
+
+const transmissionOf = (row: {
+  readonly status: string | null;
+  readonly errorCode: string | null;
+}): Transmission | null =>
+  row.status ? { status: row.status as TransmissionStatus, errorCode: row.errorCode } : null;
+
+export interface InvoiceDocument extends Omit<DocumentSummary, "transmission"> {
   readonly orderId: string;
   readonly orderReference: string;
   /** The invoice a credit note corrects. */
@@ -27,6 +48,8 @@ export interface InvoiceDocument extends DocumentSummary {
   readonly locale: InvoiceLocale;
   readonly paidOn: string;
   readonly vatCents: number;
+  /** A company's invoice only: what its VAT per rate leaves of the amount paid. */
+  readonly roundingCents: number;
   readonly seller: {
     readonly name: string;
     readonly tradeName: string;
@@ -44,6 +67,8 @@ export interface InvoiceDocument extends DocumentSummary {
     readonly postalCode: string;
     readonly city: string;
     readonly country: string;
+    /** A company's; `null` for a private person. */
+    readonly vatNumber: string | null;
   };
   readonly lines: readonly {
     readonly kind: LineKind;
@@ -70,16 +95,23 @@ async function documentsOfOrder(ctx: QueryCtx, orderId: string): Promise<Documen
       reference: documents.reference,
       issuedOn: documents.issuedOn,
       totalCents: documents.totalCents,
+      status: transmissions.status,
+      errorCode: transmissions.errorCode,
     })
     .from(documents)
+    .leftJoin(transmissions, eq(transmissions.documentId, documents.id))
     .where(eq(documents.orderId, orderId))
     // the invoice first, then its credit note
     .orderBy(asc(documents.createdAt), asc(documents.id));
-  return rows.map((row) => ({ ...row, type: row.type as DocumentType }));
+  return rows.map(({ status, errorCode, ...row }) => ({
+    ...row,
+    type: row.type as DocumentType,
+    transmission: transmissionOf({ status, errorCode }),
+  }));
 }
 
-async function loadDocument(
-  ctx: QueryCtx,
+export async function loadDocument(
+  ctx: Pick<QueryCtx, "tx">,
   documentId: string,
   orderId?: string,
 ): Promise<InvoiceDocument> {
@@ -120,6 +152,7 @@ async function loadDocument(
     locale: row.locale as InvoiceLocale,
     paidOn: row.paidOn,
     vatCents: row.vatCents,
+    roundingCents: row.roundingCents,
     seller: {
       name: row.sellerName,
       tradeName: row.sellerTradeName,
@@ -137,6 +170,7 @@ async function loadDocument(
       postalCode: row.buyerPostalCode,
       city: row.buyerCity,
       country: row.buyerCountry,
+      vatNumber: row.buyerVatNumber,
     },
     lines: lines.map((line) => ({
       kind: line.kind as LineKind,
@@ -213,6 +247,35 @@ export const getDocumentForStaff = query({
   },
 });
 
+/** The XML of a company's document exactly as it goes over Peppol, for the back-office. */
+export const getDocumentUblForStaff = query({
+  name: "invoicing.document.get_ubl_staff",
+  input: z.object({ documentId: z.uuid() }),
+  permission: PERMISSIONS.invoicing.read,
+  async handler({ input, ctx }): Promise<{ readonly reference: string; readonly ubl: string }> {
+    const [row] = await ctx.tx
+      .select({ reference: documents.reference, ubl: transmissions.ubl })
+      .from(transmissions)
+      .innerJoin(documents, eq(documents.id, transmissions.documentId))
+      .where(eq(transmissions.documentId, input.documentId));
+    if (!row) throw notFound("invoicing.document_not_found");
+    return row;
+  },
+});
+
+/** Hours after which a document that is still on its way needs a look. */
+export const TRANSMISSION_LATE_HOURS = 24;
+
+/** Stopped, or on its way for too long: what "Needs attention" shows. */
+const needsAttention = (now: Date) =>
+  or(
+    inArray(transmissions.status, [...RETRYABLE_STATUSES]),
+    and(
+      inArray(transmissions.status, ["waiting", "sent"]),
+      lt(transmissions.requestedAt, new Date(now.getTime() - TRANSMISSION_LATE_HOURS * 3_600_000)),
+    ),
+  );
+
 export interface DocumentListItem extends DocumentSummary {
   readonly buyerName: string;
   readonly orderId: string;
@@ -227,11 +290,15 @@ export interface DocumentPage {
   readonly page: number;
 }
 
-/** Finance → Invoices: the newest first, optionally one type, or by number, order or buyer. */
+/**
+ * Finance → Invoices: the newest first, optionally one type, the ones Peppol did not deliver, or by
+ * number, order or buyer.
+ */
 export const listDocuments = query({
   name: "invoicing.document.list",
   input: z.object({
     type: z.enum(DOCUMENT_TYPES).optional(),
+    attention: z.boolean().default(false),
     search: z.string().trim().max(120).optional(),
     page: z.number().int().min(1).max(10_000).default(1),
     pageSize: z.number().int().min(1).max(100).default(25),
@@ -242,6 +309,7 @@ export const listDocuments = query({
     const pattern = input.search ? `%${input.search.replace(/[\\%_]/g, "\\$&")}%` : null;
     const where = and(
       input.type ? eq(documents.type, input.type) : undefined,
+      input.attention ? needsAttention(ctx.now) : undefined,
       pattern
         ? sql`(${documents.reference} ILIKE ${pattern} OR ${documents.orderReference} ILIKE ${pattern} OR ${documents.buyerName} ILIKE ${pattern})`
         : undefined,
@@ -257,16 +325,27 @@ export const listDocuments = query({
         orderId: documents.orderId,
         orderReference: documents.orderReference,
         invoiceReference: invoice.reference,
+        status: transmissions.status,
+        errorCode: transmissions.errorCode,
       })
       .from(documents)
+      .leftJoin(transmissions, eq(transmissions.documentId, documents.id))
       .leftJoin(invoice, eq(invoice.id, documents.invoiceId))
       .where(where)
       .orderBy(desc(documents.createdAt), desc(documents.id))
       .limit(input.pageSize)
       .offset((input.page - 1) * input.pageSize);
-    const [counted] = await ctx.tx.select({ n: count() }).from(documents).where(where);
+    const [counted] = await ctx.tx
+      .select({ n: count() })
+      .from(documents)
+      .leftJoin(transmissions, eq(transmissions.documentId, documents.id))
+      .where(where);
     return {
-      items: rows.map((row) => ({ ...row, type: row.type as DocumentType })),
+      items: rows.map(({ status, errorCode, ...row }) => ({
+        ...row,
+        type: row.type as DocumentType,
+        transmission: transmissionOf({ status, errorCode }),
+      })),
       total: counted?.n ?? 0,
       page: input.page,
     };

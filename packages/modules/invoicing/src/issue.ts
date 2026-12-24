@@ -15,19 +15,28 @@ import { z } from "zod";
 
 import { INVOICING_AUDIT } from "./audit";
 import {
+  BUYER_KINDS,
   type Buyer,
   type DocumentType,
   SELLER_COUNTRY,
+  companyTotalsOf,
   formatDocumentReference,
   parseBuyer,
+  peppolIdOf,
   vatTotalsOf,
 } from "./domain";
-import { counters, documentLines, documents, vatTotals } from "./schema";
+import { TransmissionRequested } from "./events";
+import { counters, documentLines, documents, transmissions, vatTotals } from "./schema";
+import { renderUbl } from "./ubl";
+import { loadDocument } from "./views";
 
 /**
  * Issuing documents (igs-pharma#309): an invoice on request, for a paid order, to a consumer; and the
  * credit note once its refund is done. The number is taken from the counter row in the SAME transaction
  * as the document, so a failure leaves no gap, and whoever comes next waits for this one to commit.
+ *
+ * A company's document (#311) also gets its Peppol message here, in the same transaction: the exact XML
+ * and an event. Sending it is the worker's job (`transmissions.ts`), never this command's (D-019).
  */
 
 type DocumentRow = typeof documents.$inferInsert;
@@ -60,6 +69,7 @@ async function writeDocument(
     | "reference"
     | "issuedOn"
     | "lineCount"
+    | "roundingCents"
     | "issuedByType"
     | "issuedById"
     | "createdAt"
@@ -83,6 +93,10 @@ async function writeDocument(
     .from(documents)
     .where(and(eq(documents.type, type), eq(documents.year, year)));
   const issuedOn = previous?.day && previous.day > today ? previous.day : today;
+  // a company's VAT is counted per rate, a private person's is the VAT of the order (domain.ts)
+  const amounts = snapshot.buyerVatNumber
+    ? companyTotalsOf(lines)
+    : { vatTotals: vatTotalsOf(lines), vatCents: snapshot.vatCents, roundingCents: 0 };
   const id = newId();
   const reference = formatDocumentReference(type, year, counter.lastNumber);
   await ctx.tx.insert(documents).values({
@@ -93,6 +107,8 @@ async function writeDocument(
     number: counter.lastNumber,
     reference,
     issuedOn,
+    vatCents: amounts.vatCents,
+    roundingCents: amounts.roundingCents,
     lineCount: lines.length,
     issuedByType: ctx.actor.type,
     issuedById: ctx.actor.id,
@@ -103,7 +119,17 @@ async function writeDocument(
     .values(lines.map((line, index) => ({ ...line, documentId: id, position: index + 1 })));
   await ctx.tx
     .insert(vatTotals)
-    .values(vatTotalsOf(lines).map((total) => ({ ...total, documentId: id })));
+    .values(amounts.vatTotals.map((total) => ({ ...total, documentId: id })));
+  if (snapshot.buyerVatNumber) {
+    await ctx.tx.insert(transmissions).values({
+      documentId: id,
+      receiver: peppolIdOf(snapshot.buyerVatNumber),
+      ubl: renderUbl(await loadDocument(ctx, id)),
+      requestedAt: ctx.now,
+      updatedAt: ctx.now,
+    });
+    await ctx.outbox.publish(TransmissionRequested, { documentId: id });
+  }
   await ctx.audit.record({
     action: type === "invoice" ? INVOICING_AUDIT.invoiceIssued : INVOICING_AUDIT.creditNoteIssued,
     entityType: "order",
@@ -113,7 +139,7 @@ async function writeDocument(
       reference,
       orderId: snapshot.orderId,
       totalCents: snapshot.totalCents,
-      vatCents: snapshot.vatCents,
+      vatCents: amounts.vatCents,
       ...(type === "credit_note"
         ? { invoiceId: snapshot.invoiceId ?? null, refundId: snapshot.refundId ?? null }
         : {}),
@@ -191,20 +217,24 @@ async function issueInvoiceFor(ctx: Ctx, orderId: string, buyer: Buyer): Promise
       buyerPostalCode: buyer.postalCode,
       buyerCity: buyer.city,
       buyerCountry: buyer.country,
+      buyerVatNumber: buyer.vatNumber,
     },
     linesOf(source),
   );
 }
 
 const buyerInput = z.object({
+  /** A company's invoice goes over Peppol; the apps offer it only while it is switched on (#311). */
+  kind: z.enum(BUYER_KINDS).default("private"),
   name: z.string().max(1000),
   street: z.string().max(1000),
   postalCode: z.string().max(100),
   city: z.string().max(1000),
   country: z.string().max(10),
+  vatNumber: z.string().max(100).default(""),
 });
 
-function buyerOf(input: z.infer<typeof buyerInput>): Buyer {
+function buyerOf(input: z.output<typeof buyerInput>): Buyer {
   const parsed = parseBuyer(input);
   if (!parsed.ok) {
     throw validationFailed(
@@ -295,6 +325,7 @@ export const issueCreditNote = command({
       reference: _reference,
       issuedOn: _issuedOn,
       lineCount: _lineCount,
+      roundingCents: _roundingCents,
       issuedByType: _issuedByType,
       issuedById: _issuedById,
       createdAt: _createdAt,

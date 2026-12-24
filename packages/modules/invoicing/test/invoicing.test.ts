@@ -41,18 +41,28 @@ import { registerAuditActions as registerPricingAudit, setPrice } from "@igs/mod
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  type AccessPoint,
   INVOICING_ACTOR,
+  TRANSMISSION_ACTOR,
+  TransmissionRequested,
   getDocumentForStaff,
+  getDocumentUblForStaff,
   getOrderDocument,
   getOrderInvoicing,
   getOrderInvoicingForStaff,
+  getTransmission,
   handleRefundCompletedJobs,
+  handleTransmissionJobs,
   issueCreditNote,
   issueInvoice,
   listDocuments,
+  recordTransmission,
   registerAuditActions,
   requestInvoice,
+  retryTransmission,
   runCreditNoteReconciliation,
+  runTransmissionReconciliation,
+  transmit,
 } from "../src";
 
 let iso: IsolatedDatabase;
@@ -80,7 +90,7 @@ beforeAll(async () => {
   registerPricingAudit(registerAuditAction);
   registerOrdersAudit(registerAuditAction);
   registerAuditActions(registerAuditAction);
-  registerEvents(RefundRequested, RefundCompleted, OrderMailRequested);
+  registerEvents(RefundRequested, RefundCompleted, OrderMailRequested, TransmissionRequested);
   await savePharmacy();
 });
 afterAll(async () => {
@@ -519,6 +529,263 @@ describe("the credit note", () => {
     await expect(
       handleRefundCompletedJobs([{ data: { payload: { refundId: "x" } } }, { data: null }]),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("a company's invoice over Peppol (#311)", () => {
+  const company = {
+    ...buyer,
+    name: "Demo Klant NV",
+    kind: "company" as const,
+    vatNumber: "0123456749",
+  };
+  /** Records every call; `answer` decides what the provider does. */
+  const provider = (answer: Partial<AccessPoint> = {}) => {
+    const sent: { key: string; receiver: string; type: string; ubl: string }[] = [];
+    const accessPoint: AccessPoint = {
+      lookup: answer.lookup ?? (async () => true),
+      send:
+        answer.send ??
+        (async (message) => {
+          if (!sent.some(({ key }) => key === message.key)) sent.push(message);
+          return { id: `msg-${message.key}` };
+        }),
+      status: answer.status ?? (async () => ({ status: "delivered" })),
+    };
+    return { accessPoint, sent };
+  };
+  const statusOf = async (documentId: string) => {
+    const [row] = await iso.sql<
+      { status: string; round: number; attempts: number; error_code: string | null }[]
+    >`SELECT status, round, attempts, error_code FROM invoicing.transmissions
+      WHERE document_id = ${documentId}`;
+    return row;
+  };
+  const eventsOf = async (documentId: string) =>
+    (
+      await iso.sql<{ payload: unknown }[]>`
+        SELECT payload FROM system.outbox WHERE topic = 'invoicing.transmission.requested'
+          AND payload->>'documentId' = ${documentId}`
+    ).map(({ payload }) => payload);
+  const ask = async (items?: readonly (readonly [string, number])[]) => {
+    const mine = await order(items ? { items } : {});
+    return { ...mine, ...(await requestInvoice({ ...mine, buyer: company }, guest)) };
+  };
+  const failing = (error: Error & { refusal?: string | null }) => () => Promise.reject(error);
+
+  it("counts the VAT per rate and keeps the exact message, but sends nothing itself", async () => {
+    // two lines of 1 euro, 6 % included: 0.12 VAT per line, 0.11 on the sum
+    const cheap = await product("BE_6", 100);
+    const cheaper = await product("BE_6", 100);
+    const mine = await ask([
+      [cheap, 1],
+      [cheaper, 1],
+    ]);
+    const document = await getOrderDocument({ ...mine }, guest);
+    expect(document).toMatchObject({
+      buyer: { name: "Demo Klant NV", vatNumber: "BE 0123.456.749" },
+      totalCents: 200,
+      vatCents: 11,
+      roundingCents: 1,
+      vatTotals: [{ vatRateBp: 600, baseCents: 188, vatCents: 11 }],
+    });
+    expect(await eventsOf(mine.documentId)).toEqual([{ documentId: mine.documentId }]);
+    expect(await statusOf(mine.documentId)).toMatchObject({ status: "waiting", attempts: 0 });
+    expect((await getOrderInvoicing(mine, guest)).documents).toMatchObject([
+      { transmission: { status: "waiting", errorCode: null } },
+    ]);
+    const { reference, ubl } = await getDocumentUblForStaff({ documentId: mine.documentId }, owner);
+    expect(reference).toBe(mine.reference);
+    expect(ubl).toContain(`<cbc:ID>${mine.reference}</cbc:ID>`);
+    expect(ubl).toContain('<cbc:EndpointID schemeID="0208">0123456749</cbc:EndpointID>');
+  });
+
+  it("a private person's invoice has no message", async () => {
+    const mine = await order();
+    const { documentId } = await requestInvoice({ ...mine, buyer }, guest);
+    expect(await statusOf(documentId)).toBeUndefined();
+    expect(await eventsOf(documentId)).toEqual([]);
+    expect(await codeOf(getDocumentUblForStaff({ documentId }, owner))).toBe(
+      "invoicing.document_not_found",
+    );
+  });
+
+  it("refuses a wrong company number, and makes no invoice", async () => {
+    const mine = await order();
+    const wrong = { ...company, vatNumber: "0123456748" };
+    expect(await codeOf(requestInvoice({ ...mine, buyer: wrong }, guest))).toBe(
+      "invoicing.buyer_invalid",
+    );
+    expect((await getOrderInvoicing(mine, guest)).documents).toEqual([]);
+  });
+
+  it("the job run twice, also at the same moment, sends one invoice", async () => {
+    const mine = await ask();
+    const { accessPoint, sent } = provider();
+    const job = { data: { eventId: randomUUID(), payload: { documentId: mine.documentId } } };
+    await Promise.all([
+      handleTransmissionJobs([job], accessPoint),
+      handleTransmissionJobs([job, job], accessPoint),
+    ]);
+    await handleTransmissionJobs([job], accessPoint);
+    expect(sent.map(({ key, receiver, type }) => [key, receiver, type])).toEqual([
+      [mine.documentId, "0208:0123456749", "invoice"],
+    ]);
+    expect(await statusOf(mine.documentId)).toMatchObject({ status: "delivered" });
+  });
+
+  it("a company that is not on Peppol: stops, until staff send it again", async () => {
+    const mine = await ask();
+    const { documentId } = mine;
+    const nowhere = provider({ lookup: async () => false });
+    expect(await transmit(documentId, nowhere.accessPoint)).toBe("not_reachable");
+    expect(await listDocuments({ attention: true, search: mine.reference }, owner)).toMatchObject({
+      items: [{ documentId, transmission: { status: "not_reachable" } }],
+    });
+
+    for (const role of ["pharmacist", "customer_service"]) {
+      expect(await codeOf(retryTransmission({ documentId }, staff(role))), role).toMatch(
+        /permission|denied|forbidden/,
+      );
+    }
+    expect(await retryTransmission({ documentId }, owner)).toEqual({ round: 2 });
+    expect(await eventsOf(documentId)).toHaveLength(2);
+    expect(await codeOf(retryTransmission({ documentId }, owner))).toBe(
+      "invoicing.transmission_not_stopped",
+    );
+    const { accessPoint, sent } = provider();
+    expect(await transmit(documentId, accessPoint)).toBe("delivered");
+    expect(sent.map(({ key }) => key)).toEqual([`${documentId}-2`]);
+    expect((await listDocuments({ attention: true, search: mine.reference }, owner)).total).toBe(0);
+  });
+
+  it("refused: stops with a short code, also when the refusal comes later", async () => {
+    const atOnce = await ask();
+    const refusal = Object.assign(new Error("Demo Klant NV is blocked"), { refusal: "BR-CO 16!" });
+    expect(
+      await transmit(atOnce.documentId, provider({ send: failing(refusal) }).accessPoint),
+    ).toBe("failed");
+    expect(await statusOf(atOnce.documentId)).toMatchObject({ error_code: "br_co_16" });
+
+    const later = await ask();
+    let answer: Awaited<ReturnType<AccessPoint["status"]>> = { status: "sent" };
+    const slow = provider({ status: async () => answer });
+    expect(await transmit(later.documentId, slow.accessPoint)).toBe("sent");
+    answer = { status: "failed", refusal: "receiver refused" };
+    expect(await transmit(later.documentId, slow.accessPoint)).toBe("failed");
+    expect(slow.sent).toHaveLength(1);
+  });
+
+  it("no answer: counted and tried again, with the same key", async () => {
+    const { documentId } = await ask();
+    const down = provider({ send: failing(new Error("socket hang up")) });
+    const job = { data: { payload: { documentId } } };
+    await expect(handleTransmissionJobs([job], down.accessPoint)).rejects.toThrow("socket hang up");
+    expect(await statusOf(documentId)).toMatchObject({
+      status: "waiting",
+      attempts: 1,
+      error_code: "unavailable",
+    });
+    // the check every 15 minutes picks it up, once its own job has had its time
+    const { accessPoint, sent } = provider();
+    await runTransmissionReconciliation(accessPoint);
+    expect(sent.map(({ key }) => key)).not.toContain(documentId);
+    kernel.clock.set(new Date(Date.now() + 11 * 60_000));
+    await runTransmissionReconciliation(accessPoint);
+    expect(sent.map(({ key }) => key)).toContain(documentId);
+    expect(await statusOf(documentId)).toMatchObject({ status: "delivered", error_code: null });
+  });
+
+  it("without a provider it waits, and needs a look after a day", async () => {
+    const mine = await ask();
+    kernel.clock.set(new Date(Date.now() + 11 * 60_000));
+    expect(await runTransmissionReconciliation(null)).toEqual({ handled: 0, failed: 0 });
+    const late = { attention: true, search: mine.reference };
+    expect((await listDocuments(late, owner)).total).toBe(0);
+    kernel.clock.set(new Date(Date.now() + 25 * 3_600_000));
+    expect((await listDocuments(late, owner)).total).toBe(1);
+  });
+
+  it("a refund sends one credit note that names its invoice, after the invoice itself", async () => {
+    const mine = await ask([
+      [medicine, 1],
+      [device, 1],
+    ]);
+    const refundId = await rejectAndRefund(mine.orderId);
+    const refunded = { data: { payload: { refundId, orderId: mine.orderId } } };
+    await handleRefundCompletedJobs([refunded, refunded]);
+    const [, note] = (await getOrderInvoicing(mine, guest)).documents;
+    const noteId = note?.documentId ?? "";
+    expect(note).toMatchObject({ type: "credit_note", transmission: { status: "waiting" } });
+    expect(await eventsOf(noteId)).toHaveLength(1);
+
+    const { accessPoint, sent } = provider();
+    expect(await transmit(noteId, accessPoint)).toBe("waiting");
+    expect(sent).toEqual([]);
+    expect(await transmit(mine.documentId, accessPoint)).toBe("delivered");
+    expect(await transmit(noteId, accessPoint)).toBe("delivered");
+    expect(sent.map(({ type }) => type)).toEqual(["invoice", "credit_note"]);
+    expect(sent[1]?.ubl).toMatch(
+      new RegExp(`<cac:InvoiceDocumentReference><cbc:ID>${mine.reference}</cbc:ID>`),
+    );
+  });
+
+  it("an answer to an earlier round changes nothing", async () => {
+    const { documentId } = await ask();
+    await transmit(documentId, provider({ lookup: async () => false }).accessPoint);
+    await retryTransmission({ documentId }, owner);
+    const late = { status: "failed" as const, errorCode: "late" };
+    expect(
+      await recordTransmission({ documentId, round: 1, outcome: late }, TRANSMISSION_ACTOR),
+    ).toEqual({ status: "waiting", changed: false });
+    expect(await codeOf(getTransmission({ documentId }, owner))).not.toBe("ok");
+  });
+
+  it("the trail and the logs hold ids and codes, never the company", async () => {
+    const mine = await ask();
+    const lines: string[] = [];
+    const log = (...args: unknown[]) => lines.push(JSON.stringify(args));
+    const runtime = { logger: { info: log, warn: log, error: log } } as never;
+    const job = { data: { payload: { documentId: mine.documentId } } };
+    await handleTransmissionJobs([job, { data: null }], provider().accessPoint, runtime);
+    const rows = await iso.sql<{ action: string; data: Record<string, unknown> }[]>`
+      SELECT action, data FROM audit.events
+      WHERE entity_id = ${mine.orderId} AND action LIKE 'invoicing.%' ORDER BY seq`;
+    expect(rows.map(({ action, data }) => [action, data["status"]])).toEqual([
+      ["invoicing.invoice.issued", undefined],
+      ["invoicing.transmission.updated", "sent"],
+      ["invoicing.transmission.updated", "delivered"],
+    ]);
+    expect(lines).toHaveLength(2);
+    expect(JSON.stringify([rows, lines])).not.toMatch(/Demo Klant|Demostraat|0123.?456.?749/);
+  });
+
+  it("the database keeps the message as it was sent", async () => {
+    const { documentId } = await ask();
+    const set = (change: string) =>
+      iso.sql.begin(async (sql) => {
+        await sql`SET LOCAL ROLE igs_app`;
+        await sql.unsafe(
+          `UPDATE invoicing.transmissions SET ${change} WHERE document_id = '${documentId}'`,
+        );
+      });
+    await expect(set("ubl = 'x'")).rejects.toThrow(/is final/);
+    await expect(set("receiver = '0208:0739742487'")).rejects.toThrow(/is final/);
+    await expect(set("round = 3")).rejects.toThrow(/is final/);
+    await expect(set("status = 'sent'")).rejects.toThrow(/provider_id_check/);
+    await transmit(documentId, provider().accessPoint);
+    await expect(set("status = 'waiting'")).rejects.toThrow(/was delivered/);
+    await expect(iso.sql`DELETE FROM invoicing.transmissions`).rejects.toThrow(/are final/);
+    // a private person's document can't get one later
+    const { documentId: other } = await requestInvoice({ ...(await order()), buyer }, guest);
+    await expect(
+      iso.sql.begin(async (sql) => {
+        await sql`INSERT INTO invoicing.transmissions
+          (document_id, receiver, ubl, requested_at, updated_at)
+          VALUES (${other}, '0208:0123456749', 'x', now(), now())`;
+        await sql`SET CONSTRAINTS ALL IMMEDIATE`;
+      }),
+    ).rejects.toThrow(/do not match/);
   });
 });
 

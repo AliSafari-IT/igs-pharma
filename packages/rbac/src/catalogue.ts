@@ -150,6 +150,8 @@ export const PERMISSIONS = {
     issue: "invoicing.issue",
     /** System-only: the worker issues the credit note of an invoice whose order was refunded. */
     creditNoteIssue: "invoicing.credit_note.issue",
+    /** System-only (#311): the worker sends companies' documents over Peppol and records the answers. */
+    transmissionManage: "invoicing.transmission.manage",
   },
   /** igs-pharma#298: the back-office e-mail centre (templates, the welcome mail, sends to customers). */
   messaging: {
@@ -316,6 +318,7 @@ export const SYSTEM_ONLY: readonly Permission[] = [
   PERMISSIONS.orders.shipmentManage,
   // igs-pharma#309: a credit note follows a refund, nobody writes one by hand
   PERMISSIONS.invoicing.creditNoteIssue,
+  PERMISSIONS.invoicing.transmissionManage,
   // only the "e-mail confirmed" hook answers a field intake for someone
   PERMISSIONS.customers.intakeActivate,
   // igs-pharma#237: only the worker's SAM import job writes imported products
@@ -474,7 +477,11 @@ export const ROLE_PERMISSIONS: Readonly<Record<RoleKey, readonly Permission[]>> 
   // the daily field-intake job also activates the intakes the sign-in hook missed (igs-pharma#281)
   system_maintenance: [PERMISSIONS.privacy.retentionPurge, PERMISSIONS.customers.intakeActivate],
   system_reservations: [PERMISSIONS.inventory.reservationManage],
-  system_payments: [PERMISSIONS.orders.paymentManage, PERMISSIONS.invoicing.creditNoteIssue],
+  system_payments: [
+    PERMISSIONS.orders.paymentManage,
+    PERMISSIONS.invoicing.creditNoteIssue,
+    PERMISSIONS.invoicing.transmissionManage,
+  ],
   system_shipping: [PERMISSIONS.orders.shipmentManage],
   system_catalog_import: [PERMISSIONS.catalog.productsImport],
 };

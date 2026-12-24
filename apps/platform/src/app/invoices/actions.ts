@@ -2,7 +2,12 @@
 
 import { getFeatureFlags } from "@igs/config/feature-flags";
 import { isDomainError } from "@igs/kernel";
-import { BUYER_FIELDS, type BuyerField, issueInvoice } from "@igs/module-invoicing";
+import {
+  BUYER_FIELDS,
+  type BuyerField,
+  issueInvoice,
+  retryTransmission,
+} from "@igs/module-invoicing";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -26,7 +31,12 @@ export async function issue(
   form: FormData,
 ): Promise<InvoiceActionState> {
   const actor = await requireStaffActor();
-  if (!getFeatureFlags().invoices) return { error: "invoicing.switched_off" };
+  const flags = getFeatureFlags();
+  if (!flags.invoices) return { error: "invoicing.switched_off" };
+  const kind = text(form, "kind") === "company" ? "company" : "private";
+  if (kind === "company" && !flags.companyInvoices) {
+    return { error: "invoicing.companies_switched_off" };
+  }
   await ensureKernelConfigured();
   const orderId = text(form, "orderId");
   try {
@@ -34,11 +44,13 @@ export async function issue(
       {
         orderId,
         buyer: {
+          kind,
           name: text(form, "name"),
           street: text(form, "street"),
           postalCode: text(form, "postalCode"),
           city: text(form, "city"),
           country: text(form, "country"),
+          vatNumber: text(form, "vatNumber"),
         },
       },
       actor,
@@ -55,4 +67,27 @@ export async function issue(
   }
   revalidatePath("/invoices");
   redirect(`/orders/${encodeURIComponent(orderId)}?done=invoice`);
+}
+
+/**
+ * Sends a company's document that stopped over Peppol again (#311). Whatever the switch says: a
+ * document that exists still has to reach the company.
+ */
+export async function sendAgain(
+  _previous: InvoiceActionState,
+  form: FormData,
+): Promise<InvoiceActionState> {
+  const actor = await requireStaffActor();
+  await ensureKernelConfigured();
+  try {
+    await retryTransmission({ documentId: text(form, "documentId") }, actor, {
+      origin: await requestOrigin(),
+    });
+  } catch (error) {
+    if (!isDomainError(error)) throw error;
+    return { error: error.code };
+  }
+  // the list shows it as waiting, without the button
+  revalidatePath("/invoices");
+  return {};
 }

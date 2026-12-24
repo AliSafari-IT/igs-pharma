@@ -20,7 +20,10 @@ import {
   requestSignInCode,
 } from "@igs/module-identity";
 import { registerAuditActions as registerInventoryAuditActions } from "@igs/module-inventory";
-import { registerAuditActions as registerInvoicingAuditActions } from "@igs/module-invoicing";
+import {
+  TransmissionRequested,
+  registerAuditActions as registerInvoicingAuditActions,
+} from "@igs/module-invoicing";
 import {
   OrderMailRequested,
   registerAuditActions as registerOrdersAuditActions,
@@ -98,6 +101,8 @@ export function ensureAuthConfigured(): void {
   registerEvents(MailRequested);
   // a recorded payment asks for the customer's order mail (igs-pharma#157); the worker sends it
   registerEvents(OrderMailRequested);
+  // a company's invoice (igs-pharma#311) leaves through the outbox; the worker sends it over Peppol
+  registerEvents(TransmissionRequested);
   // a new customer account asks for the welcome mail (igs-pharma#298); the worker sends it
   registerEvents(CustomerRegistered);
   configureCustomerAuth({

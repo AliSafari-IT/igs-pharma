@@ -8,12 +8,22 @@ import {
 } from "@igs/kernel";
 import { RefundCompleted, listCompletedRefunds } from "@igs/module-orders";
 
+import { TransmissionRequested } from "./events";
 import { INVOICING_ACTOR, issueCreditNote } from "./issue";
+import {
+  type AccessPoint,
+  TRANSMISSION_ACTOR,
+  listOpenTransmissions,
+  transmit,
+} from "./transmissions";
 
 /**
  * Background jobs of the invoicing module (igs-pharma#309): a completed refund
  * (`orders.refund.completed`) gives the order's invoice, if it has one, its credit note. Every night
  * the refunds of the last days are looked at again, so a lost job never leaves an invoice standing.
+ *
+ * A company's document (`invoicing.transmission.requested`, #311) goes over Peppol; every 15 minutes the
+ * ones on their way are looked at again. Without a Peppol provider they wait.
  */
 export const INVOICING_JOBS = {
   reconcileCreditNotes: {
@@ -21,11 +31,19 @@ export const INVOICING_JOBS = {
     deadLetterQueue: "invoicing.credit_notes.reconcile.failed",
     cron: "23 5 * * *",
   },
+  reconcileTransmissions: {
+    queue: "invoicing.transmissions.reconcile",
+    deadLetterQueue: "invoicing.transmissions.reconcile.failed",
+    cron: "*/15 * * * *",
+  },
   timezone: "Europe/Brussels",
   retryLimit: 2,
   retryDelaySeconds: 60,
   /** How far back the nightly run looks. */
   reconcileDays: 30,
+  /** A document that changed this recently is left to its own job. */
+  transmissionQuietMinutes: 10,
+  transmissionBatch: 200,
 } as const;
 
 /** One pg-boss job: the outbox envelope the relay delivers. */
@@ -51,17 +69,22 @@ export interface InvoicingQueueAdmin extends QueueAdmin {
 export const INVOICING_QUEUES: readonly string[] = [
   INVOICING_JOBS.reconcileCreditNotes.deadLetterQueue,
   INVOICING_JOBS.reconcileCreditNotes.queue,
+  INVOICING_JOBS.reconcileTransmissions.deadLetterQueue,
+  INVOICING_JOBS.reconcileTransmissions.queue,
 ];
 
 /** Creates the queues: DDL, so the migrate entry runs it, never the worker. Idempotent. */
 export async function ensureInvoicingQueues(boss: InvoicingQueueAdmin): Promise<void> {
-  const { reconcileCreditNotes, retryLimit, retryDelaySeconds } = INVOICING_JOBS;
-  await boss.createQueue(reconcileCreditNotes.deadLetterQueue);
-  await boss.createQueue(reconcileCreditNotes.queue, {
-    retryLimit,
-    retryDelay: retryDelaySeconds,
-    deadLetter: reconcileCreditNotes.deadLetterQueue,
-  });
+  const { reconcileCreditNotes, reconcileTransmissions, retryLimit, retryDelaySeconds } =
+    INVOICING_JOBS;
+  for (const { queue, deadLetterQueue } of [reconcileCreditNotes, reconcileTransmissions]) {
+    await boss.createQueue(deadLetterQueue);
+    await boss.createQueue(queue, {
+      retryLimit,
+      retryDelay: retryDelaySeconds,
+      deadLetter: deadLetterQueue,
+    });
+  }
 }
 
 /**
@@ -134,13 +157,106 @@ export function reportCreditNoteReconciliationFailed(
   );
 }
 
-/** Checks the queues, schedules the nightly run and registers the handlers. Safe on every boot. */
+/**
+ * Sends a batch of companies' documents (`invoicing.transmission.requested`). A payload that does not
+ * parse is logged (ids only) and dropped; a provider that gives no answer throws, for a retry.
+ */
+export async function handleTransmissionJobs(
+  jobs: readonly InvoicingJob[],
+  accessPoint: AccessPoint,
+  runtime: KernelRuntime = getKernelRuntime(),
+): Promise<void> {
+  for (const job of jobs) {
+    const envelope = job.data as Partial<OutboxEnvelope> | null;
+    const payload = TransmissionRequested.schema.safeParse(envelope?.payload);
+    if (!payload.success) {
+      runtime.logger.warn?.(
+        { eventId: envelope?.eventId, alarm: "invoicing.transmissions.payload_invalid" },
+        "invoicing.transmissions.payload_invalid: a Peppol document could not be read and was dropped",
+      );
+      continue;
+    }
+    const { documentId } = payload.data;
+    const status = await transmit(documentId, accessPoint);
+    logTransmission(runtime, documentId, status);
+  }
+}
+
+function logTransmission(runtime: KernelRuntime, documentId: string, status: string): void {
+  if (status === "failed" || status === "not_reachable") {
+    runtime.logger.warn?.(
+      { alarm: "invoicing.transmissions.stopped", documentId, status },
+      "invoicing.transmissions.stopped: a company did not get its document over Peppol; see Finance, Invoices",
+    );
+  } else runtime.logger.info?.({ documentId, status }, "invoicing.transmissions.handled");
+}
+
+/** One run over the documents on their way; a failing one never stops the rest. */
+export async function runTransmissionReconciliation(
+  accessPoint: AccessPoint | null,
+  runtime: KernelRuntime = getKernelRuntime(),
+): Promise<{ handled: number; failed: number }> {
+  const { transmissionQuietMinutes, transmissionBatch } = INVOICING_JOBS;
+  const open = await listOpenTransmissions(
+    { quietMinutes: transmissionQuietMinutes, limit: transmissionBatch },
+    TRANSMISSION_ACTOR,
+  );
+  if (!accessPoint) {
+    if (open.length > 0) {
+      runtime.logger.warn?.(
+        { alarm: "invoicing.transmissions.not_configured", waiting: open.length },
+        "invoicing.transmissions.not_configured: companies wait for their invoice; set PEPPOL_ACCESS_POINT",
+      );
+    }
+    return { handled: 0, failed: 0 };
+  }
+  let handled = 0;
+  let failed = 0;
+  for (const documentId of open) {
+    try {
+      logTransmission(runtime, documentId, await transmit(documentId, accessPoint));
+      handled++;
+    } catch (error) {
+      failed++;
+      runtime.logger.warn?.(
+        {
+          alarm: "invoicing.transmissions.unavailable",
+          documentId,
+          code: isDomainError(error) ? error.code : "error",
+        },
+        "invoicing.transmissions.unavailable: the Peppol provider gave no answer; tried again later",
+      );
+    }
+  }
+  runtime.logger.info?.({ handled, failed }, "invoicing.transmissions.reconciled");
+  return { handled, failed };
+}
+
+/** A run that failed all its retries: companies may be waiting for their invoice. */
+export function reportTransmissionReconciliationFailed(
+  runtime: KernelRuntime = getKernelRuntime(),
+): void {
+  runtime.logger.warn?.(
+    { alarm: "invoicing.transmissions.reconcile_failed" },
+    "invoicing.transmissions.reconcile_failed: the Peppol check failed after all retries",
+  );
+}
+
+/**
+ * Checks the queues, schedules the runs and registers the handlers. Safe on every boot. `accessPoint`:
+ * the Peppol provider, `null` when none is set up (companies' documents then wait, with an alarm).
+ */
 export async function registerInvoicingJobs(
   boss: InvoicingJobScheduler,
   runtime: KernelRuntime = getKernelRuntime(),
+  accessPoint: AccessPoint | null = null,
 ): Promise<void> {
-  const { reconcileCreditNotes, timezone } = INVOICING_JOBS;
-  await assertQueuesExist(boss, [...INVOICING_QUEUES, RefundCompleted.topic]);
+  const { reconcileCreditNotes, reconcileTransmissions, timezone } = INVOICING_JOBS;
+  await assertQueuesExist(boss, [
+    ...INVOICING_QUEUES,
+    RefundCompleted.topic,
+    ...(accessPoint ? [TransmissionRequested.topic] : []),
+  ]);
   await boss.schedule(reconcileCreditNotes.queue, reconcileCreditNotes.cron, undefined, {
     tz: timezone,
   });
@@ -151,4 +267,18 @@ export async function registerInvoicingJobs(
   await boss.work(reconcileCreditNotes.deadLetterQueue, async () =>
     reportCreditNoteReconciliationFailed(runtime),
   );
+  await boss.schedule(reconcileTransmissions.queue, reconcileTransmissions.cron, undefined, {
+    tz: timezone,
+  });
+  await boss.work(reconcileTransmissions.queue, async () => {
+    await runTransmissionReconciliation(accessPoint, runtime);
+  });
+  await boss.work(reconcileTransmissions.deadLetterQueue, async () =>
+    reportTransmissionReconciliationFailed(runtime),
+  );
+  if (accessPoint) {
+    await boss.work(TransmissionRequested.topic, (jobs) =>
+      handleTransmissionJobs(jobs, accessPoint, runtime),
+    );
+  }
 }

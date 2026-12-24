@@ -86,6 +86,9 @@ export default defineConfig({
         // invoices on request (invoices.spec.ts)
         NEXT_PUBLIC_FEATURE_CART: "true",
         NEXT_PUBLIC_FEATURE_INVOICES: "true",
+        // and for companies, over the fake Peppol provider (the spec starts the worker itself)
+        NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: "true",
+        PEPPOL_ACCESS_POINT: "fake",
       },
       reuseExistingServer: false,
     },
@@ -100,6 +103,8 @@ export default defineConfig({
         AUTH_URL: "http://localhost:3001",
         UI_GALLERY: "on",
         NEXT_PUBLIC_FEATURE_INVOICES: "true",
+        NEXT_PUBLIC_FEATURE_COMPANY_INVOICES: "true",
+        PEPPOL_ACCESS_POINT: "fake",
       },
       reuseExistingServer: false,
     },

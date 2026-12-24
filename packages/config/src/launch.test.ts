@@ -49,8 +49,15 @@ const answered: LaunchDecisions = {
 };
 
 const openShop: StorefrontFacts = {
-  flags: { cart: true, homeDelivery: false, euCommonLogo: true, invoices: false },
+  flags: {
+    cart: true,
+    homeDelivery: false,
+    euCommonLogo: true,
+    invoices: false,
+    companyInvoices: false,
+  },
   mollieKey: "live",
+  peppol: "none",
   storefrontUrlSet: true,
   stage: "production",
 };
@@ -137,6 +144,22 @@ describe("launchReadiness", () => {
     expect(missingIds(facts("shop-on-request", false))).toEqual(["invoices"]);
     expect(missingIds(facts("outside-the-shop", true))).toEqual(["invoices"]);
     expect(missingIds(facts("undecided", true))).toEqual(["invoices"]);
+  });
+
+  it("invoices for companies (#311): the switch may only be on with a way to send them", () => {
+    const facts = (companyInvoices: boolean, patch: Partial<StorefrontFacts> = {}) => ({
+      ...ready,
+      storefront: { ...openShop, ...patch, flags: { ...openShop.flags, companyInvoices } },
+    });
+    expect(statusOf(facts(false), "company_invoices")).toBe("not_needed");
+    expect(missingIds(facts(true))).toEqual(["company_invoices"]);
+    expect(missingIds(facts(true, { peppol: "fake" }))).toEqual(["company_invoices"]);
+    expect(missingIds(facts(true, { peppol: "fake", stage: undefined }))).toEqual([
+      "company_invoices",
+    ]);
+    expect(missingIds(facts(true, { peppol: "fake", stage: "staging" }))).toEqual([]);
+    expect(missingIds(facts(true, { peppol: "live" }))).toEqual([]);
+    expect(statusOf({ ...ready, storefront: undefined }, "company_invoices")).toBe("elsewhere");
   });
 
   it("refuses a shop without Mollie, with a test key outside staging, or without its return address", () => {
@@ -282,8 +305,15 @@ describe("storefront facts and the gate", () => {
     vi.stubEnv("NEXT_PUBLIC_FEATURE_HOME_DELIVERY", "true");
     vi.stubEnv("NEXT_PUBLIC_FEATURE_EU_COMMON_LOGO", "");
     expect(storefrontLaunchFacts()).toEqual({
-      flags: { cart: true, homeDelivery: true, euCommonLogo: false, invoices: false },
+      flags: {
+        cart: true,
+        homeDelivery: true,
+        euCommonLogo: false,
+        invoices: false,
+        companyInvoices: false,
+      },
       mollieKey: "live",
+      peppol: "none",
       storefrontUrlSet: true,
       stage: "production",
     });
@@ -291,6 +321,8 @@ describe("storefront facts and the gate", () => {
     expect(storefrontLaunchFacts().mollieKey).toBe("none");
     vi.stubEnv("MOLLIE_API_KEY", `test_${"b".repeat(30)}`);
     expect(storefrontLaunchFacts().mollieKey).toBe("test");
+    vi.stubEnv("PEPPOL_ACCESS_POINT", "fake");
+    expect(storefrontLaunchFacts().peppol).toBe("fake");
   });
 
   it("refuses SITE_GATE=off while items are missing, in production by default", () => {

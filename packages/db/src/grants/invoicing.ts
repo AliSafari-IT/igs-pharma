@@ -38,5 +38,18 @@ export const invoicing: SchemaGrants = {
       note: "deferred constraint trigger function: the lines and VAT per rate add up",
       since: 140,
     }),
+    table("invoicing.transmissions", "mutable", {
+      app: ["SELECT", "INSERT", "UPDATE"],
+      note: "companies' documents over Peppol (#311): a trigger lets only the progress change",
+      since: 144,
+    }),
+    fn("invoicing.transmission_guard()", {
+      note: "trigger function: the message sent is final",
+      since: 144,
+    }),
+    fn("invoicing.document_transmitted()", {
+      note: "deferred constraint trigger function: a company's document has its Peppol message",
+      since: 144,
+    }),
   ],
 };

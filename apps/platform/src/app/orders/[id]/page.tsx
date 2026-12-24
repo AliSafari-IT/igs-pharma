@@ -18,7 +18,12 @@ import {
 } from "../../../components/responsive-table";
 
 import { InvoiceForm } from "../../../components/invoice-form";
-import { DOCUMENT_TYPE_LABELS, formatDay } from "../../../components/invoice-labels";
+import {
+  DOCUMENT_TYPE_LABELS,
+  TRANSMISSION_BADGE,
+  TRANSMISSION_LABELS,
+  formatDay,
+} from "../../../components/invoice-labels";
 import { LotsToPick } from "../../../components/lots-to-pick";
 import {
   CancelNotSellableForm,
@@ -122,6 +127,7 @@ export default async function OrderPage({ params, searchParams }: Props) {
   const invoicing: OrderInvoicing | null = hasPermission(actor.roles, PERMISSIONS.invoicing.read)
     ? await getOrderInvoicingForStaff({ orderId: order.orderId }, actor)
     : null;
+  const { companyInvoices } = getFeatureFlags();
   const canInvoice =
     invoicing?.canRequest === true &&
     getFeatureFlags().invoices &&
@@ -538,6 +544,15 @@ export default async function OrderPage({ params, searchParams }: Props) {
                         <code>{document.reference}</code> (PDF)
                       </a>{" "}
                       · {formatDay(document.issuedOn)}
+                      {document.transmission ? (
+                        <>
+                          {" "}
+                          · Peppol:{" "}
+                          <Badge variant={TRANSMISSION_BADGE[document.transmission.status]}>
+                            {TRANSMISSION_LABELS[document.transmission.status]}
+                          </Badge>
+                        </>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -545,12 +560,14 @@ export default async function OrderPage({ params, searchParams }: Props) {
               {canInvoice ? (
                 <>
                   <p>
-                    For a customer who asks for an invoice. Private persons only: a company needs a
-                    Peppol e-invoice, which the shop can&apos;t make yet. An invoice can never be
-                    changed, so check the name and address first.
+                    For a customer who asks for an invoice.{" "}
+                    {companyInvoices
+                      ? "A Belgian company also gets it through Peppol. An invoice can never be changed, also not from a private person to a company, so check everything first."
+                      : "Private persons only: invoices for companies go through Peppol, which is switched off. An invoice can never be changed, so check the name and address first."}
                   </p>
                   <InvoiceForm
                     orderId={order.orderId}
+                    companies={companyInvoices}
                     initial={{
                       name: order.contact?.name ?? "",
                       street: order.deliveryAddress?.street ?? "",
