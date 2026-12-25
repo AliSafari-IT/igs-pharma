@@ -427,6 +427,9 @@ importers:
       '@asafarim/app-auth':
         specifier: file:../../vendor/asafarim-app-auth-0.5.1.tgz
         version: file:vendor/asafarim-app-auth-0.5.1.tgz(next@16.4.6(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(react@19.2.8)
+      '@asafarim/email-templates':
+        specifier: file:../../vendor/asafarim-email-templates-0.1.0.tgz
+        version: file:vendor/asafarim-email-templates-0.1.0.tgz(react@19.2.8)
       '@igs/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -621,6 +624,9 @@ importers:
 
   packages/config:
     dependencies:
+      '@asafarim/email-templates':
+        specifier: file:../../vendor/asafarim-email-templates-0.1.0.tgz
+        version: file:vendor/asafarim-email-templates-0.1.0.tgz(react@19.2.8)
       zod:
         specifier: 4.6.5
         version: 4.6.5
@@ -1563,6 +1569,16 @@ packages:
     peerDependenciesMeta:
       next:
         optional: true
+      react:
+        optional: true
+
+  '@asafarim/email-templates@file:vendor/asafarim-email-templates-0.1.0.tgz':
+    resolution: {integrity: sha512-OU7swH27cpeDqQuA1yk3ZAStFlYI8C4oelL80uyjr2s2AwnM2TZqk53oopIrZvlS5iK63q40AM0c2mdYha47nA==, tarball: file:vendor/asafarim-email-templates-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24'}
+    peerDependencies:
+      react: '>=19'
+    peerDependenciesMeta:
       react:
         optional: true
 
@@ -5617,6 +5633,10 @@ snapshots:
       '@simplewebauthn/server': 14.1.0
     optionalDependencies:
       next: 16.4.6(@types/node@24.19.1)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
+      react: 19.2.8
+
+  '@asafarim/email-templates@file:vendor/asafarim-email-templates-0.1.0.tgz(react@19.2.8)':
+    optionalDependencies:
       react: 19.2.8
 
   '@asafarim/smtp@file:vendor/asafarim-smtp-0.1.0.tgz': {}

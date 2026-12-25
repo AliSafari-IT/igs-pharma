@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@asafarim/app-auth": "file:../../vendor/asafarim-app-auth-0.5.1.tgz",
+    "@asafarim/email-templates": "file:../../vendor/asafarim-email-templates-0.1.0.tgz",
     "@igs/config": "workspace:*",
     "@igs/db": "workspace:*",
     "@igs/kernel": "workspace:*",

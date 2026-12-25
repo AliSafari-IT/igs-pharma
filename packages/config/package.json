@@ -30,6 +30,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@asafarim/email-templates": "file:../../vendor/asafarim-email-templates-0.1.0.tgz",
     "zod": "4.6.5"
   },
   "devDependencies": {
