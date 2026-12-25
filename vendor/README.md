@@ -8,7 +8,7 @@ switch to the registry versions and these files are removed.
 |---|---|---|---|
 | `asafarim-app-auth-0.5.1.tgz` | `pnpm pack` of `packages/app-auth` (after `pnpm build`) | commit `ffc5cbde392f34b3fe23e6287db68e5c32caa6b4` (branch `feat/497-app-auth-no-touch`, asafarim-os#498, app-auth 0.5.1) | `7fa8c7b2357353ba48fdff2b30de766e12421cffc4e14cfd09e5928a141cb697` |
 | `asafarim-smtp-0.1.0.tgz` | `pnpm pack` of `packages/smtp` | commit `4544c7175c5181dc775f284c620f73129880489e` (identical to the tarball asafarim-platform vendors for Testora) | `472f81ce5952da9eb0be17a441239170999ae93d120039b3f3df81033c4072b4` |
-| `asafarim-email-templates-0.1.0.tgz` | `pnpm pack` of `packages/email-templates` (after `pnpm build`) | commit `88cb778d106a844cc9b7acc4c99a7d94cb27a222` (branch `feat/email-templates-package`, asafarim-os#512) | `26c9daf8dedce7b170d1b3c7082ce5f8312b76f9cfc8038607a66f8029783e4b` |
+| `asafarim-email-templates-0.1.0.tgz` | `pnpm pack` of `packages/email-templates` (after `pnpm build`) | commit `25f244efa6620ad314db34dafc06bb78114efb6c` (branch `feat/email-templates-package`, asafarim-os#512) | `7a01276f0d06fc220f60ac1ab4b1ab7d21700744e68e6542a55b1af3d0aeb0f0` |
 
 `@asafarim/app-auth` is the storefront's customer sign-in with `CUSTOMER_AUTH_MODE=app-auth` (`@igs/auth`,
 `customer-app-auth.ts`) and the back-office's staff sign-in with `STAFF_AUTH_MODE=app-auth` (`staff-app-auth.ts`, #254). It depends on `@asafarim/smtp` by name, so `pnpm-workspace.yaml` maps that name to its
