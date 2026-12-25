@@ -1573,7 +1573,7 @@ packages:
         optional: true
 
   '@asafarim/email-templates@file:vendor/asafarim-email-templates-0.1.0.tgz':
-    resolution: {integrity: sha512-2OxLE14dbtpCtzvz7weOl/5s3cb+JJg1wgVboG+/kQPIyJ8Cm11hOUmAF2+ItUiktJp8PZvn1ytSW6hLQeJzZg==, tarball: file:vendor/asafarim-email-templates-0.1.0.tgz}
+    resolution: {integrity: sha512-7hrqqa9U2SH7lRgp1xqNwgr7G7C28YVHDX0w8w14xBifV8YteO4SXDLrzsdjrmvUHv1Qt+oJX5jLWIzrnVJzhA==, tarball: file:vendor/asafarim-email-templates-0.1.0.tgz}
     version: 0.1.0
     engines: {node: '>=24'}
     peerDependencies:
